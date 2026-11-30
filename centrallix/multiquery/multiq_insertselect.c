@@ -320,16 +320,21 @@ mqisStart(pQueryElement qe, pQueryStatement stmt, pExpression additional_expr)
 		dest_t = objGetAttrType(new_obj, attrname);
 		if (dest_t > 0 && dest_t != t)
 		    {
+		    /** Rule: Null converts to any type **/
 		    if (pod == NULL)
 			{
 			t = dest_t;
 			}
+
+		    /** Rule: Integer -> Double **/
 		    else if (t == DATA_T_INTEGER && dest_t == DATA_T_DOUBLE)
 			{
 			int_val = od.Integer;
 			od.Double = int_val;
 			t = dest_t;
 			}
+
+		    /** Rule: Number -> Money **/
 		    else if ((t == DATA_T_INTEGER || t == DATA_T_DOUBLE) && dest_t == DATA_T_MONEY)
 			{
 			if (objDataToMoney(t, pod, &money) < 0)
@@ -340,6 +345,8 @@ mqisStart(pQueryElement qe, pQueryStatement stmt, pExpression additional_expr)
 			od.Money = &money;
 			t = dest_t;
 			}
+
+		    /** Rule: String -> DateTime **/
 		    else if (t == DATA_T_STRING && dest_t == DATA_T_DATETIME)
 			{
 			if (objDataToDateTime(DATA_T_STRING, od.String, &date, NULL) < 0)
