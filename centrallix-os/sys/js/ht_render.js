@@ -921,8 +921,8 @@ function htr_stylize_element(element, widget, prefix, defaults)
 	'font-weight': (styleobj.style=='bold')?'bold':'normal',
 	'text-decoration': (styleobj.style=='underline')?'underline':'none',
 	'font-family': styleobj.font,
-	'background-color': styleobj.bgcolor,
-	'background-image': styleobj.background?("URL('" + styleobj.background + "')"):'none',
+	'background-color': htr_is_gradient(styleobj.bgcolor) ? '' : styleobj.bgcolor,
+	'background-image': styleobj.background?("URL('" + styleobj.background + "')"):htr_is_gradient(styleobj.bgcolor)?styleobj.bgcolor:'none',
 	'padding': styleobj.padding + 'px',
 	'border-radius': styleobj.border_radius + 'px',
 	'border': styleobj.border_color?('1px ' + (styleobj.border_style?styleobj.border_style:'solid') + ' ' + styleobj.border_color):(styleobj.border_style?('1px ' + styleobj.border_style + ' #c0c0c0'):'none'),
@@ -1453,14 +1453,20 @@ function htr_subel(l, id)
     return null;
     }
 
+// Returns whether a bgcolor value is a CSS gradient, e.g. "linear-gradient(white, gray)".
+function htr_is_gradient(v)
+    {
+    return (typeof(v) === 'string' && /gradient\(/i.test(v));
+    }
+
 function htr_extract_bgcolor(s)
     {
     // Handle edge cases.
     if (typeof(s) !== 'string') return null;
     s = s.toLocaleLowerCase();
     
-    // Check for CSS rule.
-    if (s.startsWith("background-color:"))
+    // Check for CSS rule, where gradients are images.
+    if (s.startsWith("background-color:") || (s.startsWith("background-image:") && htr_is_gradient(s)))
 	{
 	const color_start = s.indexOf(":") + 1;
 	const color_end = (s.endsWith(';')) ? -1 : undefined;
@@ -1483,6 +1489,8 @@ function htr_extract_bgcolor(s)
 
 function htr_extract_bgimage(s)
     {
+    if (htr_is_gradient(s))
+	return null;
     if (s.substr(0,17) == "background-image:")
 	{
 	var qp = s.indexOf("'");
@@ -1548,16 +1556,32 @@ function htr_getbgcolor(l)
     if (cx__capabilities.Dom0NS)
 	return l.bgColor;
     else if (cx__capabilities.Dom1HTML)
-	return l.style.backgroundColor;
+	return htr_is_gradient(l.style.backgroundImage) ? l.style.backgroundImage : l.style.backgroundColor;
     return null;
     }
 
+// Sets a background color or gradient, replacing any gradient already shown.
 function htr_setbgcolor(l,v)
     {
     if (cx__capabilities.Dom0NS)
 	l.bgColor = v;
     else if (cx__capabilities.Dom1HTML)
-	l.style.backgroundColor = v;
+	{
+	if (htr_is_gradient(v))
+	    {
+	    l.style.backgroundColor = '';
+	    l.style.backgroundImage = v;
+	    }
+	else
+	    {
+	    // Drop an inline gradient, then hide any stylesheet gradient behind a color.
+	    l.style.backgroundColor = v;
+	    if (htr_is_gradient(l.style.backgroundImage) || l.style.backgroundImage === 'none')
+		l.style.backgroundImage = '';
+	    if (v && htr_is_gradient(getComputedStyle(l).backgroundImage))
+		l.style.backgroundImage = 'none';
+	    }
+	}
     return null;
     }
 
@@ -1570,6 +1594,8 @@ function htr_getbgimage(l)
 	var i = l.style.backgroundImage;
 	if (i && i.substr(0,4) == 'url(')
 	    i = i.substr(5, i.length - 7);
+	else if (htr_is_gradient(i))
+	    i = '';
 	return i;
 	}
     return null;

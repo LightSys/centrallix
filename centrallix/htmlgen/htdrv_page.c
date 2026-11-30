@@ -154,10 +154,10 @@ htpageRender(pHtSession s, pWgtrNode tree, int z)
 	    goto end;
 	    }
 
-	/** Check for bgcolor. **/
+	/** Write the background, sizing gradients to the viewport. **/
 	if (htrGetBackground(tree, NULL, 1, bgstr, sizeof(bgstr)) == 0)
 	    {
-	    if (htrAddStylesheetItem_va(s, "\t\tbody { %STR }\n", bgstr) != 0)
+	    if (htrAddStylesheetItem_va(s, "\t\tbody { %STR %[background-attachment:fixed; %]}\n", bgstr, htrIsGradient(bgstr)) != 0)
 		{
 		mssError(0, "HTPAGE", "Failed to write page background color.");
 		goto end;

@@ -288,6 +288,7 @@ int htrLeaveNamespace(pHtSession s);
 
 /** Utility routines **/
 int htrGetBackground(pWgtrNode tree, char* prefix, int as_style, char* buf, int buflen);
+int htrIsGradient(const char* css);
 int htrGetBoolean(pWgtrNode obj, char* attr, int default_value);
 
 /** Content-intelligent (useragent-sensitive) rendering engine functions **/

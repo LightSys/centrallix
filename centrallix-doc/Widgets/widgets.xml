@@ -192,7 +192,7 @@ gap1 "widget/autolayoutspacer"
 
 		<properties>
 
-			<property name="bgcolor" type="string">A color, RGB or named, to be used as the button's background.If neither bgcolor nor background are specified, the button is transparent.</property>
+			<property name="bgcolor" type="string">A color, RGB or named, to be used as the button's background.If neither bgcolor nor background are specified, the button is transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="align" type="string">Sets the alignment of text in the button, can have left right or center (default).</property>
 
@@ -585,7 +585,7 @@ checkbox_test "widget/page"
 
 			<property name="background" type="string" subtype="image">A background image for the body of the window.</property>
 
-			<property name="bgcolor" type="string" subtype="color">A color, RGB or named, to be used as the window body's background.If neither transparent.</property>
+			<property name="bgcolor" type="string" subtype="color">A color, RGB or named, to be used as the window body's background.If neither transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="border_color" type="string">A color that outlines window.</property>
 
@@ -597,7 +597,7 @@ checkbox_test "widget/page"
 
 			<property name="hdr_background" type="string" subtype="color">A background image for the titlebar of the window.</property>
 
-			<property name="hdr_bgcolor" type="string" subtype="color">A color, RGB or named, for the titlebar of the window.</property>
+			<property name="hdr_bgcolor" type="string" subtype="color">A color, RGB or named, for the titlebar of the window.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="height" type="integer">Height, in pixels, of the window.</property>
 
@@ -726,7 +726,7 @@ MyWindow "widget/childwindow"
 
 			<property name="background" type="string">An image for the background of the clock widget.  Should be an ObjectSystem path.</property>
 
-			<property name="bgcolor" type="string">A color, either named or numeric, for the background of the clock.  If neither bgcolor nor background are specified, the clock is transparent.</property>
+			<property name="bgcolor" type="string">A color, either named or numeric, for the background of the clock.  If neither bgcolor nor background are specified, the clock is transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="bold" type="string">Acts as a boolean to declare if the type will be bold (larger and thicker).</property>
 
@@ -1217,7 +1217,7 @@ cn1 "widget/connector"
 
 		<properties>
 
-			<property name="bgcolor" type="integer">The background color for the widget.</property>
+			<property name="bgcolor" type="string">The background color for the widget.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="fieldname" type="string">Fieldname (from the dataset) to bind this element to.</property>
 
@@ -1225,7 +1225,7 @@ cn1 "widget/connector"
 
 			<property name="height" type="integer">Height, in pixels, of the dropdown.</property>
 
-			<property name="highlight" type="string">The color of the highlighted option when the mouse goes over the item.</property>
+			<property name="highlight" type="string">The color of the highlighted option when the mouse goes over the item.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="invalid_select_default" type="integer">The default widget that has focus when the dropdown is first activated.</property>
 
@@ -1394,7 +1394,7 @@ myDropDown2 "widget/dropdown"
 
 			<property name="background" type="string">A background image for the contents of the editbox.</property>
 
-			<property name="bgcolor" type="string">A color, RGB or named, for the editbox contents.  If neither bgcolor nor background is specified, the editbox is transparent.</property>
+			<property name="bgcolor" type="string">A color, RGB or named, for the editbox contents.  If neither bgcolor nor background is specified, the editbox is transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="description_fgcolor" type="string">A color, RGB or named, editbox's value description.  The value description is displayed to the right of the value in the editbox, in parentheses, and in a different color.</property>
 
@@ -2510,11 +2510,11 @@ f_trx_mod_l "widget/label" { width=86; text="User Edit?"; align=right; font_size
 
 			<property name="active_background" type="string">A background image for a menu item that is selected (clicked on).</property>
 
-			<property name="active_bgcolor" type="string">A color, RGB or named, to be used as a selected (clicked) item's background.  If neither active_bgcolor nor active_background are specified, the 'highlight' color or background is used instead.</property>
+			<property name="active_bgcolor" type="string">A color, RGB or named, to be used as a selected (clicked) item's background.  If neither active_bgcolor nor active_background are specified, the 'highlight' color or background is used instead.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="background" type="string">A background image for the menu.</property>
 
-			<property name="bgcolor" type="string">A color, RGB or named, to be used as the menu's background.  If neither bgcolor nor background are specified, the menu is transparent.</property>
+			<property name="bgcolor" type="string">A color, RGB or named, to be used as the menu's background.  If neither bgcolor nor background are specified, the menu is transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="column_width" type="integer">The width of the data elements in the menu.</property>
 
@@ -2526,7 +2526,7 @@ f_trx_mod_l "widget/label" { width=86; text="User Edit?"; align=right; font_size
 
 			<property name="highlight_background" type="string">A background image for a menu item that is highlighted (pointed at).</property>
 
-			<property name="highlight_bgcolor" type="string">A color, RGB or named, to be used as a highlighted (pointed-at) item's background.  If neither highlight_bgcolor nor highlight_background are specified, the standard color or background is used instead.</property>
+			<property name="highlight_bgcolor" type="string">A color, RGB or named, to be used as a highlighted (pointed-at) item's background.  If neither highlight_bgcolor nor highlight_background are specified, the standard color or background is used instead.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="popup" type="yes/no">Default "no".  Popup menus disappear after an item on them is selected, whereas fixed menus remain visible (such as for menu bars).</property>
 
@@ -2933,7 +2933,7 @@ osrc1 "widget/osrc"
 
 			<property name="background" type="string">A background image for the page.</property>
 
-			<property name="bgcolor" type="string">The background color for the page.  Can either be a recognized color (such as "red"), or an RGB color (such as "#C0C0C0").</property>
+			<property name="bgcolor" type="string">The background color for the page.  Can either be a recognized color (such as "red"), or an RGB color (such as "#C0C0C0").  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="datafocus1" type="string">A color, RGB or named, for the top and left edges of rectangles drawn to indicate data focus (default is dark blue).</property>
 
@@ -3053,7 +3053,7 @@ MyPage "widget/page"
 
 			<property name="background" type="string">A background image for the pane.</property>
 
-			<property name="bgcolor" type="string">A color, RGB or named, to be used as the pane's background.  If neither bgcolor nor background is specified, the pane will be transparent.</property>
+			<property name="bgcolor" type="string">A color, RGB or named, to be used as the pane's background.  If neither bgcolor nor background is specified, the pane will be transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="border_radius" type="integer"> The radius (sharpness) of the pane, smaller is more sharp.</property>
 
@@ -3257,7 +3257,7 @@ my_cmp "widget/component-decl"
 
 			<property name="background" type="string" subtype="image">A background image for the radio button panel.</property>
 
-			<property name="bgcolor" type="string" subtype="color">A color, RGB or named, for the panel background.  If neither bgcolor nor background transparent.</property>
+			<property name="bgcolor" type="string" subtype="color">A color, RGB or named, for the panel background.  If neither bgcolor nor background transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="height" type="integer">Height, in pixels, of the panel.</property>
 
@@ -3510,7 +3510,7 @@ $Version=2$
 
 			<property name="background" type="string" subtype="image">A background image to be placed behind the scrollbar.</property>
 
-			<property name="bgcolor" type="string" subtype="color">A color, RGB or named, to be used as the scrollbar background.  If neither bgcolor nor background is supplied, the scrollbar is transparent.</property>
+			<property name="bgcolor" type="string" subtype="color">A color, RGB or named, to be used as the scrollbar background.  If neither bgcolor nor background is supplied, the scrollbar is transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="direction" type="string">Either "horizontal" or "vertical" indicating the visible direction that the scrollbar is oriented.</property>
 
@@ -3573,7 +3573,7 @@ $Version=2$
 
 			<property name="background" type="string" subtype="image">A background image to be placed behind the scrollpane.</property>
 
-			<property name="bgcolor" type="string" subtype="color">A color, RGB or named, to be used as the scrollpane background.If neither bgcolor transparent.</property>
+			<property name="bgcolor" type="string" subtype="color">A color, RGB or named, to be used as the scrollpane background.If neither bgcolor transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="height" type="integer">height, in pixels, of the scrollpane's visible area.  Due to the nature of the can time.</property>
 
@@ -3684,7 +3684,7 @@ MyScrollPane "widget/scrollpane"
 
 			<property name="background" type="string" subtype="image">An image to be used as the background of the tab control.</property>
 
-			<property name="bgcolor" type="string" subtype="color">As an alternate to "background", "bgcolor" can specify a color, either named or RGB.</property>
+			<property name="bgcolor" type="string" subtype="color">As an alternate to "background", "bgcolor" can specify a color, either named or RGB.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="border_color" type="string">A color that outlines window.</property>
 
@@ -3696,7 +3696,7 @@ MyScrollPane "widget/scrollpane"
 
 			<property name="inactive_background" type="string" subtype="image">An image to be used as the background of the tabs which are inactive (in the background).</property>
 
-			<property name="inactive_bgcolor" type="string" subtype="color">As an alternate to "inactive_background", "inactive_bgcolor" can specify a color, either named or RGB.</property>
+			<property name="inactive_bgcolor" type="string" subtype="color">As an alternate to "inactive_background", "inactive_bgcolor" can specify a color, either named or RGB.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="shadow_angle" type="integer">The placement of the shadow described as a rotational transformation with respect to the window.</property>
 
@@ -3835,7 +3835,7 @@ myTabControl "widget/tab"
 
 			<property name="background" type="string">A background image for the table. This "shows through" between table cells.</property>
 
-			<property name="bgcolor" type="string">A color, RGB or named, to be used between table cells and rows.If neither bgcolor nor background are specified, the table is transparent.</property>
+			<property name="bgcolor" type="string">A color, RGB or named, to be used between table cells and rows.If neither bgcolor nor background are specified, the table is transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="cellhspacing" type="integer">The horizontal spacing between cells in the table, in pixels.  Default is 1.</property>
 
@@ -3857,7 +3857,7 @@ myTabControl "widget/tab"
 
 			<property name="hdr_background" type="string">A background image for the header row cells.</property>
 
-			<property name="hdr_bgcolor" type="string">A color, RGB or named, for the header row cells.</property>
+			<property name="hdr_bgcolor" type="string">A color, RGB or named, for the header row cells.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="hide_scrollbar" type="integer">Acts as a boolean to determine if the scrollbar can be seen (hide is "1").</property>
 
@@ -3879,7 +3879,7 @@ myTabControl "widget/tab"
 
 			<property name="newrow_background" type="string">A background image for the "new row" placeholder that is visible when a new object is being created.</property>
 
-			<property name="newrow_bgcolor" type="string">A color, RGB or named, for the "new row" placeholder that is visible when a new object is being created.</property>
+			<property name="newrow_bgcolor" type="string">A color, RGB or named, for the "new row" placeholder that is visible when a new object is being created.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="objectsource" type="string">Identifies the OSRC that the table connects to.</property>
 
@@ -3891,11 +3891,11 @@ myTabControl "widget/tab"
 
 			<property name="row1_background" type="string">A background image for the table row cells.</property>
 
-			<property name="row1_bgcolor" type="string">A color, RGB or named, for the table row cells.</property>
+			<property name="row1_bgcolor" type="string">A color, RGB or named, for the table row cells.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="row2_background" type="string">A background image for the table row cells.  If this is specified, rows will alternate in backgrounds between "row_background1" and "row_background2".</property>
 
-			<property name="row2_bgcolor" type="string">A color, RGB or named, for the table row cells.  If this is specified, rows will alternate in colors between "row_bgcolor1" and "row_bgcolor2".</property>
+			<property name="row2_bgcolor" type="string">A color, RGB or named, for the table row cells.  If this is specified, rows will alternate in colors between "row_bgcolor1" and "row_bgcolor2".  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="row_border_color" type="string">Determines the color of the edge of the rows.</property>
 
@@ -3907,7 +3907,7 @@ myTabControl "widget/tab"
 
 			<property name="rowhighlight_background" type="string">A background image for the current (selected) row cells.</property>
 
-			<property name="rowhighlight_bgcolor" type="string">A color, RGB or named, for the current (selected) row cells.</property>
+			<property name="rowhighlight_bgcolor" type="string">A color, RGB or named, for the current (selected) row cells.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="row_shadow_color" type="string">The color of the shadow of the row.</property>
 
@@ -4258,7 +4258,7 @@ term1 "widget/terminal"
 
 			<property name="background" type="string">A background image for the textarea.</property>
 
-			<property name="bgcolor" type="string">A color, RGB or named, to be used as the background.  If neither bgcolor nor background are specified, the textarea is transparent.</property>
+			<property name="bgcolor" type="string">A color, RGB or named, to be used as the background.  If neither bgcolor nor background are specified, the textarea is transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
 			<property name="fieldname" type="string">The field in the objectsource to associate this textarea with.</property>
 

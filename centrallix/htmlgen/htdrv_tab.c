@@ -229,6 +229,10 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	if (htrGetBackground(tree, "inactive", s->Capabilities.Dom2CSS, inactive_bg, sizeof(inactive_bg)) != 0)
 	    strcpy(inactive_bg, main_bg);
 	
+	/** Gradients fill each element, so only anchor other backgrounds. **/
+	const int main_anchored = !htrIsGradient(main_bg);
+	const int inactive_anchored = !htrIsGradient(inactive_bg);
+	
 	/** Get the text color. **/
 	if (wgtrGetPropertyValue(tree, "textcolor", DATA_T_STRING, POD(&ptr)) == 0
 	    && !strpbrk(ptr, "{};&<>\"\'"))
@@ -528,7 +532,8 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 		    shadow_x, shadow_y, shadow_radius, shadow_color,
 		    (tloc != Right) ? "left" : "right",
 		    text_color,
-		    bg_edge_x, bg_x, bg_edge_y, bg_y
+		    bg_edge_x, (inactive_anchored) ? bg_x : 0,
+		    bg_edge_y, (inactive_anchored) ? bg_y : 0
 		) != 0)
 		    {
 		    mssError(0, "HTTAB", "Failed to write CSS for tab.");
@@ -542,8 +547,8 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 		    "}\n",
 		    id, i + 1,
 		    select_x_offset, select_y_offset,
-		    bg_edge_x, bg_x + ((tloc == Right)  ? select_x_offset : -select_x_offset),
-		    bg_edge_y, bg_y + ((tloc == Bottom) ? select_y_offset : -select_y_offset)
+		    bg_edge_x, (main_anchored) ? bg_x + ((tloc == Right)  ? select_x_offset : -select_x_offset) : 0,
+		    bg_edge_y, (main_anchored) ? bg_y + ((tloc == Bottom) ? select_y_offset : -select_y_offset) : 0
 		) != 0)
 		    {
 		    mssError(0, "HTTAB", "Failed to write CSS for selected tab.");
@@ -617,8 +622,8 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	    border_radius,
 	    (tloc==Bottom) ? 0 : border_radius,
 	    shadow_x, shadow_y, shadow_radius, shadow_color,
-	    (tloc == Right)  ? "right"  : "left", (tloc == Right)  ? -(strip_w + 1) : -(xoffset + 1),
-	    (tloc == Bottom) ? "bottom" : "top",  (tloc == Bottom) ? -(strip_h + 1) : -(yoffset + 1),
+	    (tloc == Right)  ? "right"  : "left", (!main_anchored) ? 0 : (tloc == Right)  ? -(strip_w + 1) : -(xoffset + 1),
+	    (tloc == Bottom) ? "bottom" : "top",  (!main_anchored) ? 0 : (tloc == Bottom) ? -(strip_h + 1) : -(yoffset + 1),
 	    main_bg
 	) != 0)
 	    {

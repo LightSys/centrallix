@@ -2393,7 +2393,7 @@ function tbld_init(param)
 	    l.resizebdr.subkind = "cellborder";
 	    l.resizebdr.cell = l;
 	    htr_setzindex(l.resizebdr, 2);
-	    $(l.resizebdr).html('<div style="height:100%; width:' + t.colsep + 'px; background-color:' + (htr_extract_bgcolor(t.colsepbg) ?? "black") + '"></div>');
+	    $(l.resizebdr).html('<div style="height:100%; width:' + t.colsep + 'px; background:' + (htr_extract_bgcolor(t.colsepbg) ?? "black") + '"></div>');
 	    htr_set_event_target(l.resizebdr.firstChild, l.resizebdr);
 	    }
 	}

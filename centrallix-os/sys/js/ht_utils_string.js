@@ -278,7 +278,9 @@ function htutil_getstyle(widget, prefix, defaults)
 	str += 'text-decoration:underline; ';
     if (font)
 	str += 'font-family:"' + htutil_escape_cssval(font) + '"; ';
-    if (bgcolor)
+    if (htr_is_gradient(bgcolor))
+	str += 'background-image:' + htutil_escape_cssval(bgcolor).replace(/\\([(),.%])/g, '$1') + '; '; // Unescape function syntax.
+    else if (bgcolor)
 	str += 'background-color:' + htutil_escape_cssval(bgcolor) + '; ';
     if (padding)
 	str += 'padding:' + htutil_escape_cssval(padding) + 'px; ';

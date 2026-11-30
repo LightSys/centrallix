@@ -47,6 +47,9 @@ function tc_anchor_bg(tab)
 	bg_y += (tloc === 'Bottom') ? t.select_y_offset : -t.select_y_offset;
 	}
 
+    /** Gradients fill the tab itself, so they stay unshifted. **/
+    if (htr_is_gradient(getComputedStyle(tab).backgroundImage)) bg_x = bg_y = 0;
+
     tab.style.backgroundPosition =
 	((tloc === 'Right')  ? 'right '  : 'left ') + bg_x + 'px ' +
 	((tloc === 'Bottom') ? 'bottom ' : 'top ')  + bg_y + 'px';

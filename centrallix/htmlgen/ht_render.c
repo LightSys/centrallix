@@ -3057,7 +3057,9 @@ htrInitialize()
  *** @param prefix A prefix for the property names, e.g. "row" reads
  *** 	"row_bgcolor", or NULL for none.
  *** @param as_style True for a CSS declaration, e.g. "background-color:red;",
- *** 	or false for a deprecated HTML attribute, e.g. "bgColor='red'".
+ *** 	or false for a deprecated HTML attribute, e.g. "bgColor='red'".  A
+ *** 	bgcolor holding a CSS gradient, e.g. "linear-gradient(white, gray)",
+ *** 	is written as "background-image:..." and fails as an HTML attribute.
  *** @param buf The buffer to write to.
  *** @param buflen The size of buf.
  *** @returns 0 if successful, 1 if neither property is set, or -1 if an error
@@ -3159,8 +3161,19 @@ htrGetBackground(pWgtrNode tree, char* prefix, int as_style, char* buf, int bufl
 		goto end;
 		}
 	    
+	    /** Gradients are CSS images, so HTML attributes cannot hold them. **/
+	    const bool is_gradient = htrIsGradient(ptr);
+	    if (is_gradient && !as_style)
+		{
+		mssError(1, "HTR",
+		    "Failed to write gradient for attribute '%s' as an HTML attribute: \"%s\"",
+		    bgcolor, ptr
+		);
+		goto end;
+		}
+	    
 	    /** Write background color. **/
-	    const char* format = (as_style) ? "background-color:%STR&CSSVAL;" : "bgColor='%STR&HTE'";
+	    const char* format = (is_gradient) ? "background-image:%STR&CSSVAL;" : (as_style) ? "background-color:%STR&CSSVAL;" : "bgColor='%STR&HTE'";
 	    if (qpfPrintf(error_session, buf, buflen, format, ptr) < 0)
 		{
 		mssError(1, "HTR", "Failed to write background color using format: \"%s\"", format);
@@ -3193,6 +3206,19 @@ htrGetBackground(pWgtrNode tree, char* prefix, int as_style, char* buf, int bufl
 	if (error_session != NULL) qpfCloseSession(error_session);
 
 	return rval;
+    }
+
+
+/*** Checks whether CSS text holds a gradient, such as a bgcolor value or
+ *** a declaration written by htrGetBackground().
+ ***
+ *** @param css The CSS text to check.
+ *** @returns 1 if css holds a gradient, or 0 otherwise.
+ ***/
+int
+htrIsGradient(const char* css)
+    {
+    return (strcasestr(css, "gradient(") != NULL);
     }
 
 
