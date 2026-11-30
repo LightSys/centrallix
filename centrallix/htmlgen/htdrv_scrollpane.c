@@ -104,6 +104,10 @@ htspaneRender(pHtSession s, pWgtrNode tree, int z)
 	const int visible = htrGetBoolean(tree, "visible", 1);
 	if (visible == -1) goto err;
 	
+	/** Show the scrollbar only when the content overflows? **/
+	const int demand_scrollbar = htrGetBoolean(tree, "demand_scrollbar", 0);
+	if (demand_scrollbar == -1) goto err;
+	
 	/** Link the widget and container to DOM nodes. **/
 	if (htrAddWgtrCtrLinkage_va(s, tree, "htr_subel(_obj, 'sp%POSarea')", id) != 0)
 	    {
@@ -117,7 +121,7 @@ htspaneRender(pHtSession s, pWgtrNode tree, int z)
 	    }
 	
 	/** Include scrollpane script and its dependencies. **/
-	if (htrAddScriptInclude(s, "/sys/js/ht_utils_string.js",  0) != 0) goto err;
+	if (htrAddScrollSupport(s) != 0) goto err;
 	if (htrAddScriptInclude(s, "/sys/js/htdrv_scrollpane.js", 0) != 0) goto err;
 	
 	/** Add the event handling scripts **/
@@ -125,16 +129,15 @@ htspaneRender(pHtSession s, pWgtrNode tree, int z)
 	if (htrAddEventHandlerFunction(s, "document", "MOUSEMOVE", "sp", "sp_mousemove") != 0) goto err;
 	if (htrAddEventHandlerFunction(s, "document", "MOUSEOVER", "sp", "sp_mouseover") != 0) goto err;
 	if (htrAddEventHandlerFunction(s, "document", "MOUSEUP",   "sp", "sp_mouseup")   != 0) goto err;
-	if (htrAddEventHandlerFunction(s, "document", "WHEEL",     "sp", "sp_wheel")     != 0) goto err;
 	
 	/** Init the JS scripts. **/
 	if (htrAddScriptInit_va(s,
 	    "\tsp_init({"
 		"layer: wgtrGetNodeRef(ns, '%STR&SYM'), "
 		"area_name: 'sp%POSarea', "
-		"thumb_name: 'sp%POSthumb', "
+		"demand_scrollbar: %POS, "
 	    "});\n",
-	    name, id, id
+	    name, id, demand_scrollbar
 	) != 0)
 	    {
 	    mssError(0, "HTSPANE", "Failed to write JS init call.");
@@ -172,109 +175,6 @@ htspaneRender(pHtSession s, pWgtrNode tree, int z)
 	) != 0)
 	    {
 	    mssError(0, "HTSPANE", "Failed to write HTML for main scrollpane div.");
-	    goto err;
-	    }
-	
-	/** Write shared CSS for the following UI elements. **/
-	if (htrAddStylesheetItem_va(s,
-	    "\t\t.sp%POS_scroll { "
-		"position:absolute; "
-		"left:"ht_flex_format"; "
-	    "}\n",
-	    id,
-	    ht_flex(w - 18, tree->width, 1.0)
-	) != 0)
-	    {
-	    mssError(0, "HTSPANE", "Failed to write shared CSS for UI elements.");
-	    goto err;
-	    }
-	
-	/** Write the up button. **/
-	if (htrAddBodyItem_va(s,
-	    "<img "
-		"data-type='up' "
-		"id='sp%POSup' "
-		"class='sp%POS_scroll' "
-		"src='/sys/images/ico13b.gif' "
-		"alt='up_button' "
-		"style='"
-		    "top:0px; "
-		    "cursor:pointer; "
-		"'"
-	    ">",
-	    id,
-	    id
-	) != 0)
-	    {
-	    mssError(0, "HTSPANE", "Failed to write HTML for the up button.");
-	    goto err;
-	    }
-	
-	/** Write the scroll bar. **/
-	if (htrAddBodyItem_va(s,
-	    "<img "
-		"data-type='bar' "
-		"id='sp%POSbar' "
-		"class='sp%POS_scroll' "
-		"src='/sys/images/trans_1.gif' "
-		"alt='scroll_bar' "
-		"style='"
-		    "top:18px; "
-		    "width:18px; "
-		    "height:"ht_flex_format"; "
-		"'"
-	    ">",
-	    id,
-	    id,
-	    ht_flex(h - 36, tree->height, 1.0)
-	) != 0)
-	    {
-	    mssError(0, "HTSPANE", "Failed to write HTML for the scroll bar.");
-	    goto err;
-	    }
-	
-	/** Write the down button. **/
-	if (htrAddBodyItem_va(s,
-	    "<img "
-		"data-type='down' "
-		"id='sp%POSdown' "
-		"class='sp%POS_scroll' "
-		"src='/sys/images/ico12b.gif' "
-		"alt='down_button' "
-		"style='"
-		    "top:"ht_flex_format"; "
-		    "cursor:pointer; "
-		"'"
-	    ">",
-	    id,
-	    id,
-	    ht_flex(h - 18, tree->height, 1.0)
-	) != 0)
-	    {
-	    mssError(0, "HTSPANE", "Failed to write HTML for the down button.");
-	    goto err;
-	    }
-	
-	/** Write the scroll thumb. **/
-	if (htrAddBodyItem_va(s,
-	    "<div "
-		"id='sp%POSthumb' "
-		"class='sp%POS_scroll' "
-		"style='"
-		    "visibility:inherit; "
-		    "top:18px; "
-		    "width:18px; "
-		    "z-index:%POS; "
-		"'"
-	    ">"
-		"<img data-type='thumb' src='/sys/images/ico14b.gif' alt='scroll_thumb'>"
-	    "</div>\n",
-	    id,
-	    id,
-	    z + 1
-	) != 0)
-	    {
-	    mssError(0, "HTSPANE", "Failed to write HTML for the scroll thumb.");
 	    goto err;
 	    }
 	

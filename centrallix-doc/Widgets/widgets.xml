@@ -3575,6 +3575,8 @@ $Version=2$
 
 			<property name="bgcolor" type="string" subtype="color">A color, RGB or named, to be used as the scrollpane background.If neither bgcolor transparent.  It can also be a CSS gradient, such as "linear-gradient(white, gray)".</property>
 
+			<property name="demand_scrollbar" type="yes/no">If "yes", the scrollbar appears only while the content is taller than the scrollpane, and is faded unless the mouse is over the scrollpane.  Default "no".</property>
+
 			<property name="height" type="integer">height, in pixels, of the scrollpane's visible area.  Due to the nature of the can time.</property>
 
 			<property name="visible" type="boolean">allows user to set scroll pane to visible (true) or not (false).</property>

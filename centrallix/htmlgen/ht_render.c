@@ -1384,6 +1384,36 @@ htrAddEventHandlerFunction(pHtSession s, char* event_src, char* event, char* drv
     }
 
 
+/*** Adds the scroll library (ht_utils_scroll.js) and its input handlers to
+ *** the page.  Drivers whose widgets create scrollers call this before
+ *** registering their own handlers.
+ ***
+ *** @param s The render session.
+ *** @returns 0 if successful, or -1 if an error occurs.
+ ***/
+int
+htrAddScrollSupport(pHtSession s)
+    {
+
+	if (htrAddScriptInclude(s, "/sys/js/ht_utils_scroll.js", 0) != 0) goto err;
+	if (htrAddEventHandlerFunction(s, "document", "MOUSEDOWN",   "scr", "scr_mousedown")   != 0) goto err;
+	if (htrAddEventHandlerFunction(s, "document", "MOUSEMOVE",   "scr", "scr_mousemove")   != 0) goto err;
+	if (htrAddEventHandlerFunction(s, "document", "MOUSEUP",     "scr", "scr_mouseup")     != 0) goto err;
+	if (htrAddEventHandlerFunction(s, "document", "WHEEL",       "scr", "scr_wheel")       != 0) goto err;
+	if (htrAddEventHandlerFunction(s, "document", "KEYDOWN",     "scr", "scr_keydown")     != 0) goto err;
+	if (htrAddEventHandlerFunction(s, "document", "TOUCHSTART",  "scr", "scr_touchstart")  != 0) goto err;
+	if (htrAddEventHandlerFunction(s, "document", "TOUCHMOVE",   "scr", "scr_touchmove")   != 0) goto err;
+	if (htrAddEventHandlerFunction(s, "document", "TOUCHEND",    "scr", "scr_touchend")    != 0) goto err;
+	if (htrAddEventHandlerFunction(s, "document", "TOUCHCANCEL", "scr", "scr_touchcancel") != 0) goto err;
+
+	return 0;
+
+	err:
+	mssError(0, "HTR", "Failed to add scroll support.");
+	return -1;
+    }
+
+
 /*** Omits the page's `<body>` tags and their attributes, e.g. for a frameset.
  *** Body items are still written.
  ***
