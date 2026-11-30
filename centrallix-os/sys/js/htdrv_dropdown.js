@@ -415,16 +415,9 @@ function dd_resize(l)
     setClipWidth(p, w);
     resizeTo(p, w, l.h2);
 
-    /** Keep the scrollbar against the right edge. **/
-    if (p.BarLayer)
-	{
-	setRelativeX(p.BarLayer, w - 20);
-	setRelativeX(p.TmbLayer, w - 20);
-	}
-
-    /** Resize the items to the remaining space. **/
-    const item_w = w - (p.BarLayer ? 22 : 4);
-    setClipWidth(p.ScrLayer, item_w);
+    /** Resize the items to the space beside the scrollbar. **/
+    const item_w = w - (p.scroller ? 22 : 4);
+    pg_set_style(p.ViewLayer, 'width', item_w);
     for (let i = 0; i < l.Items.length; i++)
 	{
 	if (!l.Items[i]) continue;
@@ -631,62 +624,12 @@ function dd_toggle(l, dn)
 
 function dd_scroll_to(l, n)
     {
-    var top = getClipTop(dd_current.PaneLayer.ScrLayer);
-    var btm=top+(getClipHeight(dd_current.PaneLayer)-4);
-    var il=l.Items[n];
-    if (!il) return;
-
-    if (getRelativeY(il)>=top && getRelativeY(il)+(pg_parah)<=btm) //none
-	return;
-    else if (getRelativeY(il)<top) //up
-	{
-	var imgs = pg_images(l.PaneLayer.BarLayer);
-	dd_target_img = imgs[0];
-	dd_incr = (top-getRelativeY(il));
-	}
-    else //down
-	{
-	var imgs = pg_images(l.PaneLayer.BarLayer);
-	dd_target_img = imgs[2];
-	dd_incr = (top-getRelativeY(il)+((pg_parah)*(dd_current.NumDisplay-1)));
-	}
-    dd_scroll();
+    const item = l.Items[n];
+    if (!item || !l.PaneLayer.scroller) return;
+    const top = getRelativeY(item);
+    l.PaneLayer.scroller.RevealRange(top, top + pg_parah);
     }
 
-function dd_scroll_tm()
-    {
-    dd_scroll();
-    dd_timeout=setTimeout(dd_scroll_tm,50);
-    return false;
-    }
-
-function dd_scroll(t)
-    {
-    var ti = dd_target_img;
-    var px = dd_incr;
-    if (!dd_current) return;
-    var ly = dd_current.PaneLayer.ScrLayer;
-    var ht1 = getRelativeY(ly) - 2;
-    var h = dd_current.PaneLayer.h;
-    var ht2 = h - dd_current.h2 + ht1;
-    var d = h - getClipHeight(dd_current.PaneLayer) + 4;
-    var v = getClipHeight(dd_current.PaneLayer) - (3*18) - 4;
-    if (px > -ht1) px = -ht1;
-    if (px < -ht2) px = -ht2;
-    if ((px<0 && ht2>0) || (px>0 && ht1<0)) // up or down
-	{
-	moveBy(ly, 0, px);
-	setClipTop(ly, getClipTop(ly) - px);
-	setClipHeight(ly, dd_current.h2);
-	if (t==null)
-	    {
-	    if (d<=0) 
-		setRelativeY(ti.thum,18);
-	    else 
-		setRelativeY(ti.thum,20+(-v*((getRelativeY(ly)-2)/d)));
-	    }
-	}
-    }
  
 function dd_create_pane(l)
     {
@@ -729,56 +672,20 @@ function dd_create_pane(l)
     resizeTo(p, l.popup_width, l.h2);
     pg_set_style(p, 'overflow', 'hidden');
 
-    /**  Create scroll background layer  **/
-    p.ScrLayer = htr_new_layer(null, p);
+    /**  Create the visible area and the scrolled layer of items inside it  **/
+    const item_w = l.popup_width - ((l.NumDisplay < l.NumElements) ? 22 : 4);
+    p.ViewLayer = htr_new_layer(item_w, p);
+    htr_init_layer(p.ViewLayer, l, 'dd_pn');
+    moveTo(p.ViewLayer, 2, 2);
+    pg_set_style(p.ViewLayer, 'height', l.h2 - 4);
+    pg_set_style(p.ViewLayer, 'overflow', 'hidden');
+    p.ScrLayer = htr_new_layer(null, p.ViewLayer);
     htr_init_layer(p.ScrLayer, p, "dd_sc");
-    moveTo(p.ScrLayer, 2, 2);
-    setClipHeight(p.ScrLayer, l.h2);
-    if (l.NumDisplay < l.NumElements)
-	{
-	/**  If we need a scrollbar, put one in  **/
-	setClipWidth(p.ScrLayer, getClipWidth(p) - 22);
-
-	p.BarLayer = htr_new_layer(null, p)
-	htr_init_layer(p.BarLayer, l, 'dd_sc');
-	moveTo(p.BarLayer, l.popup_width-20, 2);
-	htr_setvisibility(p.BarLayer, 'inherit');
-	var c = '<TABLE border=0 cellpadding=0 cellspacing=0 width=18 height='+(l.h2-4)+'>';
-	c += '<tr><td><img data-type="up"    alt="up"    src="/sys/images/ico13b.gif"></td></tr>';
-	c += '<tr><td><img data-type="track" alt="track" src="/sys/images/trans_1.gif" height='+(l.h2-40)+'></td></tr>';
-	c += '<tr><td><img data-type="down"  alt="down"  src="/sys/images/ico12b.gif"></td></tr>';
-	c += '</TABLE>';
-	htr_write_content(p.BarLayer, c);
-	//pg_serialized_write(p.BarLayer, c, null);
-	var imgs = pg_images(p.BarLayer);
-	imgs[0].mainlayer = imgs[1].mainlayer = imgs[2].mainlayer = l;
-	imgs[0].kind = imgs[1].kind = imgs[2].kind = 'dd_sc';
-	l.imgup = imgs[0];
-	l.imgdn = imgs[2];
-
-	p.TmbLayer = htr_new_layer(null, p);
-	imgs[0].thum = imgs[1].thum = imgs[2].thum = p.TmbLayer;
-	moveTo(p.TmbLayer, l.popup_width-20, 20);
-	htr_setvisibility(p.TmbLayer, 'inherit');
-	p.TmbLayer.mainlayer = l;
-	htr_write_content(p.TmbLayer,'<img data-type="thumb" alt="thumb" src="/sys/images/ico14b.gif" draggable="false">');
-	//pg_serialized_write(p.TmbLayer,'<IMG src=/sys/images/ico14b.gif NAME=t>', null);
-	imgs = pg_images(p.TmbLayer);
-	imgs[0].mainlayer = l;
-	imgs[0].thum = p.TmbLayer;
-	imgs[0].kind = 'dd_sc';
-	l.imgtm = imgs[0];
-	}
-    else
-	{
-	/**  If no scrollbar is needed, don't use one!  **/
-	setClipWidth(p.ScrLayer, getClipWidth(p) - 4);
-	}
-    setClipHeight(p.ScrLayer, getClipHeight(p) - 4);
+    moveTo(p.ScrLayer, 0, 0);
     htr_setvisibility(p.ScrLayer, 'inherit');
 
     /**  Add items  **/
-    var w = getClipWidth(p.ScrLayer);
+    var w = item_w;
     l.Items = [];
     var cnt = 0;
     for (var i=0; i < l.Values.length; i++)
@@ -816,6 +723,19 @@ function dd_create_pane(l)
     p.h = l.NumElements*(pg_parah);
     p.mainlayer = l;
 
+    /**  Add a scrollbar if the items overflow  **/
+    if (l.NumDisplay < l.NumElements)
+	{
+	p.scroller = scr_new({
+	    widget: l,
+	    root: p,
+	    viewport: p.ViewLayer,
+	    bar_css: { right: '0px', top: '2px', bottom: '0px' },
+	    content: { element: p.ScrLayer, height: () => p.h },
+	    line_height: pg_parah,
+	    });
+	}
+
     return p;
     }
 
@@ -840,17 +760,16 @@ function dd_remove_pane(l)
 	l.Items.length = 0;
 	}
 
-    // Remove scrollbar/thumb layers if present.
+    // Remove the scrollbar and the item layers.
+    p.scroller?.Destroy();
     remove_node(p.ScrLayer);
-    remove_node(p.BarLayer);
-    remove_node(p.TmbLayer);
+    remove_node(p.ViewLayer);
 
     // Remove the pane root.
     remove_node(p);
 
     // Clear references.
-    p.ScrLayer = p.BarLayer = p.TmbLayer = p.mainlayer = null;
-    l.imgup = l.imgdn = l.imgtm = null;
+    p.ScrLayer = p.ViewLayer = p.scroller = p.mainlayer = null;
     l.PaneLayer = null;
     }
 
@@ -915,32 +834,8 @@ function dd_add_items(l,ary)
     }
 
 // Event scripts
-function dd_mouseout(e)
-    {
-    var ti=dd_target_img;
-    if (ti && ti.dataset?.type === 'thumb' && dd_current)
-        return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
-    }
-
 function dd_mousemove(e)
     {
-    var ti=dd_target_img;
-    if (ti != null && ti.dataset?.type === 'thumb' && dd_current && dd_current.composite_enabled !== 'disabled')
-        {
-        var pl=ti.mainlayer.PaneLayer;
-        var v=getClipHeight(pl)-(3*18)-4;
-        var new_y=dd_thum_y+(e.pageY-dd_click_y)
-	var pl_y = getPageY(pl);
-        if (new_y > pl_y+20+v) new_y=pl_y+20+v;
-        if (new_y < pl_y+20) new_y=pl_y+20;
-        setPageY(ti.thum,new_y);
-        var h=dd_current.PaneLayer.h;
-        var d=h-getClipHeight(pl)+4;
-        if (d<0) d=0;
-        dd_incr = (((getRelativeY(ti.thum)-22)/(v-4))*-d)-getRelativeY(dd_current.PaneLayer.ScrLayer);
-        dd_scroll(0);
-        return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
-        }
     if (e.mainlayer && e.mainkind == 'dd')
         {
         cn_activate(e.mainlayer, 'MouseMove');
@@ -970,21 +865,6 @@ function dd_mouseup(e)
         {
         cn_activate(e.mainlayer, 'MouseUp');
 	}
-    if (dd_timeout != null)
-        {
-        clearTimeout(dd_timeout);
-        dd_timeout = null;
-        dd_incr = 0;
-        }
-    if (dd_target_img != null)
-        {
-        if (dd_target_img.kind && dd_target_img.kind.slice(0, 2) === 'dd'
-	    && (dd_target_img.dataset.type === 'up' || dd_target_img.dataset.type === 'down'))
-            {
-            pg_set(dd_target_img, 'src', htutil_subst_last(dd_target_img.src, "b.gif"));
-            }
-        dd_target_img = null;
-        }
     if ((e.kind == 'dd' || e.kind == 'ddtxt') && e.mainlayer.composite_enabled != 'disabled')
         {
         dd_toggle(e.mainlayer,false);
@@ -996,7 +876,6 @@ function dd_mouseup(e)
 function dd_mousedown(e)
     {
     if (e.mainlayer && e.mainkind == 'dd') cn_activate(e.mainlayer, 'MouseDown');
-    dd_target_img = e.target;
     if (e.kind == 'dd_itm' && dd_current && dd_current.composite_enabled == 'full')
         {
 	var cur = dd_current;
@@ -1033,35 +912,6 @@ function dd_mousedown(e)
 
 	// Re-select the dropdown
 	pg_setkbdfocus(cur, null, null, null);
-        }
-    else if (e.kind == 'dd_sc')
-        {
-        switch(e.layer.dataset.type)
-            {
-            case 'up':
-                pg_set(e.layer,'src','/sys/images/ico13c.gif');
-                dd_incr = 8;
-                dd_scroll();
-                dd_timeout = setTimeout(dd_scroll_tm,300);
-                break;
-            case 'down':
-                pg_set(e.layer, 'src', '/sys/images/ico12c.gif');
-                dd_incr = -8;
-                dd_scroll();
-                dd_timeout = setTimeout(dd_scroll_tm,300);
-                break;
-            case 'track':
-                dd_incr = dd_target_img.height+36;
-                if (e.pageY > getPageY(dd_target_img.thum)+9) dd_incr = -dd_incr;
-                dd_scroll();
-                dd_timeout = setTimeout(dd_scroll_tm,300);
-                break;
-            case 'thumb':
-                dd_click_x = e.pageX;
-                dd_click_y = e.pageY;
-                dd_thum_y = getPageY(dd_target_img.thum);
-                break;
-            }
         }
     else if ((e.kind == 'dd' || e.kind == 'ddtxt') && e.mainlayer.composite_enabled != 'disabled')
         {

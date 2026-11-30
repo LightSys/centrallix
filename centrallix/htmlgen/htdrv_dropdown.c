@@ -228,27 +228,21 @@ int htddRender(pHtSession s, pWgtrNode tree, int z) {
 	}
 
     /** Write JS globals. **/
-    if (htrAddScriptGlobal(s, "dd_click_x",       "0",    0) != 0) goto end;
-    if (htrAddScriptGlobal(s, "dd_click_y",       "0",    0) != 0) goto end;
     if (htrAddScriptGlobal(s, "dd_cur_mainlayer", "null", 0) != 0) goto end;
     if (htrAddScriptGlobal(s, "dd_current",       "null", 0) != 0) goto end;
-    if (htrAddScriptGlobal(s, "dd_incr",          "0",    0) != 0) goto end;
     if (htrAddScriptGlobal(s, "dd_lastkey",       "null", 0) != 0) goto end;
-    if (htrAddScriptGlobal(s, "dd_target_img",    "null", 0) != 0) goto end;
-    if (htrAddScriptGlobal(s, "dd_thum_y",        "0",    0) != 0) goto end;
-    if (htrAddScriptGlobal(s, "dd_timeout",       "null", 0) != 0) goto end;
 
     /** Write JS script includes. **/
     if (htrAddScriptInclude(s, "/sys/js/ht_utils_hints.js",  0) != 0) goto end;
     if (htrAddScriptInclude(s, "/sys/js/ht_utils_layers.js", 0) != 0) goto end;
     if (htrAddScriptInclude(s, "/sys/js/ht_utils_string.js", 0) != 0) goto end;
+    if (htrAddScrollSupport(s) != 0) goto end;
     if (htrAddScriptInclude(s, "/sys/js/htdrv_dropdown.js",  0) != 0) goto end;
 
     /** Register JS event handlers. **/
     if (htrAddEventHandlerFunction(s, "document", "CONTEXTMENU", "dd", "dd_contextmenu") != 0) goto end;
     if (htrAddEventHandlerFunction(s, "document", "MOUSEDOWN",   "dd", "dd_mousedown")   != 0) goto end;
     if (htrAddEventHandlerFunction(s, "document", "MOUSEMOVE",   "dd", "dd_mousemove")   != 0) goto end;
-    if (htrAddEventHandlerFunction(s, "document", "MOUSEOUT",    "dd", "dd_mouseout")    != 0) goto end;
     if (htrAddEventHandlerFunction(s, "document", "MOUSEOVER",   "dd", "dd_mouseover")   != 0) goto end;
     if (htrAddEventHandlerFunction(s, "document", "MOUSEUP",     "dd", "dd_mouseup")     != 0) goto end;
 
