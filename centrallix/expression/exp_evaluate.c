@@ -854,7 +854,7 @@ expEvalPlus(pExpression tree, pParamObjects objlist)
 	    case DATA_T_MONEY:
 	        if (objDataToMoney(i1->DataType, dptr, &m) < 0)
 		    {
-		    mssError(1, "EXP", "Failed to convert the %s operand of + to money", obj_type_names[i1->DataType]);
+		    mssError(0, "EXP", "Failed to convert the %s operand of + to money", obj_type_names[i1->DataType]);
 		    return -1;
 		    }
 		tree->Types.Money.WholePart = i0->Types.Money.WholePart + m.WholePart;
@@ -1581,7 +1581,7 @@ expRevEvalProperty(pExpression tree, pParamObjects objlist)
 		mptr = &m;
 		if (objDataToMoney(DATA_T_DOUBLE, &(tree->Types.Double), &m) < 0)
 		    {
-		    mssError(1, "EXP", "Failed to convert %.2f for attribute '%s' to money", tree->Types.Double, tree->Name);
+		    mssError(0, "EXP", "Failed to convert %.2f for attribute '%s' to money", tree->Types.Double, tree->Name);
 		    return -1;
 		    }
 		}

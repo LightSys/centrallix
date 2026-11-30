@@ -1625,7 +1625,10 @@ objDataToMoney(int data_type, void* data_ptr, pMoneyType m)
 	        dbl = *(double*)data_ptr + 0.000001;
 		/** Reject values outside WholePart's range, including NaN. **/
 		if (!(floor(dbl) >= INT_MIN && floor(dbl) <= INT_MAX))
+		    {
+		    mssError(1, "OBJ", "Failed to convert %.2f to money: out of range", *(double*)data_ptr);
 		    return -1;
+		    }
 	        m->WholePart = floor(dbl);
 		m->FractionPart = (dbl - m->WholePart)*10000;
 		break;
