@@ -5,6 +5,7 @@
 #include <time.h>
 #include <stdlib.h>
 #include <math.h>
+#include <limits.h>
 #ifdef HAVE_CONFIG_H
 #include "config.h"
 #endif
@@ -1622,6 +1623,9 @@ objDataToMoney(int data_type, void* data_ptr, pMoneyType m)
 	    
 	    case DATA_T_DOUBLE:
 	        dbl = *(double*)data_ptr + 0.000001;
+		/** Reject values outside WholePart's range, including NaN. **/
+		if (!(floor(dbl) >= INT_MIN && floor(dbl) <= INT_MAX))
+		    return -1;
 	        m->WholePart = floor(dbl);
 		m->FractionPart = (dbl - m->WholePart)*10000;
 		break;

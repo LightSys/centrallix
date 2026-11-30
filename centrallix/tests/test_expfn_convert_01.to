@@ -1,0 +1,5 @@
+##NAME convert() of doubles to money at the money range's limits
+query select 'convert(money, 2147483647.5)' = convert(money, 2147483647.5)
+query select 'convert(money, -2147483647.0)' = convert(money, -2147483647.0)
+query select 'convert(money, 3000000000.0)' = convert(money, 3000000000.0)
+query select 'convert(money, -3000000000.0)' = convert(money, -3000000000.0)

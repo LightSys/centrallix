@@ -16,7 +16,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1999-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1999-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -852,7 +852,11 @@ expEvalPlus(pExpression tree, pParamObjects objlist)
 		break;
 
 	    case DATA_T_MONEY:
-	        objDataToMoney(i1->DataType, dptr, &m);
+	        if (objDataToMoney(i1->DataType, dptr, &m) < 0)
+		    {
+		    mssError(1, "EXP", "Failed to convert the %s operand of + to money", obj_type_names[i1->DataType]);
+		    return -1;
+		    }
 		tree->Types.Money.WholePart = i0->Types.Money.WholePart + m.WholePart;
 		tree->Types.Money.FractionPart = i0->Types.Money.FractionPart + m.FractionPart;
 		if (tree->Types.Money.FractionPart >= 10000)
@@ -1575,7 +1579,11 @@ expRevEvalProperty(pExpression tree, pParamObjects objlist)
 	    else if (tree->DataType == DATA_T_DOUBLE && attr_type == DATA_T_MONEY)
 	        {
 		mptr = &m;
-		objDataToMoney(DATA_T_DOUBLE, &(tree->Types.Double), &m);
+		if (objDataToMoney(DATA_T_DOUBLE, &(tree->Types.Double), &m) < 0)
+		    {
+		    mssError(1, "EXP", "Failed to convert %.2f for attribute '%s' to money", tree->Types.Double, tree->Name);
+		    return -1;
+		    }
 		}
 	    else
 	        {
