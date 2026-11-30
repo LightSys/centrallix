@@ -1401,7 +1401,7 @@ function dd_init(param)
 	}
     l.losefocushandler = dd_losefocus;
     l.getfocushandler = dd_getfocus;
-    l.bg = param.background;
+    l.bg = htr_extract_bgcolor(param.background);
     l.hl = param.highlight;
     l.fieldname = param.fieldname;
     l.enabled = 'full';

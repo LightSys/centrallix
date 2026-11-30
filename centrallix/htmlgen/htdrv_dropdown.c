@@ -124,9 +124,9 @@ int htddRender(pHtSession s, pWgtrNode tree, int z) {
 	goto end;
    }
 
-   if (wgtrGetPropertyValue(tree,"bgcolor",DATA_T_STRING,POD(&ptr)) == 0) {
-	strtcpy(bgstr,ptr,sizeof(bgstr));
-   } else {
+   const int bg_rval = htrGetBackground(tree, NULL, 1, bgstr, sizeof(bgstr));
+   if (bg_rval < 0) goto end;
+   if (bg_rval == 1) {
 	mssError(1,"HTDD","Drop Down widget must have a 'bgcolor' property");
 	goto end;
    }
@@ -171,7 +171,7 @@ int htddRender(pHtSession s, pWgtrNode tree, int z) {
 	    "width:"ht_flex_format"; "
 	    "height:"ht_flex_format"; "
 	    "z-index:%POS; "
-	    "background-color: %STR&CSSVAL; "
+	    "%STR "
 	    "border:1px outset #e0e0e0; "
 	"}\n",
 	id,
