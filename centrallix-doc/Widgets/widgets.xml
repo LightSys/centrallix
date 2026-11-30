@@ -4029,7 +4029,11 @@ myTabControl "widget/tab"
 
 			<event name="RightClick">The RightClick event occurs when a user clicks on the widget with the relevant button on their mouse or mouse pad.</event>
 
+			<event name="Scroll">The Scroll event fires when the user or the ScrollTo action scrolls the rows.  Passes 'Percent', the new position from 0 (top) to 100 (bottom), and 'Change', how far that moved in percent.  Both are estimates until the table has loaded its last row.</event>
+
 			<event name="Uncheck">The Uncheck event fires when the user clicks a checked checkbox in a row.  Passes the same values as DblClick, plus 'checkbox' which is set to 2.  Cancelling this event prevents the row from being selected.</event>
+
+			<event name="Wheel">The Wheel event fires each time the user turns the mouse wheel over the table.  Passes :shiftKey, :ctrlKey, :altKey, and :metaKey, which are 1 if that key is held down and 0 otherwise, and :button.</event>
 
 		</events>
 
@@ -4040,6 +4044,8 @@ myTabControl "widget/tab"
 			<action name="ShowSelection">Enables the initial_selection property and redraws the table.</action>
 
 			<action name="Refresh">Redraws the table from its objectsource's current data.  Does not requery the server.</action>
+
+			<action name="ScrollTo">Scrolls the rows.  Specify 'Offset' to scroll that many pixels from the top, 'Percent' to scroll that far from 0 (top) to 100 (bottom), or 'RangeStart' and 'RangeEnd' to scroll that pixel range into view.  With none of these, scrolls to the top.  Positions are estimates until the table has loaded its last row.</action>
 
 		</actions>
 

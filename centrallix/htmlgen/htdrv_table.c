@@ -178,51 +178,6 @@ httblRenderDynamic(pHtSession s, pWgtrNode tree, int z, httbl_struct* t)
 	    goto err;
 	    }
 	
-	/** Write CSS for the table scrollbar. **/
-	const int row_start_y = (t->has_header) ? (t->min_rowheight + t->cellvspacing) : 0;
-	if (htrAddStylesheetItem_va(s,
-	    "\t\t#tbld%POSscroll { "
-		"position:absolute; "
-		"visibility:%STR; "
-		"left:"ht_flex_format"; "
-		"top:"ht_flex_format"; "
-		"width:18px; "
-		"height:"ht_flex_format"; "
-		"z-index:%POS; "
-	    "}\n",
-	    t->id,
-	    (t->hide_scrollbar || t->demand_scrollbar) ? "hidden" : "inherit", /** TODO: Greg - This logic looks fishy. Why does `demand_scrollbar = true` hide the scrollbar?? **/
-	    ht_flex(t->x + t->w - 18, ht_get_parent_w(tree), ht_get_fl_x(tree) + ht_get_fl_w(tree)),
-	    ht_flex_y(t->y + row_start_y, tree),
-	    ht_flex_h(t->h - row_start_y, tree),
-	    z + 0
-	) != 0)
-	    {
-	    mssError(0, "HTTBL", "Failed to write table scrollbar CSS.");
-	    goto err;
-	    }
-	
-	/** Write CSS for the table scroll thumb. **/
-	if (htrAddStylesheetItem_va(s,
-	    "\t\t#tbld%POSthumb { "
-		"position:absolute; "
-		"visibility:inherit; "
-		"left:0px; "
-		"top:18px; "
-		"width:16px; "
-		"height:16px; "
-		"z-index:%POS; "
-		"border:solid 1px; "
-		"border-color:white gray gray white; "
-	    "}\n",
-	    t->id,
-	    z + 1
-	) != 0)
-	    {
-	    mssError(0, "HTTBL", "Failed to write table scroll thumb CSS.");
-	    goto err;
-	    }
-	
 	/** Link to the table base object. **/
 	if (htrAddWgtrObjLinkage_va(s, tree, "tbld%POSbase", t->id) != 0) goto err;
 
@@ -231,10 +186,10 @@ httblRenderDynamic(pHtSession s, pWgtrNode tree, int z, httbl_struct* t)
 	if (htrAddScriptGlobal(s, "tbldb_current",    "null", 0) != 0) goto err;
 	if (htrAddScriptGlobal(s, "tbldb_start",      "null", 0) != 0) goto err;
 	if (htrAddScriptGlobal(s, "tbldbdbl_current", "null", 0) != 0) goto err;
-	if (htrAddScriptGlobal(s, "tbldx_current",    "null", 0) != 0) goto err;
 
 	/** Include scripts. **/
 	if (htrAddScriptInclude(s, "/sys/js/ht_utils_string.js", 0) != 0) goto err;
+	if (htrAddScrollSupport(s) != 0) goto err;
 	if (htrAddScriptInclude(s, "/sys/js/htdrv_table.js", 0) != 0) goto err;
 	
 	/** Begin writing the js initialization call. **/
@@ -249,12 +204,8 @@ httblRenderDynamic(pHtSession s, pWgtrNode tree, int z, httbl_struct* t)
 	if (htrAddScriptInit_va(s,
 	    "name:'%STR&SYM', "
 	    "table:wgtrGetNodeRef(ns, '%STR&SYM'), "
-	    "scroll:htr_subel("
-		"wgtrGetParentContainer(wgtrGetNodeRef(ns, '%STR&SYM')), "
-		"'tbld%POSscroll'"
-	    "), "
 	    "osrc:%['%STR&SYM'%]%[null%], ",
-	    t->name, t->name, t->name, t->id,
+	    t->name, t->name,
 	    (has_osrc), t->osrc, (!has_osrc)
 	) != 0)
 	    {
@@ -299,9 +250,11 @@ httblRenderDynamic(pHtSession s, pWgtrNode tree, int z, httbl_struct* t)
 	
 	/** Write scrollbar data. **/
 	if (htrAddScriptInit_va(s,
-	    "thumb_name:'tbld%POSthumb', "
+	    "overlap_sb:%INT, "
+	    "hide_sb:%INT, "
 	    "demand_sb:%INT, ",
-	    t->id,
+	    t->overlap_scrollbar,
+	    t->hide_scrollbar,
 	    t->demand_scrollbar
 	) != 0)
 	    {
@@ -529,25 +482,6 @@ httblRenderDynamic(pHtSession s, pWgtrNode tree, int z, httbl_struct* t)
 	    goto err;
 	    }
 
-	/** Write HTML for the scrollbar. **/
-	if (htrAddBodyItem_va(s,
-	    "<div id='tbld%POSscroll'>\n"
-		"<table border='0' cellspacing='0' cellpadding='0' width='18' style='height:100%%;'>\n"
-		    "<tr><td><img src='/sys/images/ico13b.gif' name='u'></td></tr>\n"
-		    "<tr><td id='tbld%POSscrarea' style='height:100%%;'></td></tr>\n"
-		    "<tr><td><img src='/sys/images/ico12b.gif' name='d'></td></tr>\n"
-		"</table>\n"
-		"<div id='tbld%POSthumb'></div>\n"
-	    "</div>\n",
-	    t->id,
-	    t->id,
-	    t->id
-	) != 0)
-	    {
-	    mssError(0, "HTTBL", "Failed to write HTML for table scrollbar.");
-	    goto err;
-	    }
-
 	/** Register event handlers. **/
 	if (htrAddEventHandlerFunction(s, "document", "CONTEXTMENU", "tbld", "tbld_contextmenu") != 0) goto err;
 	if (htrAddEventHandlerFunction(s, "document", "KEYDOWN",     "tbld", "tbld_keydown")     != 0) goto err;
@@ -556,11 +490,6 @@ httblRenderDynamic(pHtSession s, pWgtrNode tree, int z, httbl_struct* t)
 	if (htrAddEventHandlerFunction(s, "document", "MOUSEOUT",    "tbld", "tbld_mouseout")    != 0) goto err;
 	if (htrAddEventHandlerFunction(s, "document", "MOUSEOVER",   "tbld", "tbld_mouseover")   != 0) goto err;
 	if (htrAddEventHandlerFunction(s, "document", "MOUSEUP",     "tbld", "tbld_mouseup")     != 0) goto err;
-	if (htrAddEventHandlerFunction(s, "document", "TOUCHCANCEL", "tbld", "tbld_touchcancel") != 0) goto err;
-	if (htrAddEventHandlerFunction(s, "document", "TOUCHEND",    "tbld", "tbld_touchend")    != 0) goto err;
-	if (htrAddEventHandlerFunction(s, "document", "TOUCHMOVE",   "tbld", "tbld_touchmove")   != 0) goto err;
-	if (htrAddEventHandlerFunction(s, "document", "TOUCHSTART",  "tbld", "tbld_touchstart")  != 0) goto err;
-	if (htrAddEventHandlerFunction(s, "document", "WHEEL",       "tbld", "tbld_wheel")       != 0) goto err;
 
 	/** Success. **/
 	return 0;

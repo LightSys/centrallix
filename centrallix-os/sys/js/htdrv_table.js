@@ -10,7 +10,6 @@
 // GNU Lesser General Public License for more details.
 //
 
-window.tbld_touches = [];
 window.tbld_itemlist_drag_table = null;
 
 // Updates all table content after a table is resized.
@@ -47,6 +46,7 @@ function tbld_resize(table)
 function tbld_deinit()
     {
     htr_unwatch_size(this);
+    this.scroller.Destroy();
     }
 
 function tbld_log_status()
@@ -891,16 +891,6 @@ function tbld_bring_into_view(rownum)
     }
 
 
-function tbld_update_scrollbar()
-    {
-    $(this.scrollbar).stop(false, true);
-    if (this.thumb_height != this.thumb_avail)
-	htr_setvisibility(this.scrollbar, "inherit");
-    $(this.scrollbar).animate({"opacity": (this.thumb_height == this.thumb_avail)?0.0:(this.has_mouse?1.0:0.33)}, 150, "linear",
-	() => { if (this.thumb_height == this.thumb_avail) htr_setvisibility(this.scrollbar, "hidden"); } );
-    }
-
-
 function tbld_update_thumb(anim)
     {
     // Current offset of scroll area
@@ -928,31 +918,8 @@ function tbld_update_thumb(anim)
     this.thumb_sh -= this.vis_height;
     if (this.thumb_sh < 0)
 	this.thumb_sh = 0;
-    this.thumb_avail = this.vis_height - 2*18 - 1;
-    this.thumb_height = this.thumb_avail * this.vis_height / (this.thumb_sh + this.vis_height);
-    if (this.thumb_height < 10)
-	this.thumb_height = 10;
-    this.thumb_pos = (this.thumb_sh==0)?0:Math.round((this.thumb_avail - this.thumb_height) * (this.thumb_sy / this.thumb_sh));
 
-    // Move the scroll thumb
-    if (anim)
-	{
-	$(this.scrollbar.b).stop(false, false);
-	$(this.scrollbar.b).animate({"top": (18+Math.round(this.thumb_pos))+"px", "height": (Math.round(this.thumb_height)-2)+"px"}, 250, anim, null);
-	}
-    else
-	{
-	setRelativeY(this.scrollbar.b, 18 + Math.round(this.thumb_pos));
-	$(this.scrollbar.b).height(Math.round(this.thumb_height) - 2);
-	}
-
-    // Set scrollbar visibility
-    if (this.demand_scrollbar)
-	{
-	this.UpdateScrollbar();
-	}
-	//$(this.scrollbar).css({"opacity": (this.thumb_height == this.thumb_avail)?0.0:1.0});
-	//htr_setvisibility(this.scrollbar, (this.thumb_height == this.thumb_avail)?"hidden":"inherit");
+    this.scroller.Update(!!anim);
     }
 
 
@@ -1334,21 +1301,11 @@ function tbld_domouseout()
     }
 
 
-function tbld_sched_scroll(y)
-    {
-    if (this.scroll_timeout)
-	pg_delsched(this.scroll_timeout);
-    $(this.scrolldiv).stop(false, true);
-    $(this.thumb).stop(false, true);
-    this.scroll_timeout = pg_addsched_fn(this, "Scroll", [y], 0);
-    }
-
-
 // Scroll the table to the given y offset
 function tbld_scroll(y, animate)
     {
     if (animate == true)
-	animate = 'swing';
+	animate = 'scr_ease';
 
     this.target_y = null;
 
@@ -1356,7 +1313,7 @@ function tbld_scroll(y, animate)
     const last_row = this.rows[this.rows.last];
 
     // Not enough data to scroll?
-    if (this.thumb_height == this.thumb_avail && y != -getRelativeY(first_row))
+    if (this.thumb_sh == 0 && y != -getRelativeY(first_row))
 	{
 	this.OsrcDispatch();
 	return;
@@ -1438,39 +1395,6 @@ function tbld_scroll(y, animate)
 	    return;
 	    }
 	this.OsrcRequest('ScrollTo', {start:this.target_range.start, end:this.target_range.end});
-	}
-    }
-
-
-function tbld_up_click()
-    {
-    this.table.BringIntoView(this.table.rows.firstvis-1);
-    }
-
-
-function tbld_down_click()
-    {
-    this.table.BringIntoView(this.table.rows.lastvis+1);
-    }
-
-
-function tbld_bar_click(e)
-    {
-    var sb = e.layer;
-    var t = sb.table;
-    if (e.pageY > getPageY(sb.b) + $(sb.b).height() && t.rows.lastvis && t.rows[t.rows.lastvis])
-	{
-	// Down a page
-	var target_row = t.rows[t.rows.lastvis];
-	var target_y = 0 - (getRelativeY(target_row) + $(target_row).height() + t.cellvspacing*2);
-	t.Scroll(target_y, true);
-	}
-    else if (e.pageY < getPageY(sb.b) && t.rows.firstvis && t.rows[t.rows.firstvis])
-	{
-	// Up a page
-	var target_row = t.rows[t.rows.firstvis];
-	var target_y = t.vis_height - getRelativeY(target_row);
-	t.Scroll(target_y, true);
 	}
     }
 
@@ -2127,22 +2051,13 @@ function tbld_update_geom()
 	"height": (this.param_height - this.vis_offset) + "px",
 	"width": this.param_width + "px"
 	});
-    $(this.scrollbar).css(
-	{
-	//"top": (((this.has_header)?($(this.hdrrow).height() + this.cellvspacing):0) + $(this).position().top) + "px",
-	"top": (((this.has_header)?(this.hdrrow.offsetHeight + this.cellvspacing):0) + getPosition(this).top) + "px",
-	});
-    $($(this.scrollbar).find('td')[1]).css(
-	{
-	"height": (this.vis_height - 2*18 - 1) + "px"
-	});
+    this.scroller.bar.style.top = this.vis_offset + "px";
     }
 
 
 function tbld_init(param)
     {
     var t = param.table;
-    var scroll = param.scroll;
     
     // Initialize table.
     ifc_init_widget(t);
@@ -2163,45 +2078,12 @@ function tbld_init(param)
     t.allowdeselect = param.allow_deselection;
     t.datamode = param.dm;
     t.has_header = param.hdr;
-    t.demand_scrollbar = param.demand_sb;
     t.rowcache_size = param.rcsize?param.rcsize:0;
     t.cr = 0;
     t.is_new = 0;
     t.rowdivcache = [];
     t.hdr_bgnd = param.hdrbgnd;
     htr_init_layer(t, t, "tabledynamic");
-    
-    // Initialize scrollbar.
-    t.scrollbar = scroll;
-    htr_init_layer(t.scrollbar, t, "tabledynamic");
-    t.scrollbar.Click = tbld_bar_click;
-    
-    // Initialize scrollbar images.
-    var imgs = pg_images(t.scrollbar);
-    for(var img in imgs)
-	{
-	imgs[img].kind = 'tabledynamic';
-	imgs[img].layer = null;
-	if (imgs[img].name == 'u')
-	    t.up = imgs[img];
-	else if (imgs[img].name == 'd')
-	    t.down = imgs[img];
-	}
-    
-    // Initialize scroll thumb.
-    t.thumb = htr_subel(scroll, param.thumb_name);
-    htr_init_layer(t.thumb, t, "tabledynamic");
-    t.scrollbar.b = t.thumb;
-    
-    // Initialize events for scrolling.
-    t.up.Click=tbld_up_click;
-    t.down.Click=tbld_down_click;
-    t.thumb.Click = new Function();
-    t.scrollbar.table = t.up.table = t.down.table = t.thumb.table = t;
-    t.up.subkind='up';
-    t.down.subkind='down';
-    t.thumb.subkind='thumb';
-    t.scrollbar.subkind='bar';
     
     // Initialize layout data.
     t.rowheight=param.min_rowheight>0?param.min_rowheight:15;
@@ -2257,7 +2139,6 @@ function tbld_init(param)
     t.RescanRowVisibility = tbld_rescan_row_visibility;
     t.RefreshRowVisibility = tbld_refresh_row_visibility;
     t.UpdateThumb = tbld_update_thumb;
-    t.UpdateScrollbar = tbld_update_scrollbar;
     t.FormatRow = tbld_format_row;
     t.FormatCell = tbld_format_cell;
     t.UpdateHeight = tbld_update_height;
@@ -2266,7 +2147,6 @@ function tbld_init(param)
     t.SetupRowData = tbld_setup_row_data;
     t.BringIntoView = tbld_bring_into_view;
     t.Scroll = tbld_scroll;
-    t.SchedScroll = tbld_sched_scroll;
     t.CheckBottom = tbld_check_bottom;
     t.ApplyRowGeom = tbld_apply_row_geom;
     t.UpdateNDM = tbld_update_ndm;
@@ -2444,6 +2324,25 @@ function tbld_init(param)
     t.scrollctr = htr_new_layer(t.param_width, t);
     htr_init_layer(t.scrollctr, t, "tabledynamic");
 
+    // Create the scrollbar, which scrolls the rows by scroll_y.
+    t.thumb_sh = t.thumb_sy = 0;
+    t.scroller = scr_new({
+	widget: t,
+	root: t,
+	viewport: t.scrollctr,
+	bar_css: (param.overlap_sb) ? { right: '0px', bottom: '0px', zIndex: 2 } : { left: '100%', bottom: '0px' }, // rows use z-index 1
+	content: {
+	    height: () => t.thumb_sh + t.scrollctr.clientHeight,
+	    pos: () => t.thumb_sy,
+	    move: (pos, animate) => t.Scroll(-(t.scroll_minheight + pos), animate),
+	    },
+	line_height: t.min_rowheight + t.cellvspacing*2,
+	show_bar: (param.hide_sb) ? 'never' : (param.demand_sb) ? 'demand' : 'always',
+	});
+    t.showcontainer = (l) => { t.scroller.Reveal(l); return true; };
+    if (!$.easing.scr_ease)
+	$.easing.scr_ease = scr_ease;
+
     // set working area height and scrollbar size
     t.UpdateGeom();
 
@@ -2462,10 +2361,6 @@ function tbld_init(param)
 	"left": "0px",
 	});
 
-    // Scrollbar styling
-    //$(t.scrollbar).find('td:has(img),div').css({'background-color':'rgba(128,128,128,0.2)'});
-    if (t.demand_scrollbar)
-	$(t.scrollbar).css({"opacity": 0.0, "visibility": "hidden"});
     if (window.tbld_mcurrent == undefined)
 	window.tbld_mcurrent = null;
 
@@ -2499,12 +2394,15 @@ function tbld_init(param)
     ie.Add("DragStartItem");
     ie.Add("DragDropItem");
     ie.Add("DragCancelItem");
+    ie.Add("Scroll");
+    ie.Add("Wheel");
 
     // Actions
     var ia = t.ifcProbeAdd(ifAction);
     ia.Add("Clear", tbld_clear_rows);
     ia.Add("ShowSelection", tbld_show_selection);
     ia.Add("Refresh", tbld_refresh);
+    ia.Add("ScrollTo", (aparam) => scr_action_scroll_to(t.scroller, aparam));
 
     // Request reveal/obscure notifications
     t.Reveal = tbld_cb_reveal;
@@ -2539,16 +2437,6 @@ function tbld_init(param)
 	iv.Add("display_for", tbld_get_displayfor, tbld_set_displayfor);
 	}
 
-    // Easing function for touch drag
-    if (!$.easing.tostop)
-	{
-	$.easing.tostop = function(x,t,b,c,d)
-	    {
-	    var pct = t/d;
-	    return b + c*Math.pow(pct,1/4);
-	    }
-	}
-
     return t;
     }
 
@@ -2559,90 +2447,13 @@ function tbld_update_ndm($ndm)
     });
     }
 
-function tbld_touchstart(e)
-    {
-    if (!e.layer || !e.layer.table) return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    var t = e.layer.table;
-    var touches = e.Dom2Event.changedTouches;
-    tbld_mcurrent = t;
-    for(var i=0; i<touches.length; i++)
-	tbld_touches.push({pageX:toLayoutPx(touches[i].pageX), pageY:toLayoutPx(touches[i].pageY), table:t, identifier:touches[i].identifier, ts:pg_timestamp()});
-    return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    }
-
-function tbld_touchmove(e)
-    {
-    var touches = e.Dom2Event.changedTouches;
-    for(var i=0; i<touches.length; i++)
-	{
-	for(var j=0; j<tbld_touches.length; j++)
-	    {
-	    if (tbld_touches[j].identifier == touches[i].identifier)
-		{
-		var t = tbld_touches[j].table;
-		if (tbld_touches[j].pageY)
-		    {
-		    var ydiff = toLayoutPx(touches[i].pageY) - tbld_touches[j].pageY;
-		    var new_ts = pg_timestamp();
-		    tbld_touches[j].speed = ydiff / (new_ts - tbld_touches[j].ts + 1);
-		    tbld_touches[j].ts = new_ts;
-		    tbld_touches[j].pageY = toLayoutPx(touches[i].pageY);
-		    t.Scroll(t.scroll_y + ydiff, false);
-		    }
-		}
-	    }
-	}
-    return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    }
-
-function tbld_touchend(e)
-    {
-    //tbld_touchmove(e);
-    var touches = e.Dom2Event.changedTouches;
-    for(var i=0; i<touches.length; i++)
-	{
-	for(var j=0; j<tbld_touches.length; j++)
-	    {
-	    if (tbld_touches[j].identifier == touches[i].identifier)
-		{
-		var t = tbld_touches[j].table;
-		t.Scroll(t.scroll_y + tbld_touches[j].speed * 200, "tostop");
-		tbld_touches.splice(j, 1);
-		break;
-		}
-	    }
-	}
-    return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    }
-
-function tbld_touchcancel(e)
-    {
-    return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    }
-
 function tbld_mouseover(e)
     {
     var ly = e.layer;
     if(ly.kind && ly.kind=='tabledynamic')
         {
-	if (ly.table && !ly.table.has_mouse)
-	    {
-	    var t = ly.table;
-	    t.has_mouse = true;
-	    if (tbld_mcurrent && tbld_mcurrent != t)
-		{
-		tbld_mcurrent.has_mouse = false;
-		if (tbld_mcurrent.demand_scrollbar)
-		    {
-		    tbld_mcurrent.UpdateScrollbar();
-		    }
-		}
-	    tbld_mcurrent = t;
-	    if (t.demand_scrollbar)
-		{
-		t.UpdateScrollbar();
-		}
-	    }
+	if (ly.table)
+	    tbld_mcurrent = ly.table;
         if(ly.subkind=='cellborder')
             {
             ly=ly.cell.row;
@@ -2707,38 +2518,6 @@ function tbld_mouseout(e)
 		pg_canceltip(ly.tipid);
 		ly.tipid = null;
 		}
-	    }
-	}
-    return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    }
-
-function tbld_wheel(e)
-    {
-    /*var ly = e.layer;
-    if (ly.kind && ly.kind == 'tabledynamic' && ly.table)
-	ly = ly.table;
-    if (ly && wgtrIsNode(ly) && wgtrGetType(ly) != 'widget/table')
-	ly = wgtrGlobalFindContainer(ly, 'widget/table');
-    if (ly && wgtrIsNode(ly) && wgtrGetType(ly) != 'widget/table')*/
-	ly = tbld_mcurrent;
-    if (ly && wgtrIsNode(ly) && wgtrGetType(ly) == 'widget/table')
-	{
-	if (e.pageX >= getPageX(ly) &&
-	    e.pageX < getPageX(ly) + ly.param_width &&
-	    e.pageY >= getPageY(ly) &&
-	    e.pageY < getPageY(ly) + ly.param_height)
-	    {
-	    if (e.Dom2Event.deltaMode == 0)
-		var multiplier = 1;
-	    else if (e.Dom2Event.deltaMode == 1)
-		var multiplier = (ly.has_header)?($(ly.rows[0]).height()):16;
-	    else if (e.Dom2Event.deltaMode == 2)
-		var multiplier = ly.vis_height;
-	    else
-		var multiplier = 1;
-	    var amt_to_move = e.Dom2Event.deltaY * multiplier;
-	    ly.Scroll(ly.scroll_y - amt_to_move, true);
-	    return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
 	    }
 	}
     return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
@@ -2903,43 +2682,13 @@ function tbld_keydown(e)
 	    ttf = true;
 	else
 	    ttf = false;
-	if (e.keyCode == e.DOM_VK_HOME || e.key == 'Home')
+	if (['Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown'].includes(e.key))
 	    {
-	    var target_row = t.rows[t.rows.first];
-	    var target_y = t.vis_height - getRelativeY(target_row);
-	    t.Scroll(target_y, true);
+	    // The scroller handles these.
 	    }
-	else if (e.keyCode == e.DOM_VK_END || e.key == 'End')
+	else if (e.key == ' ' && !t.ttf_string)
 	    {
-	    var target_row = t.rows[t.rows.last];
-	    var target_y = 0 - (getRelativeY(target_row) + $(target_row).height() + t.cellvspacing*2);
-	    t.Scroll(target_y, true);
-	    }
-	else if (e.keyCode == e.DOM_VK_PAGE_UP || e.key == 'PageUp')
-	    {
-	    var target_row = t.rows[t.rows.firstvis];
-	    if (target_row)
-		{
-		var target_y = t.vis_height - getRelativeY(target_row);
-		t.Scroll(target_y, true);
-		}
-	    }
-	else if (e.keyCode == e.DOM_VK_PAGE_DOWN || e.key == 'PageDown' || (e.key == ' ' && !t.ttf_string))
-	    {
-	    var target_row = t.rows[t.rows.lastvis];
-	    if (target_row)
-		{
-		var target_y = 0 - (getRelativeY(target_row) + $(target_row).height() + t.cellvspacing*2);
-		t.Scroll(target_y, true);
-		}
-	    }
-	else if (e.keyCode == e.DOM_VK_UP || e.key == 'ArrowUp')
-	    {
-	    t.BringIntoView(t.rows.firstvis-1);
-	    }
-	else if (e.keyCode == e.DOM_VK_DOWN || e.key == 'ArrowDown')
-	    {
-	    t.BringIntoView(t.rows.lastvis+1);
+	    t.scroller.Page(1);
 	    }
 	else if (ttf && e.which)
 	    {
@@ -3054,14 +2803,6 @@ function tbld_mousedown(e)
                 ly=ly.cell.row;
                 }
             }
-	if (ly.subkind == 'thumb')
-	    {
-	    tbldx_current = ly;
-	    tbldx_start = e.pageY;
-	    tbldx_tstart = getPosition(ly).top;
-	    return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
-	    }
-
         if(ly.subkind=='row' || ly.subkind=='cell')
             {
 	    var orig_ly = ly;
@@ -3240,13 +2981,6 @@ function tbld_mousedown(e)
                 }
 	    ly.row.table.osrc.ifcProbe(ifAction).Invoke("OrderObject", {orderobj:neworder});
             }
-        if (ly.subkind === 'up'
-	    || ly.subkind === 'bar'
-	    || ly.subkind === 'down'
-	    || ly.subkind === 'thumb')
-            {
-	    ly.Click(e);
-            }
         }
     return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
     }
@@ -3258,13 +2992,7 @@ function tbld_mousemove(e)
 	var t_offs = getPageRect(tbld_mcurrent);
 	if (e.pageX < t_offs.left || e.pageX > t_offs.left + tbld_mcurrent.param_width || e.pageY < t_offs.top || e.pageY > t_offs.top + tbld_mcurrent.param_height)
 	    {
-	    var t = tbld_mcurrent;
 	    tbld_mcurrent = null;
-	    t.has_mouse = false;
-	    if (t.demand_scrollbar)
-		{
-		t.UpdateScrollbar();
-		}
 	    }
 	}
     if (tbldb_current != null)
@@ -3277,20 +3005,6 @@ function tbld_mousemove(e)
 	tbldb_start += (realmove-move);
 	return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
         }
-    if (tbldx_current)
-	{
-	var incr = e.pageY - tbldx_start;
-	var t = tbldx_current.table;
-	if (tbldx_tstart + incr < 18)
-	    incr = 18 - tbldx_tstart;
-	if (tbldx_tstart + incr + $(t.thumb).height() > $(t.scrollbar).height() - 18 - 3)
-	    incr = $(t.scrollbar).height() - 18 - 3 - tbldx_tstart - $(t.thumb).height();
-	setRelativeY(t.thumb, tbldx_tstart + incr);
-	if (t.thumb_avail > t.thumb_height)
-	    {
-	    t.SchedScroll((-t.scroll_minheight) - Math.floor((tbldx_tstart + incr - 18)*t.thumb_sh/(t.thumb_avail - t.thumb_height)));
-	    }
-	}
 
     // Check for itemlist drag operation
     var t = window.tbld_itemlist_drag_table;
@@ -3348,10 +3062,6 @@ function tbld_mouseup(e)
         tbldb_current=null;
         tbldb_start=null;
         }
-    if (tbldx_current)
-	{
-	tbldx_current = null;
-	}
     if(ly.kind && ly.kind=='tabledynamic')
         {
         if(ly.subkind=='cellborder')
