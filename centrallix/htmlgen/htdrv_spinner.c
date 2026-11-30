@@ -56,7 +56,7 @@ htspnrRender(pHtSession s, pWgtrNode tree, int z)
     {
     char* ptr;
     char name[64];
-    char main_bg[128];
+    char main_bg[256];
     int x=-1,y=-1,w,h;
     int id;
     int is_raised = 1;

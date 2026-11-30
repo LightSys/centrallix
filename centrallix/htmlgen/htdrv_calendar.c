@@ -57,8 +57,8 @@ htcaRender(pHtSession s, pWgtrNode tree, int z)
     {
     char* ptr;
     char name[64];
-    char main_bg[128];
-    char cell_bg[128];
+    char main_bg[256];
+    char cell_bg[256];
     char textcolor[32];
     char dispmode[32] = "year";
     char eventdatefield[32];

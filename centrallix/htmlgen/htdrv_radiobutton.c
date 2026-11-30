@@ -110,8 +110,8 @@ int htrbRender(pHtSession s, pWgtrNode tree, int z)
 	strcpy(textcolor, "black");
     
     /** Get background attributes. **/
-    char main_background[128] = "";
-    char outline_background[128] = "";
+    char main_background[256] = "";
+    char outline_background[256] = "";
     if (htrGetBackground(tree, NULL, true, main_background, sizeof(main_background)) < 0) goto end_free;
     if (htrGetBackground(tree, "outline", true, outline_background, sizeof(outline_background)) < 0) goto end_free;
     

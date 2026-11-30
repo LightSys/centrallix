@@ -57,7 +57,7 @@ htmsRender(pHtSession s, pWgtrNode tree, int z)
     {
     char* ptr;
     char name[64];
-    char main_bg[128];
+    char main_bg[256];
     int always_visible;
 
 	/** Get an id for this. **/

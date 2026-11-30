@@ -61,8 +61,8 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
     char* field = NULL;
     char name[64];
     char text_color[128];
-    char main_bg[128];
-    char inactive_bg[128];
+    char main_bg[256];
+    char inactive_bg[256];
     char fieldname[128];
     int sel_idx = -1;
     int x = -1, y = -1;

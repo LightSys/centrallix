@@ -258,7 +258,7 @@ htbtnRender(pHtSession s, pWgtrNode tree, int z)
 	    strcpy(text_align, "center");
 
 	/** Background color/image.  Returns 1 when none is set, which is fine. **/
-	char background_style[128];
+	char background_style[256];
 	if (htrGetBackground(tree, NULL, 1, background_style, sizeof(background_style)) < 0) goto err;
 
 	/*** 'fgcolor1' is the text color and 'fgcolor2' its drop shadow, which is

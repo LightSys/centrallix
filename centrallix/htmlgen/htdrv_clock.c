@@ -53,7 +53,7 @@ htclRender(pHtSession s, pWgtrNode tree, int z)
     {
     char* ptr;
     char name[64];
-    char main_bg[128];
+    char main_bg[256];
     char fgcolor1[16];
     char fgcolor2[16] = "";
     int shadowed = 0;

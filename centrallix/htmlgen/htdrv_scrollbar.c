@@ -57,7 +57,7 @@ htsbRender(pHtSession s, pWgtrNode tree, int z)
     char name[64];
     int x,y,w,h,r;
     int visible = 1;
-    char background_style[128];
+    char background_style[256];
     int is_horizontal = 0;
     pExpression code;
 

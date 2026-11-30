@@ -52,7 +52,7 @@ htocRender(pHtSession s, pWgtrNode oc_node, int z)
     {
     char* ptr;
     char name[64];
-    char main_bg[128];
+    char main_bg[256];
     char osrc[64];
     int x=-1,y=-1,w,h;
     int allow_select, show_select;

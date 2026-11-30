@@ -97,7 +97,7 @@ htspaneRender(pHtSession s, pWgtrNode tree, int z)
 	    }
 	
 	/** Get the background color or image. **/
-	char background[128];
+	char background[256];
 	if (htrGetBackground(tree, NULL, 1, background, sizeof(background)) < 0) goto err;
 	
 	/** Get visibility. **/

@@ -55,7 +55,7 @@ httxRender(pHtSession s, pWgtrNode tree, int z)
     char* ptr;
     char name[64];
     char elementid[16];
-    char main_bg[128];
+    char main_bg[256];
     int x=-1,y=-1,w,h;
     int is_readonly = 0;
     int is_raised = 0;

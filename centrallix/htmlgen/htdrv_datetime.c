@@ -60,7 +60,7 @@ htdtRender(pHtSession s, pWgtrNode tree, int z)
     char name[64];
     char initialdate[64];
     char fgcolor[64];
-    char bgcolor[128];
+    char bgcolor[256];
     char fieldname[HT_FIELDNAME_SIZE];
     char form[64];
     int type;

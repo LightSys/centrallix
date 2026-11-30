@@ -54,7 +54,7 @@ htpageRender(pHtSession s, pWgtrNode tree, int z)
     char name[64];
     int attract = 0;
     int watchdogtimer = 180;
-    char bgstr[128];
+    char bgstr[256];
     int show, i;
     char kbfocus1[64];	/* kb focus = 3d raised */
     char kbfocus2[64];

@@ -56,8 +56,8 @@ htwinRender(pHtSession s, pWgtrNode tree, int z)
     char* ptr;
     char name[64];
     int visible = 1;
-    char background_style[128] = "";
-    char header_background_style[128] = "";
+    char background_style[256] = "";
+    char header_background_style[256] = "";
     char text_color[64] = "";
     int has_titlebar = 1;
     char title[128];

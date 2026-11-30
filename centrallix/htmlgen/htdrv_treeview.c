@@ -64,7 +64,7 @@ httreeRender(pHtSession s, pWgtrNode tree, int z)
     char icon[128];
     char fgcolor[64];
     char hfgcolor[64];
-    char selected_bg[128];
+    char selected_bg[256];
     int x,y,w;
     int show_root = 1;
     int show_branches = 1;

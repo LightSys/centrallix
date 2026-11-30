@@ -102,13 +102,13 @@ typedef struct
 typedef struct
     {
     char name[64];
-    char bgnd[128];
-    char hdr_bgnd[128];
-    char colsep_bgnd[128];
+    char bgnd[256];
+    char hdr_bgnd[256];
+    char colsep_bgnd[256];
     char textcolor[64];
     char textcolorhighlight[64];
     char titlecolor[64];
-    char newrow_bgnd[128];
+    char newrow_bgnd[256];
     char newrow_textcolor[64];
     char osrc[64];
     httbl_col* col_infs[HTTBL_MAX_COLS];

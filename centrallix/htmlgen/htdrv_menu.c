@@ -267,9 +267,9 @@ htmenu_internal_CheckAddItem(pHtSession s, pWgtrNode sub_tree, int is_horizontal
 int 
 htmenuRender(pHtSession s, pWgtrNode menu, int z) 
     {
-    char bgstr[80];	    /* N.B. all these colors must be the same size */
-    char highlight[80];
-    char active[80];
+    char bgstr[256];	    /* N.B. all these colors must be the same size */
+    char highlight[256];
+    char active[256];
     char textcolor[80];
     char name[64];
     char *ptr;
