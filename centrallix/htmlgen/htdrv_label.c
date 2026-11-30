@@ -56,7 +56,6 @@ htlblRender(pHtSession s, pWgtrNode tree, int z)
     char name[64];
     char align[64];
     char valign[64];
-    char main_bg[128];
     char fgcolor[64];
     char pfgcolor[64];
     char cfgcolor[64];
@@ -181,9 +180,6 @@ htlblRender(pHtSession s, pWgtrNode tree, int z)
 	else
 	    strcpy(valign,"top");
 	
-	/** Background color/image? **/
-	htrGetBackground(tree, NULL, 0, main_bg, sizeof(main_bg));
-
 	/** Field name **/
 	if (wgtrGetPropertyValue(tree,"fieldname",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(fieldname,ptr,sizeof(fieldname));
