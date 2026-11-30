@@ -57,8 +57,7 @@ htsbRender(pHtSession s, pWgtrNode tree, int z)
     char name[64];
     int x,y,w,h,r;
     int visible = 1;
-    char bcolor[64] = "";
-    char bimage[64] = "";
+    char background_style[128];
     int is_horizontal = 0;
     pExpression code;
 
@@ -149,15 +148,8 @@ htsbRender(pHtSession s, pWgtrNode tree, int z)
 	    htrAddExpression(s, name, "range", code);
 	    }
 
-	/** Check background color **/
-	if (wgtrGetPropertyValue(tree,"bgcolor",DATA_T_STRING,POD(&ptr)) == 0)
-	    {
-	    strtcpy(bcolor,ptr,sizeof(bcolor));
-	    }
-	if (wgtrGetPropertyValue(tree,"background",DATA_T_STRING,POD(&ptr)) == 0)
-	    {
-	    strtcpy(bimage,ptr,sizeof(bimage));
-	    }
+	/** Get the background. **/
+	if (htrGetBackground(tree, NULL, 1, background_style, sizeof(background_style)) < 0) goto err;
 
 	/** Marked not visible? **/
 	visible = htrGetBoolean(tree, "visible", 1);
@@ -231,7 +223,7 @@ htsbRender(pHtSession s, pWgtrNode tree, int z)
 	    }
 
 	/** HTML body <DIV> elements for the layers. **/
-	htrAddBodyItem_va(s,"<DIV ID=\"sb%POSpane\"><TABLE %[bgcolor=\"%STR&HTE\"%] %[background=\"%STR&HTE\"%] border=0 cellspacing=0 cellpadding=0 width=%POS>", id, *bcolor, bcolor, *bimage, bimage, w);
+	htrAddBodyItem_va(s,"<DIV ID=\"sb%POSpane\"><TABLE style=\"%STR&HTE\" border=0 cellspacing=0 cellpadding=0 width=%POS>", id, background_style, w);
 	if (is_horizontal)
 	    {
 	    htrAddBodyItem(s,   "<TR><TD align=right><IMG SRC=/sys/images/ico19b.gif width=18 height=18 NAME=u></TD><TD align=right>");
