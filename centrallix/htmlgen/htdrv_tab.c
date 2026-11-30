@@ -229,10 +229,6 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	if (htrGetBackground(tree, "inactive", s->Capabilities.Dom2CSS, inactive_bg, sizeof(inactive_bg)) != 0)
 	    strcpy(inactive_bg, main_bg);
 	
-	/** Gradients fill each element, so only anchor other backgrounds. **/
-	const int main_anchored = !htrIsGradient(main_bg);
-	const int inactive_anchored = !htrIsGradient(inactive_bg);
-	
 	/** Get the text color. **/
 	if (wgtrGetPropertyValue(tree, "textcolor", DATA_T_STRING, POD(&ptr)) == 0
 	    && !strpbrk(ptr, "{};&<>\"\'"))
@@ -391,6 +387,8 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 		"tab_spacing:%INT, "
 		"tab_w:%INT, "
 		"tab_h:%INT, "
+		"strip_w:%INT, "
+		"strip_h:%INT, "
 		"do_client_rendering:%BOOL, "
 	    "});\n",
 	    name, tloc_name,
@@ -401,6 +399,7 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	    tab_spacing,
 	    (is_auto_tab_w) ? 0 : tab_w, /* 0 tells the front end that it should recalculate tab_w. */
 	    tab_h,
+	    strip_w, strip_h,
 	    do_client_rendering
 	) != 0)
 	    {
@@ -532,8 +531,7 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 		    shadow_x, shadow_y, shadow_radius, shadow_color,
 		    (tloc != Right) ? "left" : "right",
 		    text_color,
-		    bg_edge_x, (inactive_anchored) ? bg_x : 0,
-		    bg_edge_y, (inactive_anchored) ? bg_y : 0
+		    bg_edge_x, bg_x, bg_edge_y, bg_y
 		) != 0)
 		    {
 		    mssError(0, "HTTAB", "Failed to write CSS for tab.");
@@ -547,8 +545,8 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 		    "}\n",
 		    id, i + 1,
 		    select_x_offset, select_y_offset,
-		    bg_edge_x, (main_anchored) ? bg_x + ((tloc == Right)  ? select_x_offset : -select_x_offset) : 0,
-		    bg_edge_y, (main_anchored) ? bg_y + ((tloc == Bottom) ? select_y_offset : -select_y_offset) : 0
+		    bg_edge_x, bg_x + ((tloc == Right)  ? select_x_offset : -select_x_offset),
+		    bg_edge_y, bg_y + ((tloc == Bottom) ? select_y_offset : -select_y_offset)
 		) != 0)
 		    {
 		    mssError(0, "HTTAB", "Failed to write CSS for selected tab.");
@@ -608,6 +606,7 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 		"box-shadow:%DBLpx %DBLpx %POSpx %STR&CSSVAL; "
 		"background-position:%STR %INTpx %STR %INTpx; "
 		"%STR "
+		"%[background-size:calc(100%% + %POSpx) calc(100%% + %POSpx); %]" /* Gradients span the widget box. */
 	    "}\n",
 	    id,
 	    ht_flex_x(x + xoffset, tree),
@@ -622,21 +621,25 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	    border_radius,
 	    (tloc==Bottom) ? 0 : border_radius,
 	    shadow_x, shadow_y, shadow_radius, shadow_color,
-	    (tloc == Right)  ? "right"  : "left", (!main_anchored) ? 0 : (tloc == Right)  ? -(strip_w + 1) : -(xoffset + 1),
-	    (tloc == Bottom) ? "bottom" : "top",  (!main_anchored) ? 0 : (tloc == Bottom) ? -(strip_h + 1) : -(yoffset + 1),
-	    main_bg
+	    (tloc == Right)  ? "right"  : "left", (tloc == Right)  ? -(strip_w + 1) : -(xoffset + 1),
+	    (tloc == Bottom) ? "bottom" : "top",  (tloc == Bottom) ? -(strip_h + 1) : -(yoffset + 1),
+	    main_bg,
+	    htrIsGradient(main_bg), strip_w + border_width * 2, strip_h + border_width * 2
 	) != 0)
 	    {
 	    mssError(0, "HTTAB", "Failed to write CSS for tab control.");
 	    goto err;
 	    }
 
-	/** Tab backgrounds, switched by selection state via the tab_selected class. **/
+	/*** Tab backgrounds, switched by selection state via the tab_selected
+	 *** class.  Gradients span the widget box; tc_anchor_bg() in
+	 *** htdrv_tab.js resizes them as the widget flexes.
+	 ***/
 	if (htrAddStylesheetItem_va(s,
-	    "\t\t.tc%POS_tab { %STR }\n"
-	    "\t\t.tc%POS_tab.tab_selected { %STR }\n",
-	    id, inactive_bg,
-	    id, main_bg
+	    "\t\t.tc%POS_tab { %STR %[background-size:%POSpx %POSpx; %]}\n"
+	    "\t\t.tc%POS_tab.tab_selected { %STR %[background-size:%POSpx %POSpx; %]}\n",
+	    id, inactive_bg, htrIsGradient(inactive_bg), w, h,
+	    id, main_bg, htrIsGradient(main_bg), w, h
 	) != 0)
 	    {
 	    mssError(0, "HTTAB", "Failed to write tab background CSS.");

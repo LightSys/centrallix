@@ -24,7 +24,8 @@ function tc_set_tab_unwatched()
 
 
 /*** Anchor a tab's background tile grid to the widget box, from the tab's
- *** current position, so the pattern continues into the tab pages.  Mirrors
+ *** current position, so the pattern continues into the tab pages, and size
+ *** gradients to the widget box so they span the whole widget.  Mirrors
  *** the stylesheet math in htdrv_tab.c and takes over whenever JS moves a
  *** tab or changes its selection state.
  ***
@@ -47,8 +48,9 @@ function tc_anchor_bg(tab)
 	bg_y += (tloc === 'Bottom') ? t.select_y_offset : -t.select_y_offset;
 	}
 
-    /** Gradients fill the tab itself, so they stay unshifted. **/
-    if (htr_is_gradient(getComputedStyle(tab).backgroundImage)) bg_x = bg_y = 0;
+    /** Gradients span the widget box. **/
+    tab.style.backgroundSize = (htr_is_gradient(getComputedStyle(tab).backgroundImage))
+	? `${t.offsetWidth + t.strip_w}px ${t.offsetHeight + t.strip_h}px` : '';
 
     tab.style.backgroundPosition =
 	((tloc === 'Right')  ? 'right '  : 'left ') + bg_x + 'px ' +
@@ -459,6 +461,8 @@ function tc_init(param)
     l.tab_class = param.tab_class;
     l.tab_spacing = param.tab_spacing;
     l.tab_h = param.tab_h;
+    l.strip_w = param.strip_w;
+    l.strip_h = param.strip_h;
     if (tc_tabs == null) tc_tabs = [];
     tc_tabs[tc_tabs.length++] = l;
     l.tloc = param.tloc;
@@ -503,6 +507,10 @@ function tc_init(param)
     l.ChangeSelection1 = tc_changeselection_1;
     l.ChangeSelection2 = tc_changeselection_2;
     l.ChangeSelection3 = tc_changeselection_3;
+
+    // Resize tab gradients as the widget flexes.
+    if (l.tloc !== 'None')
+	htr_watch_size(l, () => l.tabs.forEach((page) => tc_anchor_bg(page.tab)));
 
     return l;
     }
