@@ -727,7 +727,12 @@ testobj_do_cmd(pObjSession s, char* cmd, int batch_mode, pLxSession inp_lx)
 		mlxCloseSession(ls);
 		return -1;
 		}
-	    strcpy(cmdname,ptr);
+	    if (strtcpy(cmdname, ptr, sizeof(cmdname)) < 0)
+		{
+		mssError(1,"CX","Failed to run command: '%s' exceeds %d characters", ptr, (int)sizeof(cmdname) - 1);
+		mlxCloseSession(ls);
+		return -1;
+		}
 	    mlxSetOptions(ls,MLX_F_IFSONLY);
 	    if ((t=mlxNextToken(ls)) != MLX_TOK_STRING) ptr = NULL;
 	    else ptr = mlxStringVal(ls,NULL);
@@ -1041,11 +1046,26 @@ testobj_do_cmd(pObjSession s, char* cmd, int batch_mode, pLxSession inp_lx)
 		    if (t != MLX_TOK_EOF && (t=mlxNextToken(ls)) != MLX_TOK_STRING) ptr = NULL;
 		    else ptr = mlxStringVal(ls,NULL);
 		    printf("where: '%s'\n",ptr);
-		    strcpy(where,ptr);
+		    if (strtcpy(where, ptr, sizeof(where)) < 0)
+			{
+			mssError(1,"CX","Failed to list directory: where clause '%s' exceeds %d characters", ptr, (int)sizeof(where) - 1);
+			objClose(obj);
+			mlxCloseSession(ls);
+			return -1;
+			}
 		    if (((t=mlxNextToken(ls)) == MLX_TOK_KEYWORD) && !strcmp("orderby",mlxStringVal(ls,NULL)))
 		        {
 			if ((t=mlxNextToken(ls)) == MLX_TOK_STRING)
-			    strcpy(orderby, mlxStringVal(ls,NULL));
+			    {
+			    stringval = mlxStringVal(ls,NULL);
+			    if (strtcpy(orderby, stringval, sizeof(orderby)) < 0)
+				{
+				mssError(1,"CX","Failed to list directory: orderby clause '%s' exceeds %d characters", stringval, (int)sizeof(orderby) - 1);
+				objClose(obj);
+				mlxCloseSession(ls);
+				return -1;
+				}
+			    }
 			else
 			    orderby[0] = 0;
 			}
@@ -1064,7 +1084,14 @@ testobj_do_cmd(pObjSession s, char* cmd, int batch_mode, pLxSession inp_lx)
 			mlxCloseSession(ls);
 			return -1;
 			}
-		    strcpy(orderby, mlxStringVal(ls,NULL));
+		    stringval = mlxStringVal(ls,NULL);
+		    if (strtcpy(orderby, stringval, sizeof(orderby)) < 0)
+			{
+			mssError(1,"CX","Failed to list directory: orderby clause '%s' exceeds %d characters", stringval, (int)sizeof(orderby) - 1);
+			objClose(obj);
+			mlxCloseSession(ls);
+			return -1;
+			}
 		    qy = objOpenQuery(obj,NULL,orderby,NULL,NULL,0);
 		    }
 		else
@@ -1086,7 +1113,7 @@ testobj_do_cmd(pObjSession s, char* cmd, int batch_mode, pLxSession inp_lx)
 #define MALLOC_AND_COPY(dest,src) \
 			dest=(char*)malloc(strlen(src)+1);\
 			if(!dest) break;\
-			strcpy(dest,src);
+			strtcpy(dest,src,strlen(src)+1);
 			MALLOC_AND_COPY(name,filename);
 			objGetAttrValue(child_obj,"outer_type",DATA_T_STRING,POD(&filetype));
 			MALLOC_AND_COPY(type,filetype);
