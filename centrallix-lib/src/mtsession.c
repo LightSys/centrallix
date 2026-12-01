@@ -653,7 +653,8 @@ mss_i_error(int clr, char* module, char* file, int line, char* message, ...)
 	    }
 
 	/** Get current session (returns NULL if running outside session context). **/
-	pMtSession s = thGetParam(NULL, "mss");
+	pThread thr = thCurrent();
+	pMtSession s = (thr != NULL) ? thGetParam(thr, "mss") : NULL;
 	const bool log_error = (s == NULL || MSS.LogAllErrors);
 
 	/** Use standard logging without a session context, if needed. **/
@@ -677,8 +678,6 @@ mss_i_error(int clr, char* module, char* file, int line, char* message, ...)
 	/** If a session is available, try to add the error to the thread's error list. **/
 	if (s != NULL)
 	    {
-	    pThread thr = thCurrent();
-
 	    /** Clear the error context, if requested. **/
 	    if (clr) mssClearError();
 
@@ -783,15 +782,18 @@ mssStringError(pXString str)
     int i;
     int n_warnings;
     pMtSession s;
+    pThread thr;
     pXArray errs;
     int n_errors;
 
 	/** Get session. **/
-	s = (pMtSession)thGetParam(NULL,"mss");
+	thr = thCurrent();
+	if (!thr) return -1;
+	s = (pMtSession)thGetParam(thr,"mss");
 	if (!s) return -1;
 
 	/** Print the error stack. **/
-	errs = thCurrent()->ErrList;
+	errs = thr->ErrList;
 	n_errors = (errs == NULL) ? 0 : errs->nItems;
 	xsConcatPrintf(str, "ERROR - Session By Username [%s]\r\n", s->UserName);
 	for(i=n_errors-1;i>=0;i--)
@@ -822,15 +824,18 @@ mssUserError(pXString str)
     {
     int i;
     pMtSession s;
+    pThread thr;
     pXArray errs;
     int n_errors;
     char* item;
     char* sep;
 
 	/** Get session. **/
-	s = (pMtSession)thGetParam(NULL,"mss");
+	thr = thCurrent();
+	if (!thr) return -1;
+	s = (pMtSession)thGetParam(thr,"mss");
 	if (!s) return -1;
-	errs = thCurrent()->ErrList;
+	errs = thr->ErrList;
 	n_errors = (errs == NULL) ? 0 : errs->nItems;
 
 	/*** Create a space-separated string of the messages, without the source
