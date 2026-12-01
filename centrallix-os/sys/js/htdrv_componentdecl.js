@@ -84,7 +84,7 @@ function cmpd_post_init()
     if (this.applyhint)
 	{
 	this.shell.cx_hints_applyto = wgtrGetNode(this, this.applyhint);
-	cx_copy_hints(this.shell, this.shell.cx_hints_applyto);
+	cx_copy_hints(this.shell, this.shell.cx_hints_applyto, true);
 	}
 
     if (this.expe)

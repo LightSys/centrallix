@@ -54,28 +54,35 @@ function cx_set_hints(element, hstr, hinttype, applydef, context)
     if (!context) context = wgtrGetRoot(element);
     element.cx_hints[hinttype] = cx_parse_hints(hstr);
     element.cx_hints[hinttype].Context = context;
+    cx_update_hints(element, hinttype, applydef);
+    }
+
+
+// cx_update_hints() - remerges an element's hints after its 'hinttype'
+// hints change, and passes them on to cx_hints_applyto.
+function cx_update_hints(element, hinttype, applydef)
+    {
     var old_default = null;
     if (element.cx_hints && element.cx_hints['all']) old_default = element.cx_hints['all'].DefaultExpr;
     cx_merge_hints(element);
     if (element.hintschanged) element.hintschanged(hinttype);
     if (element.cx_hints_applyto)
-	cx_set_hints(element.cx_hints_applyto, hstr, hinttype, applydef, context);
+	cx_copy_hints(element, element.cx_hints_applyto, applydef);
     if (element.form && element.form.mode == 'New' && applydef && old_default != element.cx_hints['all'].DefaultExpr)
 	cx_hints_startnew(element);
     }
 
 
-// cx_copy_hints() - copy hints from one widget to another, mainly used
-// for applying hints from a component to a widget inside the component.
-function cx_copy_hints(src, dst)
+// cx_copy_hints() - applies a component instance's hints (src) to the
+// widget inside the component (dst) as its 'instance' hints, which merge
+// below dst's own 'app' hints.
+function cx_copy_hints(src, dst, applydef)
     {
     if (src.cx_hints)
 	{
-	for(var h in src.cx_hints)
-	    {
-	    if ((h == 'app' || h == 'data' || h == 'widget') && src.cx_hints[h].hstr)
-		cx_set_hints(dst, src.cx_hints[h].hstr, h, true, src.cx_hints[h].Context);
-	    }
+	if (!dst.cx_hints) dst.cx_hints = {};
+	dst.cx_hints['instance'] = cx_merge_two_hints(src.cx_hints['app'], src.cx_hints['instance']);
+	cx_update_hints(dst, 'instance', applydef);
 	}
     }
 
@@ -301,7 +308,8 @@ function cx_merge_hints(element)
     var nh;
 
 	// merge them.
-	nh = cx_merge_two_hints(element.cx_hints['app'], element.cx_hints['data']);
+	nh = cx_merge_two_hints(element.cx_hints['app'], element.cx_hints['instance']);
+	nh = cx_merge_two_hints(nh, element.cx_hints['data']);
 	nh = cx_merge_two_hints(nh, element.cx_hints['widget']);
 	if (!nh) nh = cx_parse_hints('');
 	element.cx_hints['all'] = nh;
