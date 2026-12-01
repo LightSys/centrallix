@@ -81,13 +81,12 @@ function scr_new({
     if (!['always', 'demand', 'never'].includes(show_bar))
 	throw new Error("Failed to create scroller: unknown show_bar '" + show_bar + "'.");
 
-    const sc = { widget, root, viewport, content, line_height, show_bar };
+    const sc = { widget, root, viewport, line_height, show_bar };
     sc.hovered = false;
-
-    /** Start at the content element's current offset. **/
-    /** pos is the scroll target; shown is where the content is drawn now. **/
-    if (content.element)
-	sc.pos = sc.shown = -getRelativeY(content.element);
+    /** The scroller moves element content; the widget moves other content. **/
+    sc.content = (content.element)
+	? scr_element_content(sc, content)
+	: { ...content, drawn: content.pos, fit: () => {}, stop: () => {} };
 
     /** Build the bar. **/
     sc.bar   = scr_new_part(sc, 'div', 'bar',   bar_css);
@@ -104,10 +103,10 @@ function scr_new({
     if (show_bar === 'demand') sc.bar.style.transition = 'opacity 150ms linear';
 
     /** Methods. **/
-    sc.Height = () => content.height();
+    sc.Height = () => sc.content.height();
     sc.Visible = () => viewport.clientHeight;
     sc.Max = () => Math.max(0, sc.Height() - sc.Visible());
-    sc.Pos = () => (content.element) ? sc.pos : content.pos();
+    sc.Pos = () => sc.content.pos();
     sc.ScrollTo = scr_scroll_to;
     sc.ScrollBy = (dist, animate = false) => sc.ScrollTo(sc.Pos() + dist, animate);
     sc.Page = (dir) => sc.ScrollBy(dir * Math.max(sc.line_height, sc.Visible() - sc.line_height), true);
@@ -143,19 +142,9 @@ function scr_scroll_to(pos, animate = false)
     const old_pos = this.Pos();
     const new_pos = Math.clamp(0, pos, this.Max());
 
-    /** Move the content. **/
-    if (this.content.element)
-	{
-	this.pos = new_pos;
-	if (animate) scr_animate(this);
-	else scr_show(this, new_pos);
-	}
-    else
-	{
-	this.content.move(new_pos, animate);
-	this.Update(animate);
-	htr_place_all();
-	}
+    this.content.move(new_pos, animate);
+    this.Update(animate);
+    htr_place_all();
 
     if (new_pos !== old_pos) scr_queue_scroll_event(this, old_pos);
     }
@@ -180,8 +169,7 @@ function scr_reveal_range(start, end, animate = false)
 function scr_reveal(el, animate = false)
     {
     const rect = getPageRect(el);
-    const shown = (this.content.element) ? this.shown : this.Pos();
-    const start = rect.top - getPageRect(this.viewport).top + shown;
+    const start = rect.top - getPageRect(this.viewport).top + this.content.drawn();
     this.RevealRange(start, start + rect.height, animate);
     }
 
@@ -192,22 +180,14 @@ function scr_reveal(el, animate = false)
  ***/
 function scr_update(animate = false)
     {
-    /** Keep the content element within its new range. **/
-    const max = this.Max();
-    if (this.content.element && this.pos > max)
-	{
-	this.pos = max;
-	scr_show(this, max);
-	return;
-	}
-
+    this.content.fit();
     scr_draw(this, animate);
     }
 
 /** Removes a scroller's bar and stops all of its input handling. **/
 function scr_destroy()
     {
-    cancelAnimationFrame(this.anim);
+    this.content.stop();
     this.bar.remove();
     delete this.root.__scr;
     scr_recently_hovered = scr_recently_hovered.filter((sc) => sc !== this);
@@ -217,38 +197,67 @@ function scr_destroy()
 	if (touch.sc === this) scr_touches.delete(id);
     }
 
-/*** Draws the content element at a position, then redraws the bar and
- *** anything anchored to the content.
+/*** Implements the content interface (height(), pos(), move(); see scr_new())
+ *** for widgets that pass { element, height } and let the scroller move the
+ *** element.  Moves animate frame by frame, so the thumb and nodes anchored
+ *** to the content follow scrolling.
+ ***
+ *** It also implements the library-internal parts of the interface, which
+ *** scr_new() fills in for widget-moved content:
+ ***   drawn()  Position drawn now, which differs from pos() mid-animation.
+ ***   fit()    Scrolls back if the content shrank below the position.
+ ***   stop()   Stops any animation.
+ ***
+ *** @param sc The scroller.
+ *** @param element The element, at the top of the viewport.
+ *** @param height Returns the content's height, in px.
+ *** @returns The content.
  ***/
-function scr_show(sc, shown)
+function scr_element_content(sc, { element, height })
     {
-    cancelAnimationFrame(sc.anim);
-    sc.anim = undefined;
-    scr_set_shown(sc, shown);
-    }
+    /** pos is the scroll target; shown is where the element is drawn now. **/
+    let pos = -getRelativeY(element);
+    let shown = pos;
+    let anim = undefined;
 
-/** Draws the content element at a position without stopping an animation. **/
-function scr_set_shown(sc, shown)
-    {
-    sc.shown = shown;
-    setRelativeY(sc.content.element, -Math.round(shown));
-    scr_draw(sc, false);
-    htr_place_all();
-    }
-
-/** Animates the content element from where it is drawn to sc.pos. **/
-function scr_animate(sc)
-    {
-    const from = sc.shown;
-    const start = performance.now();
-    cancelAnimationFrame(sc.anim);
-    const step = (now) =>
+    /** Draws the element at a position, then the bar and anything anchored to it. **/
+    const draw = (y) =>
 	{
-	const t = Math.clamp(0, (now - start) / scr_anim_time, 1);
-	sc.anim = (t < 1) ? requestAnimationFrame(step) : undefined;
-	scr_set_shown(sc, from + (sc.pos - from) * scr_ease(t));
+	shown = y;
+	setRelativeY(element, -Math.round(y));
+	scr_draw(sc, false);
+	htr_place_all();
 	};
-    sc.anim = requestAnimationFrame(step);
+
+    const stop = () =>
+	{
+	cancelAnimationFrame(anim);
+	anim = undefined;
+	};
+
+    const move = (new_pos, animate) =>
+	{
+	pos = new_pos;
+	stop();
+	if (!animate) return draw(pos);
+
+	const from = shown;
+	const start = performance.now();
+	const step = (now) =>
+	    {
+	    const t = Math.clamp(0, (now - start) / scr_anim_time, 1);
+	    anim = (t < 1) ? requestAnimationFrame(step) : undefined;
+	    draw(from + (pos - from) * scr_ease(t));
+	    };
+	anim = requestAnimationFrame(step);
+	};
+
+    const fit = () =>
+	{
+	if (pos > sc.Max()) move(sc.Max(), false);
+	};
+
+    return { height, pos: () => pos, drawn: () => shown, move, fit, stop };
     }
 
 /*** The easing curve for animated scrolling (ease-out cubic).
@@ -297,7 +306,7 @@ function scr_draw(sc, animate)
     if (scr_drag?.sc === sc) return;
 
     /** Place the thumb. **/
-    const geom = scr_thumb_geom(sc, (sc.content.element) ? sc.shown : sc.Pos());
+    const geom = scr_thumb_geom(sc, sc.content.drawn());
     if (!geom) return;
     sc.thumb.style.transition = (animate) ? `top ${scr_anim_time}ms ${scr_ease_css}, height ${scr_anim_time}ms ${scr_ease_css}` : '';
     sc.thumb.style.top = geom.top + 'px';
