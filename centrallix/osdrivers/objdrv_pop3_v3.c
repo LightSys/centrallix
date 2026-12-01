@@ -975,6 +975,7 @@ void*
 popOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* oxt)
     {
     pPopData inf;
+    char* path;
 
 
 	/** Allocate the structure **/
@@ -982,7 +983,13 @@ popOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	if (!inf) return NULL;
 	memset(inf,0,sizeof(PopData));
 	inf->Obj = obj;
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	path = obj_internal_PathPart(obj->Pathname,0,0);
+	if (strtcpy(inf->Pathname, path, sizeof(inf->Pathname)) < 0)
+	    {
+	    mssError(1,"POP","Failed to open object: path '%s' exceeds %d characters", path, (int)sizeof(inf->Pathname) - 1);
+	    nmFree(inf,sizeof(PopData));
+	    return NULL;
+	    }
 
 	/** Are we creating, or opening an existing object? **/
 	if (inf->Obj->Mode & O_CREAT)
@@ -1459,6 +1466,7 @@ popSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
     {
     pPopData inf = POP(inf_v);
     pStructInf find_inf;
+    char* ptr;
 
 	/** Choose the attr name **/
 	/** Changing name of node object? **/
@@ -1474,14 +1482,15 @@ popSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 		    mssError(1,"POP","SetAttr 'name': name too large for internal representation");
 		    return -1;
 		    }
-	        strcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf);
-	        strcpy(strrchr(inf->Pathname,'/')+1,val->String);
+	        strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
+	        ptr = strrchr(inf->Pathname,'/')+1;
+	        strtcpy(ptr, val->String, sizeof(inf->Pathname) - (ptr - inf->Pathname));
 	        if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname) < 0) 
 		    {
 		    mssError(1,"POP","SetAttr 'name': could not rename structure file node object");
 		    return -1;
 		    }
-	        strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	        strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 		/** Set dirty flag **/
 		inf->Node->Status = SN_NS_DIRTY;
 		}

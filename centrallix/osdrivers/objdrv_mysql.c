@@ -3175,6 +3175,7 @@ mysdSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
     pStructInf find_inf;
     const int max_money_length = 64;
     char* tmp;
+    char* ptr;
     int length;
     int i,j;
     int type;
@@ -3197,7 +3198,8 @@ mysdSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
                     return -1;
                     }
                 obj_internal_CopyPath(&(inf->Pathname), inf->Obj->Pathname);
-                strcpy(strrchr(inf->Pathname.Pathbuf,'/')+1,val->String);
+                ptr = strrchr(inf->Pathname.Pathbuf,'/')+1;
+                strtcpy(ptr, val->String, sizeof(inf->Pathname.Pathbuf) - (ptr - inf->Pathname.Pathbuf));
                 if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname.Pathbuf) < 0) 
                     {
                     mssError(1,"MYSQL","SetAttr 'name': could not rename structure file node object");

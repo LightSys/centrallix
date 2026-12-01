@@ -345,7 +345,13 @@ gzipOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 
 
 	/** Set object params. **/
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	ptr = obj_internal_PathPart(obj->Pathname,0,0);
+	if (strtcpy(inf->Pathname, ptr, sizeof(inf->Pathname)) < 0)
+	    {
+	    mssError(1,"GZIP","Failed to open object: path '%s' exceeds %d characters", ptr, (int)sizeof(inf->Pathname) - 1);
+	    nmFree(inf,sizeof(GzipData));
+	    return NULL;
+	    }
 
 	/** we want only one level **/
 	obj->SubCnt=1;

@@ -736,9 +736,9 @@ qyp_internal_ObjToObjname(pQypNode node, pObject obj, int maxlen, char* name, ch
 
 	    /** copy to the buffers **/
 	    keyptrs[i] = keyptrbuf+offset;
-	    strcpy(name+offset, strval);
+	    strtcpy(name+offset, strval, maxlen - offset);
 	    name[offset+len] = '|';
-	    strcpy(keyptrbuf+offset, strval);
+	    strtcpy(keyptrbuf+offset, strval, maxlen - offset);
 	    offset += (len+1);
 	    }
 	if (offset) name[offset-1] = '\0';
@@ -983,9 +983,9 @@ qyp_internal_New(pQypData inf, pObjTrxTree *oxt)
 			len = strlen(ptr);
 			if (offset + len + 1 + 1 >= sizeof(inf->ObjName))
 			    return -1;
-			strcpy(inf->ObjName + offset, ptr);
+			strtcpy(inf->ObjName + offset, ptr, sizeof(inf->ObjName) - offset);
 			offset += len;
-			strcpy(inf->ObjName + offset, "|");
+			strtcpy(inf->ObjName + offset, "|", sizeof(inf->ObjName) - offset);
 			offset++;
 			}
 		    }
