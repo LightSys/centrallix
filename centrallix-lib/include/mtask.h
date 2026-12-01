@@ -127,7 +127,7 @@ typedef struct _THR
     jmp_buf	SavedEnv;			/* for context switches */
     unsigned char*  Stack;			/* approx. stack start ptr */
     unsigned char*  StackBottom;		/* stack ptr at last entry into mtSched */
-    pXArray	ErrList;			/* nmSysMalloc'd error messages for mtsession, or NULL */
+    XArray	ErrList;			/* nmSysMalloc'd error messages for mtsession */
 #ifdef USING_VALGRIND
     unsigned int    ValgrindStackID;
 #endif

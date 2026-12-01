@@ -641,6 +641,12 @@ mtInitialize(int flags, void (*start_fn)())
 	/** Create the first thread. **/
 	MTASK.CurrentThread = (pThread)nmMalloc(sizeof(Thread));
 	if (!MTASK.CurrentThread) return NULL;
+	if (xaInit(&MTASK.CurrentThread->ErrList, 16) < 0)
+	    {
+	    nmFree(MTASK.CurrentThread, sizeof(Thread));
+	    MTASK.CurrentThread = NULL;
+	    return NULL;
+	    }
 	strcpy(MTASK.CurrentThread->Name,"Init");
 	MTASK.CurrentThread->EventCkFn = evThread;
 	MTASK.CurrentThread->CurPrio = 64;
@@ -667,7 +673,6 @@ mtInitialize(int flags, void (*start_fn)())
 	MTASK.CurrentThread->SecContext.SecParamDestructor = NULL;
 	MTASK.CurrentThread->Stack = NULL;
 	MTASK.CurrentThread->StackBottom = NULL;
-	MTASK.CurrentThread->ErrList = NULL;
 #ifdef USING_VALGRIND
 	MTASK.CurrentThread->ValgrindStackID = 0;
 #endif
@@ -1430,6 +1435,11 @@ thCreate(void (*start_fn)(), int priority, void* start_param)
     	/** Create the new thread descriptor **/
 	thr = (pThread)nmMalloc(sizeof(Thread));
 	if (!thr) return NULL;
+	if (xaInit(&thr->ErrList, 16) < 0)
+	    {
+	    nmFree(thr, sizeof(Thread));
+	    return NULL;
+	    }
 
 	/** Fill in the structure. **/
 	thr->EventCkFn = evThread;
@@ -1447,7 +1457,6 @@ thCreate(void (*start_fn)(), int priority, void* start_param)
 	memcpy(thr->SecContext.GroupList, MTASK.CurGroupList, MTASK.CurNGroups * sizeof(gid_t));
 	thr->Stack = NULL;
 	thr->StackBottom = NULL;
-	thr->ErrList = NULL;
 #ifdef USING_VALGRIND
 	thr->ValgrindStackID = 0;
 #endif
@@ -1524,6 +1533,7 @@ thCreate(void (*start_fn)(), int priority, void* start_param)
 		break;
 		}
 	    pthread_cond_destroy(&thr->CondGo);
+	    xaDeInit(&thr->ErrList);
 	    nmFree(thr, sizeof(Thread));
 	    return NULL;
 	    }
@@ -1570,10 +1580,8 @@ static void
 mt_internal_FreeErrList(pThread thr)
     {
 
-	if (thr->ErrList == NULL) return;
-	xaClear(thr->ErrList, (void*)nmSysFree, NULL);
-	xaFree(thr->ErrList);
-	thr->ErrList = NULL;
+	xaClear(&thr->ErrList, (void*)nmSysFree, NULL);
+	xaDeInit(&thr->ErrList);
 
     return;
     }

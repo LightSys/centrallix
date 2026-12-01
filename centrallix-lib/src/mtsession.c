@@ -681,17 +681,6 @@ mss_i_error(int clr, char* module, char* file, int line, char* message, ...)
 	    /** Clear the error context, if requested. **/
 	    if (clr) mssClearError();
 
-	    /** Allocate the thread's error list on its first error. **/
-	    if (thr->ErrList == NULL)
-		{
-		thr->ErrList = xaNew(16);
-		if (UNLIKELY(thr->ErrList == NULL))
-		    {
-		    fprintf(stderr, "Warning: Failed to allocate the error list for message: %s\n", err_msg);
-		    goto end; /* Give up. */
-		    }
-		}
-
 	    /** Allocate space and construct the error text. **/
 	    char* allocated_err_msg = warnNull(nmSysStrdup(err_msg));
 	    if (UNLIKELY(allocated_err_msg == NULL))
@@ -701,7 +690,7 @@ mss_i_error(int clr, char* module, char* file, int line, char* message, ...)
 		}
 
 	    /** Store the error. **/
-	    if (warnNeg(xaAddItem(thr->ErrList, (void*)allocated_err_msg)) < 0)
+	    if (warnNeg(xaAddItem(&thr->ErrList, (void*)allocated_err_msg)) < 0)
 		{
 		fprintf(stderr, "Warning: Failed to add error message to thread error list: %s\n", err_msg);
 		nmSysFree(allocated_err_msg);
@@ -729,10 +718,10 @@ mssClearError()
     {
 	/** Get the thread's error list. **/
 	pThread thr = thCurrent();
-	if (thr == NULL || thr->ErrList == NULL) return; /* No errors to clear. */
+	if (thr == NULL) return; /* No thread, so no error stack. */
 
 	/** Free all error strings in the error list/error stack. **/
-	warnFail(xaClear(thr->ErrList, (void*)nmSysFree, NULL));
+	warnFail(xaClear(&thr->ErrList, (void*)nmSysFree, NULL));
     }
 
 
@@ -793,8 +782,8 @@ mssStringError(pXString str)
 	if (!s) return -1;
 
 	/** Print the error stack. **/
-	errs = thr->ErrList;
-	n_errors = (errs == NULL) ? 0 : errs->nItems;
+	errs = &thr->ErrList;
+	n_errors = errs->nItems;
 	xsConcatPrintf(str, "ERROR - Session By Username [%s]\r\n", s->UserName);
 	for(i=n_errors-1;i>=0;i--)
 	    {
@@ -835,8 +824,8 @@ mssUserError(pXString str)
 	if (!thr) return -1;
 	s = (pMtSession)thGetParam(thr,"mss");
 	if (!s) return -1;
-	errs = thr->ErrList;
-	n_errors = (errs == NULL) ? 0 : errs->nItems;
+	errs = &thr->ErrList;
+	n_errors = errs->nItems;
 
 	/*** Create a space-separated string of the messages, without the source
 	 *** location and module code that mss_i_error() writes in front
