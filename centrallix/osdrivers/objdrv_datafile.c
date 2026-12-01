@@ -1396,6 +1396,11 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 	    else
 		{
 		/** Determine specfile name from object name **/
+		if (strlen(nodefile) + 5 >= sizeof(nodefile))
+		    {
+		    mssError(1,"DAT","Failed to name .spec file for '%s': path too long",filename);
+		    return NULL;
+		    }
 		slash_pos = strrchr(nodefile,'/');
 		dot_pos = strrchr(nodefile,'.');
 		if (!dot_pos || (slash_pos > dot_pos && slash_pos != NULL))
