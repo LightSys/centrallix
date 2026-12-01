@@ -15,6 +15,7 @@
 #include "cxlib/mtsession.h"
 #include "application.h"
 #include "cxlib/xhandle.h"
+#include "cxlib/strtcpy.h"
 #include "centrallix.h"
 
 /************************************************************************/
@@ -2354,7 +2355,7 @@ mq_internal_SyntaxParse(pLxSession lxs, pQueryStatement stmt, int allow_empty, p
 					new_qs->Parent = qs;
 					xaAddItem(&qs->Children, (void*)new_qs);
 					mlxCopyToken(lxs,new_qs->Source,255);
-					strcpy(new_qs->Name,"rowcount");
+					strtcpy(new_qs->Name, "rowcount", sizeof(new_qs->Name));
 					next_state = LookForClause;
 					}
 				    }
@@ -5495,7 +5496,7 @@ mqInitialize()
 	/** Fill in the driver structure, as best we can. **/
 	drv->Capabilities = OBJDRV_C_ISMULTIQUERY;
 	xaInit(&drv->RootContentTypes,16);
-	strcpy(drv->Name, "MQ - ObjectSystem MultiQuery Module");
+	strtcpy(drv->Name, "MQ - ObjectSystem MultiQuery Module", sizeof(drv->Name));
 	drv->Open = NULL;
 	drv->Close = mqClose;
 	drv->Create = NULL;

@@ -261,8 +261,8 @@ htruleInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"Declarative Rule Widget Driver");
-	strcpy(drv->WidgetName,"rule");
+	strtcpy(drv->Name, "Declarative Rule Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "rule", sizeof(drv->WidgetName));
 	drv->Render = htruleRender;
 
 	/** Register. **/

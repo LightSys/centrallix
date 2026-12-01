@@ -116,11 +116,11 @@ htwinRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"border_radius",DATA_T_INTEGER,POD(&border_radius)) != 0)
 	    border_radius=0;
 	if (wgtrGetPropertyValue(tree,"border_color",DATA_T_STRING,POD(&ptr)) != 0)
-	    strcpy(border_color, "#ffffff");
+	    strtcpy(border_color, "#ffffff", sizeof(border_color));
 	else
 	    strtcpy(border_color, ptr, sizeof(border_color));
 	if (wgtrGetPropertyValue(tree,"border_style",DATA_T_STRING,POD(&ptr)) != 0)
-	    strcpy(border_style, "outset");
+	    strtcpy(border_style, "outset", sizeof(border_style));
 	else
 	    strtcpy(border_style, ptr, sizeof(border_style));
 	if (!strcmp(border_style, "none") || !strcmp(border_style, "hidden"))
@@ -140,7 +140,7 @@ htwinRender(pHtSession s, pWgtrNode tree, int z)
 	    if (wgtrGetPropertyValue(tree, "shadow_color", DATA_T_STRING, POD(&ptr)) == 0)
 		strtcpy(shadow_color, ptr, sizeof(shadow_color));
 	    else
-		strcpy(shadow_color, "black");
+		strtcpy(shadow_color, "black", sizeof(shadow_color));
 	    }
 	if (wgtrGetPropertyValue(tree, "shadow_angle", DATA_T_INTEGER, POD(&shadow_angle)) != 0)
 	    shadow_angle = 135;
@@ -166,7 +166,7 @@ htwinRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"textcolor",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(txtcolor,ptr,sizeof(txtcolor));
 	else
-	    strcpy(txtcolor,"black");
+	    strtcpy(txtcolor, "black", sizeof(txtcolor));
 
 	/** Check window title. **/
 	if (wgtrGetPropertyValue(tree,"title",DATA_T_STRING,POD(&ptr)) == 0)
@@ -204,7 +204,7 @@ htwinRender(pHtSession s, pWgtrNode tree, int z)
 	    }
 	else
 	    {
-	    strcpy(icon, "/sys/images/centrallix_18x18.gif");
+	    strtcpy(icon, "/sys/images/centrallix_18x18.gif", sizeof(icon));
 	    }
 
 	/** Compute titlebar width & height - includes edge below titlebar. **/
@@ -359,8 +359,8 @@ htwinInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"Child Window Widget Driver");
-	strcpy(drv->WidgetName,"childwindow");
+	strtcpy(drv->Name, "Child Window Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "childwindow", sizeof(drv->WidgetName));
 	drv->Render = htwinRender;
 
 	/** Add the 'click' event **/

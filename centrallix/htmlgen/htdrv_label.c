@@ -176,12 +176,12 @@ htlblRender(pHtSession s, pWgtrNode tree, int z)
 	if(wgtrGetPropertyValue(tree,"align",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(align,ptr,sizeof(align));
 	else
-	    strcpy(align,"left");
+	    strtcpy(align, "left", sizeof(align));
 	
 	if(wgtrGetPropertyValue(tree,"valign",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(valign,ptr,sizeof(valign));
 	else
-	    strcpy(valign,"top");
+	    strtcpy(valign, "top", sizeof(valign));
 	
 	/** Background color/image? **/
 	htrGetBackground(tree, NULL, 0, main_bg, sizeof(main_bg));
@@ -249,8 +249,8 @@ htlblInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Single-line Label Driver");
-	strcpy(drv->WidgetName,"label");
+	strtcpy(drv->Name, "DHTML Single-line Label Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "label", sizeof(drv->WidgetName));
 	drv->Render = htlblRender;
 
 	/** Events **/ 

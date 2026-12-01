@@ -100,7 +100,7 @@ htebRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"readonly",DATA_T_STRING,POD(&ptr)) == 0 && !strcmp(ptr,"yes")) is_readonly = 1;
 
 	/** Background color/image **/
-	strcpy(main_bg,"");
+	strtcpy(main_bg, "", sizeof(main_bg));
 	htrGetBackground(tree, NULL, s->Capabilities.CSS2?1:0, main_bg, sizeof(main_bg));
 
 	/** Get name **/
@@ -111,13 +111,13 @@ htebRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"description_fgcolor",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(descfg,ptr,sizeof(descfg));
 	else
-	    strcpy(descfg, "gray");
+	    strtcpy(descfg, "gray", sizeof(descfg));
 
 	/** Get empty field description **/
 	if (wgtrGetPropertyValue(tree,"empty_description",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(descr,ptr,sizeof(descr));
 	else
-	    strcpy(descr, "");
+	    strtcpy(descr, "", sizeof(descr));
 
 	/** client-side expr for content **/
 	htrCheckAddExpression(s,tree,name,"content");
@@ -218,8 +218,8 @@ htebInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Single-line Editbox Driver");
-	strcpy(drv->WidgetName,"editbox");
+	strtcpy(drv->Name, "DHTML Single-line Editbox Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "editbox", sizeof(drv->WidgetName));
 	drv->Render = htebRender;
 
 	/** Events **/

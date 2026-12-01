@@ -196,8 +196,8 @@ htibtnInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"HTML ImageButton Widget Driver");
-	strcpy(drv->WidgetName,"imagebutton");
+	strtcpy(drv->Name, "HTML ImageButton Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "imagebutton", sizeof(drv->WidgetName));
 	drv->Render = htibtnRender;
 
 	htrAddAction(drv,"Enable");

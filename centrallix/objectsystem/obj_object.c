@@ -11,6 +11,7 @@
 #include "cxlib/magic.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "stparse_ne.h"
 #include "cxss/cxss.h"
 
@@ -627,7 +628,7 @@ obj_internal_ProcessOpen(pObjSession s, char* path, int mode, int mask, char* us
 	pathinfo->OpenCtlCnt = 0;
 
 	/** Add path segments for optional CWD, and then given path. **/
-	strcpy(pathinfo->Pathbuf,"./");
+	strtcpy(pathinfo->Pathbuf, "./", sizeof(pathinfo->Pathbuf));
 	pathinfo->Elements[0] = pathinfo->Pathbuf;
 	pathinfo->nElements = 1;
 	pathinfo->LinkCnt = 0;
@@ -977,7 +978,7 @@ obj_internal_NormalizePath(char* cwd, char* name)
 
 	/** Initialize structure and incremental pointer **/
         bufptr = path->Pathbuf+1;
-        strcpy(path->Pathbuf,".");
+        strtcpy(path->Pathbuf, ".", sizeof(path->Pathbuf));
 	path->nElements = 1;
 	path->Elements[0] = path->Pathbuf;
 	path->LinkCnt = 1;

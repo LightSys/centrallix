@@ -17,6 +17,7 @@
 #include "prtmgmt_v3/prtmgmt_v3_lm_text.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -1353,7 +1354,7 @@ prt_textlm_Initialize()
 	lm->SetValue = NULL;
 	lm->Reflow = NULL;
 	lm->Finalize = prt_textlm_Finalize;
-	strcpy(lm->Name, "textflow");
+	strtcpy(lm->Name, "textflow", sizeof(lm->Name));
 
 	/** Register the layout manager **/
 	prtRegisterLayoutMgr(lm);

@@ -408,7 +408,7 @@ httblRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"objectsource",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(t->osrc,ptr,sizeof(t->osrc));
 	else
-	    strcpy(t->osrc,"");
+	    strtcpy(t->osrc, "", sizeof(t->osrc));
 	
 	/** Get background color/image for table header **/
 	htrGetBackground(tree, NULL, !s->Capabilities.Dom0NS, t->tbl_bgnd, sizeof(t->tbl_bgnd));
@@ -491,17 +491,17 @@ httblRender(pHtSession s, pWgtrNode tree, int z)
 		if (wgtrGetPropertyValue(sub_tree, "align", DATA_T_STRING,POD(&ptr)) == 0)
 		    strtcpy(col->align, ptr, sizeof(col->align));
 		else
-		    strcpy(col->align, "left");
+		    strtcpy(col->align, "left", sizeof(col->align));
 		if (wgtrGetPropertyValue(sub_tree, "wrap", DATA_T_STRING,POD(&ptr)) == 0)
 		    strtcpy(col->wrap, ptr, sizeof(col->wrap));
 		else
-		    strcpy(col->wrap, "no");
+		    strtcpy(col->wrap, "no", sizeof(col->wrap));
 		if (wgtrGetPropertyValue(sub_tree, "type", DATA_T_STRING,POD(&ptr)) == 0 && (!strcmp(ptr,"text") || !strcmp(ptr,"check") || !strcmp(ptr,"checkbox") || !strcmp(ptr,"image") || !strcmp(ptr,"code") || !strcmp(ptr,"link") || !strcmp(ptr,"progress") || !strcmp(ptr,"itemlist")))
 		    strtcpy(col->type, ptr, sizeof(col->type));
 		else
-		    strcpy(col->type, "text");
+		    strtcpy(col->type, "text", sizeof(col->type));
 		if (htrGetBoolean(sub_tree, "group_by", 0) == 1)
-		    strcpy(col->group, "yes");
+		    strtcpy(col->group, "yes", sizeof(col->group));
 		col->allow_sorting = htrGetBoolean(sub_tree, "allow_sorting", t->allow_sorting);
 
 		/** ItemList column type properties **/
@@ -510,17 +510,17 @@ httblRender(pHtSession s, pWgtrNode tree, int z)
 		    if (wgtrGetPropertyValue(sub_tree, "item_separator", DATA_T_STRING,POD(&ptr)) == 0)
 			strtcpy(col->item_separator, ptr, sizeof(col->item_separator));
 		    else
-			strcpy(col->item_separator, ",");
+			strtcpy(col->item_separator, ",", sizeof(col->item_separator));
 
 		    if (wgtrGetPropertyValue(sub_tree, "item_type", DATA_T_STRING,POD(&ptr)) == 0)
 			strtcpy(col->item_type, ptr, sizeof(col->item_type));
 		    else
-			strcpy(col->item_type, "text");
+			strtcpy(col->item_type, "text", sizeof(col->item_type));
 
 		    if (wgtrGetPropertyValue(sub_tree, "item_source", DATA_T_STRING,POD(&ptr)) == 0)
 			strtcpy(col->item_source, ptr, sizeof(col->item_source));
 		    else
-			strcpy(col->item_source, "field");
+			strtcpy(col->item_source, "field", sizeof(col->item_source));
 
 		    col->item_width = 0;
 		    col->item_height = 0;
@@ -554,8 +554,8 @@ httblInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML DataTable Driver");
-	strcpy(drv->WidgetName,"table");
+	strtcpy(drv->Name, "DHTML DataTable Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "table", sizeof(drv->WidgetName));
 	drv->Render = httblRender;
 	xaAddItem(&(drv->PseudoTypes), "table-column");
 	xaAddItem(&(drv->PseudoTypes), "table-row-detail");

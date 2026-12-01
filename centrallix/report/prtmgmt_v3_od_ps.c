@@ -15,6 +15,7 @@
 #include "prtmgmt_v3/prtmgmt_v3.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "prtmgmt_v3/hp_font_metrics.h"
 #include "config.h"
 #include "assert.h"
@@ -1090,8 +1091,8 @@ prt_psod_Initialize()
 
 	/** Register the PostScript version of the driver **/
 	drv = prt_strictfm_AllocDriver();
-	strcpy(drv->Name,"ps");
-	strcpy(drv->ContentType,"application/postscript");
+	strtcpy(drv->Name, "ps", sizeof(drv->Name));
+	strtcpy(drv->ContentType, "application/postscript", sizeof(drv->ContentType));
 	drv->Open = prt_psod_Open;
 	drv->Close = prt_psod_Close;
 	drv->GetResolutions = prt_psod_GetResolutions;

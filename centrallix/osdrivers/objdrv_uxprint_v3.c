@@ -220,9 +220,9 @@ uxp_internal_LoadPrintQueue(char* nodepath, pSnNode nodeinfo)
 		strtcpy(e->User, user, sizeof(e->User));
 		e->Percent = 0;
 		if (cnt==0)
-		    strcpy(e->Status, "Printing");
+		    strtcpy(e->Status, "Printing", sizeof(e->Status));
 		else
-		    strcpy(e->Status, "Queued");
+		    strtcpy(e->Status, "Queued", sizeof(e->Status));
 		strtcpy(e->Pathname, filename, sizeof(e->Pathname));
 		strtcpy(e->Name, strrchr(filename,'/')+1, sizeof(e->Name));
 
@@ -988,7 +988,7 @@ uxpInitialize()
 	xhInit(&UXP_INF.PrintQueues,255,0);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"UXP - UNIX Printer Interface Driver");
+	strtcpy(drv->Name, "UXP - UNIX Printer Interface Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/printer");

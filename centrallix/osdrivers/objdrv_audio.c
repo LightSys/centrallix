@@ -21,6 +21,7 @@
 #include "report.h"
 #include "prtmgmt.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -625,7 +626,7 @@ audInitialize()
 	memset(&AUD_INF,0,sizeof(AUD_INF));
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"AUD - Audio File Player Driver");
+	strtcpy(drv->Name, "AUD - Audio File Player Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/audio-device");

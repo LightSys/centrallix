@@ -11,6 +11,7 @@
 #include "cxlib/mtsession.h"
 #include "centrallix.h"
 #include "cxlib/mtlexer.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -697,7 +698,7 @@ mboxInitialize()
 	MBOX_INF.dmy_global_variable = 0;
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"MBOX - a mailbox driver");		/** <--- PUT YOUR DESCRIPTION HERE **/
+	strtcpy(drv->Name, "MBOX - a mailbox driver", sizeof(drv->Name));		/** <--- PUT YOUR DESCRIPTION HERE **/
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/mailbox");	/** <--- PUT YOUR OBJECT/TYPE HERE **/

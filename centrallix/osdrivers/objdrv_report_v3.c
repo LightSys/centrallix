@@ -37,6 +37,7 @@
 #include "cxlib/mtsession.h"
 #include "centrallix.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 #include "cxss/cxss.h"
 #include "obfuscate.h"
 #include "param.h"
@@ -5786,7 +5787,7 @@ rpt_internal_Generator(void* v)
 	if (!ps) 
 	    {
 	    ps = prtOpenSession("text/html", fdWrite, inf->SlaveFD, PRT_OBJ_U_ALLOWBREAK);
-	    if (ps) strcpy(inf->DocumentFormat, "text/html");
+	    if (ps) strtcpy(inf->DocumentFormat, "text/html", sizeof(inf->DocumentFormat));
 	    }
 	if (!ps)
 	    {
@@ -6324,7 +6325,7 @@ rptOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	if (usrtype)
 	    strtcpy(inf->DocumentFormat, usrtype, sizeof(inf->DocumentFormat));
 	else
-	    strcpy(inf->DocumentFormat, "text/plain");
+	    strtcpy(inf->DocumentFormat, "text/plain", sizeof(inf->DocumentFormat));
 	xaInit(&(inf->UserDataSlots), 16);
 	xaInit(&inf->Params, 16);
 	inf->NextUserDataSlot = 1;
@@ -6338,7 +6339,7 @@ rptOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	    }
 	if (rval < 0)
 	    {
-	    strcpy(inf->DocumentFormat,"application/octet-stream");
+	    strtcpy(inf->DocumentFormat, "application/octet-stream", sizeof(inf->DocumentFormat));
 	    }
 
 	/** Check format version **/
@@ -6909,7 +6910,7 @@ rptInitialize()
 	rpt_internal_RegisterChartDriver("pie", rpt_internal_PieChart_PreProcess, rpt_internal_PieChart_Setup, rpt_internal_PieChart_Generate);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"RPT - Reporting Translation Driver");
+	strtcpy(drv->Name, "RPT - Reporting Translation Driver", sizeof(drv->Name));
 	drv->Capabilities = OBJDRV_C_DOWNLOADAS;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/report");

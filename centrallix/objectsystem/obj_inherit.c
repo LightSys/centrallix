@@ -8,6 +8,7 @@
 #include "cxlib/xarray.h"
 #include "cxlib/xhash.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -402,7 +403,7 @@ oihInitialize()
 	memset(drv,0,sizeof(ObjDriver));
 
 	/** Fill in the function members and capabilities, etc **/
-	strcpy(drv->Name,"OIH - ObjectSystem Dynamic Inheritance Layer");
+	strtcpy(drv->Name, "OIH - ObjectSystem Dynamic Inheritance Layer", sizeof(drv->Name));
 	drv->Capabilities = OBJDRV_C_LLQUERY | OBJDRV_C_ISINHERIT;
 	xaInit(&(drv->RootContentTypes),16);
 	drv->Open = oihOpen;

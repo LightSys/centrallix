@@ -19,6 +19,7 @@
 #include "centrallix.h"
 #include "expression.h"
 #include "cxlib/qprintf.h"
+#include "cxlib/strtcpy.h"
 #include <assert.h>
 
 /************************************************************************/
@@ -1925,7 +1926,7 @@ htrRender(void* stream, int (*stream_write)(void*, char*, int, int, int), pObjSe
 	/** Write the event capture lines **/
 	htrQPrintf(s,"\nfunction events_%STR()\n    {\n",s->Namespace->DName);
 	cnt = xaCount(&s->Page.EventHandlers);
-	strcpy(sbuf,"    if(window.Event)\n        htr_captureevents(");
+	strtcpy(sbuf, "    if(window.Event)\n        htr_captureevents(", sizeof(sbuf));
 	for(i=0;i<cnt;i++)
 	    {
 	    e = (pHtDomEvent)xaGetItem(&s->Page.EventHandlers,i);

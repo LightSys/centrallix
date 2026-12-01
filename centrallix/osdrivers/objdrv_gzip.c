@@ -10,6 +10,7 @@
 #include "stparse.h"
 #include "st_node.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include <zlib.h>
 #include <time.h>
 /** module definintions **/
@@ -726,7 +727,7 @@ gzipInitialize()
 	memset(drv, 0, sizeof(ObjDriver));
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"GZIP - Gzip objectsystem driver");
+	strtcpy(drv->Name, "GZIP - Gzip objectsystem driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"application/gzip");

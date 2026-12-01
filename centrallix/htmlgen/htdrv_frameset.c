@@ -69,7 +69,7 @@ htsetRender(pHtSession s, pWgtrNode tree, int z)
 	    t = wgtrGetPropertyType(sub_tree, "framesize");
 	    if (t < 0) 
 		{
-		strcpy(nbuf,"*");
+		strtcpy(nbuf, "*", sizeof(nbuf));
 		}
 	    else if (t == DATA_T_INTEGER)
 		{
@@ -137,8 +137,8 @@ htsetInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"HTML Frameset Driver");
-	strcpy(drv->WidgetName,"frameset");
+	strtcpy(drv->Name, "HTML Frameset Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "frameset", sizeof(drv->WidgetName));
 	drv->Render = htsetRender;
 	/** Register. **/
 	htrRegisterDriver(drv);

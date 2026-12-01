@@ -17,6 +17,7 @@
 #include "cxlib/xstring.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 #include "cxss/cxss.h"
 
 /************************************************************************/
@@ -1018,9 +1019,9 @@ objDataToStringTmp(int data_type, void* data_ptr, int flags)
 	if (data_ptr == NULL)
 	    {
 	    if (flags & DATA_F_QUOTED)
-		strcpy(sbuf, " NULL ");
+		strtcpy(sbuf, " NULL ", sizeof(sbuf));
 	    else
-		strcpy(sbuf, "NULL");
+		strtcpy(sbuf, "NULL", sizeof(sbuf));
 	    return sbuf;
 	    }
 

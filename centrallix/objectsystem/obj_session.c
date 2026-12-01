@@ -8,6 +8,7 @@
 #include "cxlib/xarray.h"
 #include "cxlib/xhash.h"
 #include "cxlib/magic.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -159,7 +160,7 @@ int
 objSetWD(pObjSession this, pObject wd)
     {
     ASSERTMAGIC(this, MGK_OBJSESSION);
-    if (!strcmp(wd->Pathname->Pathbuf,".")) strcpy(this->CurrentDirectory,"/");
+    if (!strcmp(wd->Pathname->Pathbuf,".")) strtcpy(this->CurrentDirectory, "/", sizeof(this->CurrentDirectory));
     else strcpy(this->CurrentDirectory, wd->Pathname->Pathbuf+1);
     return 0;
     }

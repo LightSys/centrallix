@@ -11,6 +11,7 @@
 #include "st_node.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/newmalloc.h"
+#include "cxlib/strtcpy.h"
 /** module definintions **/
 #include "centrallix.h"
 
@@ -1604,7 +1605,7 @@ popInitialize()
 	xhInit(&POP_INF.OpenMaildrops, 13, 0);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"POP - POP3 mailbox driver");
+	strtcpy(drv->Name, "POP - POP3 mailbox driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"network/pop3");	/** <--- PUT YOUR OBJECT/TYPE HERE **/

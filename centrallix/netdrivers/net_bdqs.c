@@ -13,6 +13,7 @@
 #include "cxlib/xhash.h"
 #include "cxlib/mtlexer.h"
 #include "cxlib/exception.h"
+#include "cxlib/strtcpy.h"
 #include "obj.h"
 #include "stparse_ne.h"
 #include "stparse.h"
@@ -76,7 +77,7 @@ bnet_internal_Handler(void* v)
 	thSetName(NULL,"BDQS Network Listener");
 
 	/** Get our configuration **/
-	strcpy(listen_port,"808");
+	strtcpy(listen_port, "808", sizeof(listen_port));
 	my_config = stLookup(CxGlobals.ParsedConfig, "net_bdqs");
 	if (my_config)
 	    {

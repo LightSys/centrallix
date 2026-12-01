@@ -82,12 +82,12 @@ htpageRender(pHtSession s, pWgtrNode tree, int z)
 	    return -1;
 	    }
 
-	strcpy(msfocus1,"#ffffff");	/* ms focus = 3d raised */
-	strcpy(msfocus2,"#7a7a7a");
-	strcpy(kbfocus1,"#000000");	/* kb focus = black rectangle */
-	strcpy(kbfocus2,"#000000");
-	strcpy(dtfocus1,"#000080");	/* dt focus = navyblue rectangle */
-	strcpy(dtfocus2,"#000080");
+	strtcpy(msfocus1, "#ffffff", sizeof(msfocus1));	/* ms focus = 3d raised */
+	strtcpy(msfocus2, "#7a7a7a", sizeof(msfocus2));
+	strtcpy(kbfocus1, "#000000", sizeof(kbfocus1));	/* kb focus = black rectangle */
+	strtcpy(kbfocus2, "#000000", sizeof(kbfocus2));
+	strtcpy(dtfocus1, "#000080", sizeof(dtfocus1));	/* dt focus = navyblue rectangle */
+	strtcpy(dtfocus2, "#000080", sizeof(dtfocus2));
 
     	/** If not at top-level, don't render the page. **/
 	/** Z is set to 10 for the top-level page. **/
@@ -187,7 +187,7 @@ htpageRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree, "font_name", DATA_T_STRING, POD(&ptr)) ==  0 && ptr)
 	    strtcpy(font_name, ptr, sizeof(font_name));
 	else
-	    strcpy(font_name, "");
+	    strtcpy(font_name, "", sizeof(font_name));
 
 	/** Add global for page metadata **/
 	htrAddScriptGlobal(s, "page", "{}", 0);
@@ -471,8 +471,8 @@ htpageInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"HTML Page Driver");
-	strcpy(drv->WidgetName,"page");
+	strtcpy(drv->Name, "HTML Page Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "page", sizeof(drv->WidgetName));
 	drv->Render = htpageRender;
 	/** Actions **/
 	htrAddAction(drv, "LoadPage");

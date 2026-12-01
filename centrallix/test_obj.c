@@ -7,6 +7,7 @@
 #include "cxlib/mtask.h"
 #include "cxlib/mtlexer.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 #include "obj.h"
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -1584,7 +1585,7 @@ start(void* v)
 		    }
 		else
 		    {
-		    strcpy(TESTOBJ.Password, "");
+		    strtcpy(TESTOBJ.Password, "", sizeof(TESTOBJ.Password));
 		    }
 		}
 	    }
@@ -1600,17 +1601,17 @@ start(void* v)
 	outfile = fdOpen(TESTOBJ.OutputFilename, O_RDWR | O_CREAT | O_TRUNC, 0600);
 	if (!outfile)
 	    {
-	    strcpy(TESTOBJ.OutputFilename, "/dev/tty");
+	    strtcpy(TESTOBJ.OutputFilename, "/dev/tty", sizeof(TESTOBJ.OutputFilename));
 	    outfile = fdOpen(TESTOBJ.OutputFilename, O_RDWR, 0600);
 	    }
 	if (!outfile)
 	    {
-	    strcpy(TESTOBJ.OutputFilename, "/dev/stdout");
+	    strtcpy(TESTOBJ.OutputFilename, "/dev/stdout", sizeof(TESTOBJ.OutputFilename));
 	    outfile = fdOpen(TESTOBJ.OutputFilename, O_WRONLY, 0600);
 	    }
 	if (!outfile)
 	    {
-	    strcpy(TESTOBJ.OutputFilename, "/dev/null");
+	    strtcpy(TESTOBJ.OutputFilename, "/dev/null", sizeof(TESTOBJ.OutputFilename));
 	    outfile = fdOpen(TESTOBJ.OutputFilename, O_RDWR, 0600);
 	    }
 	if (!outfile)
@@ -1748,7 +1749,7 @@ main(int argc, char* argv[])
 	/** Inital setup **/
 	cxSetupGlobals(argc, argv);
 	memset(&TESTOBJ,0,sizeof(TESTOBJ));
-	strcpy(TESTOBJ.OutputFilename, "/dev/tty");
+	strtcpy(TESTOBJ.OutputFilename, "/dev/tty", sizeof(TESTOBJ.OutputFilename));
 	TESTOBJ.WaitSecs = 0;
     
 	/** Check for config file options on the command line **/

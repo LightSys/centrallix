@@ -10,6 +10,7 @@
 #include "st_node.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 /** module definintions **/
 #include "centrallix.h"
 #include "config.h"
@@ -1286,7 +1287,7 @@ sysInitialize()
 	sysInitGlobals();
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"SYS - System Info ObjectSystem Driver");
+	strtcpy(drv->Name, "SYS - System Info ObjectSystem Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"application/x-sysinfo");

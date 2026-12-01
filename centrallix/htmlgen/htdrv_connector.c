@@ -252,8 +252,8 @@ htconnInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"Event-Action Connector Driver");
-	strcpy(drv->WidgetName,"connector");
+	strtcpy(drv->Name, "Event-Action Connector Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "connector", sizeof(drv->WidgetName));
 	drv->Render = htconnRender;
 
 	/** Register. **/

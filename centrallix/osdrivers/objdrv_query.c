@@ -15,6 +15,7 @@
 #include "st_param.h"
 #include "param.h"
 #include "cxlib/qprintf.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -1111,7 +1112,7 @@ qyInitialize()
 	QY_INF.dmy_global_variable = 0;
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"QY - Query Driver");
+	strtcpy(drv->Name, "QY - Query Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/query");

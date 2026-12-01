@@ -259,22 +259,22 @@ htmenuRender(pHtSession s, pWgtrNode menu, int z)
 	    if (wgtrGetPropertyValue(menu, "shadow_color", DATA_T_STRING, POD(&ptr)) == 0)
 		strtcpy(shadow_color, ptr, sizeof(shadow_color));
 	    else
-		strcpy(shadow_color, "black");
+		strtcpy(shadow_color, "black", sizeof(shadow_color));
 	    }
 
 	/** Colors/Backgrounds **/
 	if (htrGetBackground(menu, NULL, s->Capabilities.CSS2, bgstr, sizeof(bgstr)) < 0)
-	    strcpy(bgstr, "");
+	    strtcpy(bgstr, "", sizeof(bgstr));
 	if (htrGetBackground(menu, "highlight", s->Capabilities.CSS2, highlight, sizeof(highlight)) < 0)
 	    strcpy(highlight, bgstr);
 	if (htrGetBackground(menu, "active", s->Capabilities.CSS2, active, sizeof(highlight)) < 0)
 	    strcpy(active, highlight);
 	if (wgtrGetPropertyValue(menu, "fgcolor", DATA_T_STRING, POD(&ptr)) != 0)
-	    strcpy(textcolor, "black");
+	    strtcpy(textcolor, "black", sizeof(textcolor));
 	else
 	    strtcpy(textcolor, ptr, sizeof(textcolor));
 	if (strpbrk(textcolor, ";{}&<>'\""))
-	    strcpy(textcolor, "black");
+	    strtcpy(textcolor, "black", sizeof(textcolor));
 
 	/** Mode of operation (popup/bar, horiz/vert) **/
 	if (wgtrGetPropertyValue(menu, "direction", DATA_T_STRING, POD(&ptr)) == 0 && !strcmp(ptr,"vertical"))
@@ -549,8 +549,8 @@ htmenuInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Menu Widget Driver");
-	strcpy(drv->WidgetName,"menu");
+	strtcpy(drv->Name, "DHTML Menu Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "menu", sizeof(drv->WidgetName));
 	drv->Render = htmenuRender;
 
 	/** Register events **/
@@ -570,24 +570,24 @@ htmenuInitialize()
 
 	drv = htrAllocDriver();
 	if (!drv) return -1;
-	strcpy(drv->Name,"DHTML Menu Title Driver");
-	strcpy(drv->WidgetName,"menutitle");
+	strtcpy(drv->Name, "DHTML Menu Title Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "menutitle", sizeof(drv->WidgetName));
 	drv->Render = htmenuRender_ttl;
 	htrRegisterDriver(drv);
 	htrAddSupport(drv, "dhtml");
 
 	drv = htrAllocDriver();
 	if (!drv) return -1;
-	strcpy(drv->Name,"DHTML Menu Separator Driver");
-	strcpy(drv->WidgetName,"menusep");
+	strtcpy(drv->Name, "DHTML Menu Separator Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "menusep", sizeof(drv->WidgetName));
 	drv->Render = htmenuRender_sep;
 	htrRegisterDriver(drv);
 	htrAddSupport(drv, "dhtml");
 
 	drv = htrAllocDriver();
 	if (!drv) return -1;
-	strcpy(drv->Name,"DHTML Menu Widget Item Driver");
-	strcpy(drv->WidgetName,"menuitem");
+	strtcpy(drv->Name, "DHTML Menu Widget Item Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "menuitem", sizeof(drv->WidgetName));
 	drv->Render = htmenuRender_item;
 	htrRegisterDriver(drv);
 	htrAddSupport(drv, "dhtml");

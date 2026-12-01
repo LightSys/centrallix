@@ -3184,7 +3184,7 @@ httpInitialize()
 	    }
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"HTTP - HTTP/HTTPS Protocol for objectsystem");
+	strtcpy(drv->Name, "HTTP - HTTP/HTTPS Protocol for objectsystem", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),1);
 	xaAddItem(&(drv->RootContentTypes),"application/http");

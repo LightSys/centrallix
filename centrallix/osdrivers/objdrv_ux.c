@@ -20,6 +20,7 @@
 #include "cxlib/xarray.h"
 #include "cxlib/xhash.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "stparse.h"
 #include "st_node.h"
 
@@ -287,7 +288,7 @@ uxd_internal_LoadAnnot(char* dirpath)
 	/** Now add an entry for this directory. **/
 	/** The way that loop worked, we have a leftover unused 'ua' struct **/
 	snprintf(ua->Filename, 256, "%s", sbuf);
-	strcpy(ua->Annotation, "");
+	strtcpy(ua->Annotation, "", sizeof(ua->Annotation));
 	xhAdd(&UXD_INF.LoadedAnnot, ua->Filename, (void*)ua);
 
 	/** Close the file and tail on outta here... **/
@@ -391,7 +392,7 @@ uxd_internal_ModifyAnnot(pUxdData inf, char* new_annotation)
 	        if (!ua) return -1;
 		strcpy(memchr(sbuf,'\0',256), "/.annotation");
 		strcpy(ua->Filename, sbuf);
-		strcpy(ua->Annotation, "");
+		strtcpy(ua->Annotation, "", sizeof(ua->Annotation));
 		xhAdd(&UXD_INF.LoadedAnnot, ua->Filename, (void*)ua);
 		}
 	    }
@@ -1715,7 +1716,7 @@ uxdInitialize()
 	xhInit(&UXD_INF.DirTypes,255,0);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"UXD - UNIX Filesystem Driver");
+	strtcpy(drv->Name, "UXD - UNIX Filesystem Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/file");

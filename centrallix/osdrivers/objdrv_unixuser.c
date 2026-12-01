@@ -11,6 +11,7 @@
 #include "stparse.h"
 #include "st_node.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -797,7 +798,7 @@ uxuInitialize()
 	UXU_INF.dmy_global_variable = 0;
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"UXU - UNIX Users Driver");		/** <--- PUT YOUR DESCRIPTION HERE **/
+	strtcpy(drv->Name, "UXU - UNIX Users Driver", sizeof(drv->Name));		/** <--- PUT YOUR DESCRIPTION HERE **/
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/uxuserlist");	/** <--- PUT YOUR OBJECT/TYPE HERE **/

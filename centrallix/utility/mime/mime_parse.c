@@ -36,6 +36,7 @@
 #include <stdlib.h>
 #include "cxlib/mtask.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "obj.h"
 #include "mime.h"
 
@@ -155,7 +156,7 @@ libmime_ParseHeader(pLxSession lex, pMimeHeader msg, long start, long end)
 	    }
 	xsDeInit(&xsbuf);
 	}
-    if (!msg->ContentSubType[0]) strcpy(msg->ContentSubType, "plain");
+    if (!msg->ContentSubType[0]) strtcpy(msg->ContentSubType, "plain", sizeof(msg->ContentSubType));
 
     /** Set the start and end offsets for the message **/
     msg->MsgSeekStart = mlxGetOffset(lex) + len;

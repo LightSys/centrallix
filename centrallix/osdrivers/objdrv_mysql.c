@@ -355,7 +355,7 @@ mysd_internal_GetConn(pMysdNode node)
 	    if (!result || result == MYSD_RUNQUERY_ERROR)
 		{
 		/** just set to all NULLs **/
-		strcpy(node->DatabaseCollation, "");
+		strtcpy(node->DatabaseCollation, "", sizeof(node->DatabaseCollation));
 		}
 	    else
 		{
@@ -363,13 +363,13 @@ mysd_internal_GetConn(pMysdNode node)
 		MYSQL_ROW row = mysql_fetch_row(result);
 		if(row == 0)
 		    {
-		    strcpy(node->DatabaseCollation, "");
+		    strtcpy(node->DatabaseCollation, "", sizeof(node->DatabaseCollation));
 		    }
 		else
 		    {
 		    // check for exceptions. If none, then "<CHARACTER SET NAME>_bin" will work
 		    if(!strcmp(row[0], "binary")) strtcpy(node->DatabaseCollation, row[0], sizeof(node->DatabaseCollation));
-		    else if (row[0] == NULL || strlen(row[0]) == 0) strcpy(node->DatabaseCollation, "");
+		    else if (row[0] == NULL || strlen(row[0]) == 0) strtcpy(node->DatabaseCollation, "", sizeof(node->DatabaseCollation));
 		    else 
 			{
 			strtcpy(node->DatabaseCollation, row[0], sizeof(node->DatabaseCollation) - 4);
@@ -3599,7 +3599,7 @@ mysdInitialize()
             }
 
         /** Setup the structure **/
-        strcpy(drv->Name,"MySQL ObjectSystem Driver");
+        strtcpy(drv->Name, "MySQL ObjectSystem Driver", sizeof(drv->Name));
         drv->Capabilities = OBJDRV_C_TRANS | OBJDRV_C_FULLQUERY;
         xaInit(&(drv->RootContentTypes),16);
         xaAddItem(&(drv->RootContentTypes),"application/mysql");

@@ -9,6 +9,7 @@
 #include "cxlib/xstring.h"
 #include "multiquery.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 
 /************************************************************************/
@@ -1815,7 +1816,7 @@ mqpInitialize()
 	nmRegister(sizeof(MqpInf), "MqpInf");
 
 	/** Fill in the structure elements **/
-	strcpy(drv->Name, "MQP - MultiQuery Projection Module");
+	strtcpy(drv->Name, "MQP - MultiQuery Projection Module", sizeof(drv->Name));
 	drv->Precedence = 2000;
 	drv->Flags = 0;
 	drv->Analyze = mqpAnalyze;

@@ -16,6 +16,7 @@
 #include "st_node.h"
 #include "expression.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "hints.h"
 
 /************************************************************************/
@@ -1847,7 +1848,7 @@ qypInitialize()
 	xhInit(&QYP_INF.NodeCache, 255, 0);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"QYP - QueryPivot Translation Driver");
+	strtcpy(drv->Name, "QYP - QueryPivot Translation Driver", sizeof(drv->Name));
 	drv->Capabilities = OBJDRV_C_TRANS | OBJDRV_C_FULLQUERY;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/querypivot");

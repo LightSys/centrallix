@@ -2031,7 +2031,7 @@ prt_htmlfm_Initialize()
 	    }
 
 	/** Initialize driver fields. **/
-	strcpy(fmtdrv->Name, "html");
+	strtcpy(fmtdrv->Name, "html", sizeof(fmtdrv->Name));
 	fmtdrv->Probe = prt_htmlfm_Probe;
 	fmtdrv->GetOutputType = prt_htmlfm_GetOutputType;
 	fmtdrv->Generate = prt_htmlfm_Generate;

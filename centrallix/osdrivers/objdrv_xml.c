@@ -12,6 +12,7 @@
 #include "st_node.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 /** module definintions **/
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -1470,7 +1471,7 @@ xmlInitialize()
 	    }
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"XML - XML OS Driver");
+	strtcpy(drv->Name, "XML - XML OS Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),1);
 	xaAddItem(&(drv->RootContentTypes),"text/xml");

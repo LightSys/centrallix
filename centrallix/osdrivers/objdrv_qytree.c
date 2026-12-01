@@ -16,6 +16,7 @@
 #include "st_node.h"
 #include "expression.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "endorsement_utils.h"
 
 /************************************************************************/
@@ -1839,7 +1840,7 @@ qytInitialize()
 	xaInit(&QYT_INF.ObjAttrCacheList,QYT_MAX_CACHE);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"QYT - QueryTree Translation Driver");
+	strtcpy(drv->Name, "QYT - QueryTree Translation Driver", sizeof(drv->Name));
 	drv->Capabilities = OBJDRV_C_FULLQUERY;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/querytree");

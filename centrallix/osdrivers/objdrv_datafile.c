@@ -2846,12 +2846,12 @@ datQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	        /** Filename is either "rows" or "columns" **/
 		if (qy->RowCnt == 1) 
 		    {
-		    strcpy(filename,"columns");
+		    strtcpy(filename, "columns", sizeof(filename));
 		    new_type = DAT_T_COLSOBJ;
 		    }
 		else if (qy->RowCnt == 2) 
 		    {
-		    strcpy(filename,"rows");
+		    strtcpy(filename, "rows", sizeof(filename));
 		    new_type = DAT_T_ROWSOBJ;
 		    }
 		else 
@@ -3702,7 +3702,7 @@ datInitialize()
 	DAT_INF.PageList.Flags = 0;
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"DAT - Flat Datafile Driver");
+	strtcpy(drv->Name, "DAT - Flat Datafile Driver", sizeof(drv->Name));
 	/*drv->Capabilities = 0;*/
 	drv->Capabilities = OBJDRV_C_TRANS;
 	xaInit(&(drv->RootContentTypes),16);

@@ -17,6 +17,7 @@
 #include "st_node.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -818,7 +819,7 @@ stxInitialize()
 	/*xhInit(&STX_INF.NodeCache,255,0);*/
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"STX - Structure File Driver");
+	strtcpy(drv->Name, "STX - Structure File Driver", sizeof(drv->Name));
 	drv->Capabilities = OBJDRV_C_INHERIT;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/structure");

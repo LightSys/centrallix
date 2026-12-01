@@ -10,6 +10,7 @@
 #include "cxlib/mtsession.h"
 #include "wgtr.h"
 #include "cxlib/qprintf.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -125,7 +126,7 @@ htdtRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"default_time",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(default_time, ptr, sizeof(default_time));
 	else
-	    strcpy(default_time, "");
+	    strtcpy(default_time, "", sizeof(default_time));
 
 	/** When searching, do we use a start/end date range? **/
 	search_by_range = htrGetBoolean(tree, "search_by_range", 1);
@@ -186,8 +187,8 @@ htdtRender(pHtSession s, pWgtrNode tree, int z)
 
 	/** Get colors **/
 	htrGetBackground(tree, NULL, 1, bgcolor, sizeof(bgcolor));
-	if (!*bgcolor) strcpy(bgcolor,"background-color:white;");
-	//else strcpy(bgcolor, "bgcolor=green");
+	if (!*bgcolor) strtcpy(bgcolor, "background-color:white;", sizeof(bgcolor));
+	//else strtcpy(bgcolor, "bgcolor=green", sizeof(bgcolor));
 
 ///////////////////////////////////////
 //	if (wgtrGetPropertyValue(tree,"bgcolor",DATA_T_STRING,POD(&ptr)) == 0)
@@ -195,13 +196,13 @@ htdtRender(pHtSession s, pWgtrNode tree, int z)
 //	else {
 	    //mssError(1,"HTDD","Date Time widget must have a 'bgcolor' property");
 	    //return -1;
-	    //strcpy(bgcolor,"blue");
+	    //strtcpy(bgcolor, "blue", sizeof(bgcolor));
 //	}
 	
 	if (wgtrGetPropertyValue(tree,"fgcolor",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(fgcolor,ptr,sizeof(fgcolor));
 	else
-	    strcpy(fgcolor,"black");
+	    strtcpy(fgcolor, "black", sizeof(fgcolor));
 
 	/** Ok, write the style header items. **/
 	htrAddStylesheetItem_va(s,"\t#dt%POSbtn  { OVERFLOW:hidden; POSITION:absolute; VISIBILITY:inherit; LEFT:%INTpx; TOP:%INTpx; WIDTH:%POSpx; HEIGHT:%POSpx; Z-INDEX:%POS; cursor:default; border:1px outset #e0e0e0; %STR }\n",id,x,y,w,h,z, bgcolor);
@@ -277,8 +278,8 @@ htdtInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"HTML Date/Time Widget Driver");
-	strcpy(drv->WidgetName,"datetime");
+	strtcpy(drv->Name, "HTML Date/Time Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "datetime", sizeof(drv->WidgetName));
 	drv->Render = htdtRender;
 
 	/** Register events **/
