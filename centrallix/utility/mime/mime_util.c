@@ -36,6 +36,7 @@
 #include <stdlib.h>
 #include "cxlib/mtask.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "obj.h"
 #include "mime.h"
 
@@ -222,20 +223,21 @@ libmime_B64Purify(char *string)
 /*  libmime_ContentExtension
 **
 **  Modifies the first parameter to contain the three leter extension
-**  that is associated with the given content type and subtype.
+**  that is associated with the given content type and subtype.  str_len
+**  is the size of the str buffer.
 */
 int
-libmime_ContentExtension(char *str, int type, char *subtype)
+libmime_ContentExtension(char *str, size_t str_len, int type, char *subtype)
     {
     switch (type)
 	{
 	case MIME_TYPE_TEXT:
 	    if (!strlen(subtype) || !strcasecmp(subtype, "plain"))
-		strcpy(str, "txt");
+		strtcpy(str, "txt", str_len);
 	    else if (!strcasecmp(subtype, "html"))
-		strcpy(str, "html");
+		strtcpy(str, "html", str_len);
 	    else if (!strcasecmp(subtype, "richtext"))
-		strcpy(str, "rtf");
+		strtcpy(str, "rtf", str_len);
 	    else
 		return 0;
 	    break;
@@ -247,27 +249,27 @@ libmime_ContentExtension(char *str, int type, char *subtype)
 	    break;
 	case MIME_TYPE_MESSAGE:
 	    if (!strlen(subtype) || !strcasecmp(subtype, "rfc822"))
-		strcpy(str, "msg");
+		strtcpy(str, "msg", str_len);
 	    else
 		return 0;
 	    break;
 	case MIME_TYPE_IMAGE:
 	    if (!strcasecmp(subtype, "jpg") || !strcasecmp(subtype, "jpeg"))
-		strcpy(str, "jpg");
+		strtcpy(str, "jpg", str_len);
 	    else if (!strcasecmp(subtype, "png"))
-		strcpy(str, "png");
+		strtcpy(str, "png", str_len);
 	    else if (!strcasecmp(subtype, "gif"))
-		strcpy(str, "gif");
+		strtcpy(str, "gif", str_len);
 	    else if (!strcasecmp(subtype, "pbm"))
-		strcpy(str, "pbm");
+		strtcpy(str, "pbm", str_len);
 	    else
 		return 0;
 	    break;
 	case MIME_TYPE_AUDIO:
 	    if (!strcasecmp(subtype, "wav"))
-		strcpy(str, "wav");
+		strtcpy(str, "wav", str_len);
 	    else if (!strcasecmp(subtype, "basic"))
-		strcpy(str, "au");
+		strtcpy(str, "au", str_len);
 	    else
 		return 0;
 	    break;

@@ -664,7 +664,7 @@ libmime_ParseMultipartBody(pLxSession lex, pMimeHeader msg, int start, int end)
 		    num++;
 		    if (!strlen(l_msg->Filename))
 			{
-			if (libmime_ContentExtension(ext, l_msg->ContentMainType, l_msg->ContentSubType))
+			if (libmime_ContentExtension(ext, sizeof(ext), l_msg->ContentMainType, l_msg->ContentSubType))
 			    {
 			    sprintf(l_msg->Filename, "attachment%d.%s", num, ext);
 			    }
