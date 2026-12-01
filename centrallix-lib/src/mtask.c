@@ -2010,8 +2010,7 @@ int
 thSetName(pThread thr, const char* name)
     {
     if (!thr) thr=MTASK.CurrentThread;
-    strncpy(thr->Name, name, STR_LEN-1);
-    thr->Name[STR_LEN-1] = 0;
+    strtcpy(thr->Name, name, sizeof(thr->Name));
     return 0;
     }
 
