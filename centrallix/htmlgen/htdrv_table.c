@@ -450,7 +450,7 @@ httblRender(pHtSession s, pWgtrNode tree, int z)
 	/** Title text color information **/
 	if (wgtrGetPropertyValue(tree,"titlecolor",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(t->titlecolor,ptr,sizeof(t->titlecolor));
-	if (!*t->titlecolor) strcpy(t->titlecolor,t->textcolor);
+	if (!*t->titlecolor) strtcpy(t->titlecolor, t->textcolor, sizeof(t->titlecolor));
 
 	/** Get column data **/
 	t->ncols = wgtrGetMatchingChildList(tree, "widget/table-column", children, sizeof(children)/sizeof(pWgtrNode));

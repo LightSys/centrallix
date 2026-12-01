@@ -285,8 +285,13 @@ htrRegisterUserAgents()
 		return -1;
 		}
 	    memset(class, 0, sizeof(HtClass));
-	    strncpy(class->ClassName, stClass->Name, 32);
-	    class->ClassName[31] = '\0';
+	    if (strtcpy(class->ClassName, stClass->Name, sizeof(class->ClassName)) < 0)
+		{
+		mssError(1,"HTR","Failed to register user agent class: '%s' exceeds %d characters", stClass->Name, (int)sizeof(class->ClassName) - 1);
+		nmFree(class, sizeof(HtClass));
+		fdClose(uaConfigFile, 0);
+		return -1;
+		}
 
 	    xaInit(&(class->Agents),4);
 	    xhInit(&(class->WidgetDrivers), 257, 0);
@@ -2567,6 +2572,7 @@ htrFormatElement(pHtSession s, pWgtrNode node, char* id, int flags, int x, int y
     double shadow_angle = 135;
     char propname[64];
     char* propptr;
+    size_t propsize;
     char* strval;
     int i;
 
@@ -2621,62 +2627,63 @@ htrFormatElement(pHtSession s, pWgtrNode node, char* id, int flags, int x, int y
 	    return -1;
 	    }
 	propptr = propname + strlen(propname);
+	propsize = sizeof(propname) - (propptr - propname);
 
 	/** Get text styling information **/
-	strcpy(propptr, "textcolor");
+	strtcpy(propptr, "textcolor", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(textcolor, strval, sizeof(textcolor));
-	strcpy(propptr, "fgcolor"); /* for legacy support -- deprecated */
+	strtcpy(propptr, "fgcolor", propsize); /* for legacy support -- deprecated */
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(textcolor, strval, sizeof(textcolor));
-	strcpy(propptr, "style");
+	strtcpy(propptr, "style", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(style, strval, sizeof(style));
-	strcpy(propptr, "font");
+	strtcpy(propptr, "font", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(font, strval, sizeof(font));
-	strcpy(propptr, "font_size");
+	strtcpy(propptr, "font_size", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    font_size = strtod(strval, NULL);
-	strcpy(propptr, "bgcolor");
+	strtcpy(propptr, "bgcolor", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(bgcolor, strval, sizeof(bgcolor));
-	strcpy(propptr, "background");
+	strtcpy(propptr, "background", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(background, strval, sizeof(background));
-	strcpy(propptr, "padding");
+	strtcpy(propptr, "padding", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    padding = strtod(strval, NULL);
-	strcpy(propptr, "border_color");
+	strtcpy(propptr, "border_color", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(border_color, strval, sizeof(border_color));
-	strcpy(propptr, "border_radius");
+	strtcpy(propptr, "border_radius", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    border_radius = strtod(strval, NULL);
-	strcpy(propptr, "border_style");
+	strtcpy(propptr, "border_style", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(border_style, strval, sizeof(border_style));
-	strcpy(propptr, "align");
+	strtcpy(propptr, "align", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(align, strval, sizeof(align));
-	strcpy(propptr, "wrap");
+	strtcpy(propptr, "wrap", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    {
 	    if (!strcasecmp(strval, "yes")) wrap = 1;
 	    }
-	strcpy(propptr, "shadow_color");
+	strtcpy(propptr, "shadow_color", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(shadow_color, strval, sizeof(shadow_color));
-	strcpy(propptr, "shadow_radius");
+	strtcpy(propptr, "shadow_radius", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    shadow_radius = strtod(strval, NULL);
-	strcpy(propptr, "shadow_offset");
+	strtcpy(propptr, "shadow_offset", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    shadow_offset = strtod(strval, NULL);
-	strcpy(propptr, "shadow_location");
+	strtcpy(propptr, "shadow_location", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    strtcpy(shadow_location, strval, sizeof(shadow_location));
-	strcpy(propptr, "shadow_angle");
+	strtcpy(propptr, "shadow_angle", propsize);
 	if (wgtrGetPropertyValue(node, propname, DATA_T_STRING, POD(&strval)) == 0)
 	    shadow_angle = strtod(strval, NULL);
 

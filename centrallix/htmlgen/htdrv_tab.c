@@ -263,7 +263,7 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 		if(wgtrGetPropertyValue(tabpage_obj,"type",DATA_T_STRING,POD(&type)) != 0)
 		    strtcpy(page_type, "static", sizeof(page_type));
 		else if(!strcmp(type,"static") || !strcmp(type,"dynamic"))
-		    strcpy(page_type,type);
+		    strtcpy(page_type, type, sizeof(page_type));
 		else
 		    strtcpy(page_type, "static", sizeof(page_type));
 		is_selected = (i+1 == sel_idx || (!*sel && i == 0) || !strcmp(sel,ptr));
@@ -316,7 +316,7 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	    if(wgtrGetPropertyValue(tabpage_obj,"type",DATA_T_STRING,POD(&type)) != 0)
 		strtcpy(page_type, "static", sizeof(page_type));
 	    else if(!strcmp(type,"static") || !strcmp(type,"dynamic"))
-		strcpy(page_type,type);
+		strtcpy(page_type, type, sizeof(page_type));
 	    else
 		strtcpy(page_type, "static", sizeof(page_type));
 	    strtcpy(fieldname, "", sizeof(fieldname));

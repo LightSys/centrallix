@@ -266,9 +266,9 @@ htmenuRender(pHtSession s, pWgtrNode menu, int z)
 	if (htrGetBackground(menu, NULL, s->Capabilities.CSS2, bgstr, sizeof(bgstr)) < 0)
 	    strtcpy(bgstr, "", sizeof(bgstr));
 	if (htrGetBackground(menu, "highlight", s->Capabilities.CSS2, highlight, sizeof(highlight)) < 0)
-	    strcpy(highlight, bgstr);
+	    strtcpy(highlight, bgstr, sizeof(highlight));
 	if (htrGetBackground(menu, "active", s->Capabilities.CSS2, active, sizeof(highlight)) < 0)
-	    strcpy(active, highlight);
+	    strtcpy(active, highlight, sizeof(active));
 	if (wgtrGetPropertyValue(menu, "fgcolor", DATA_T_STRING, POD(&ptr)) != 0)
 	    strtcpy(textcolor, "black", sizeof(textcolor));
 	else

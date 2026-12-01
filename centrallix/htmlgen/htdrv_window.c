@@ -160,7 +160,7 @@ htwinRender(pHtSession s, pWgtrNode tree, int z)
 
 	/** Check header background color/image **/
 	if (htrGetBackground(tree, "hdr", 1, hdr_bgnd_style, sizeof(hdr_bgnd_style)) < 0)
-	    strcpy(hdr_bgnd_style, bgnd_style);
+	    strtcpy(hdr_bgnd_style, bgnd_style, sizeof(hdr_bgnd_style));
 
 	/** Check title text color. **/
 	if (wgtrGetPropertyValue(tree,"textcolor",DATA_T_STRING,POD(&ptr)) == 0)
@@ -172,7 +172,7 @@ htwinRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"title",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(title,ptr, sizeof(title));
 	else
-	    strcpy(title,name);
+	    strtcpy(title, name, sizeof(title));
 
 	/** Marked not visible? **/
 	visible = htrGetBoolean(tree, "visible", 1);
