@@ -1,0 +1,23 @@
+$Version=2$
+AreaLineHeight "system/report"
+    {
+    title = "Test of a Child Area's Line Height";
+
+    document_format="text/plain";
+
+    // Only the child area's text is double spaced.
+    outer "report/area"
+	{
+	width=80;
+	height=0;
+	before "report/data" { value = "before 1\nbefore 2\n"; }
+	spaced "report/area"
+	    {
+	    width=80;
+	    height=0;
+	    lineheight=2;
+	    spaced_data "report/data" { value = "spaced 1\nspaced 2\n"; }
+	    }
+	after "report/data" { value = "after 1\nafter 2\n"; }
+	}
+    }

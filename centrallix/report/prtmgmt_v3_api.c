@@ -186,9 +186,7 @@ prtSetLineHeight(int handle_id, double line_height)
 	if (!set_obj)
 	    return -1;
 
-	obj->LineHeight = prtUnitY(PRTSESSION(obj),line_height);
 	set_obj->LineHeight = prtUnitY(PRTSESSION(obj),line_height);
-	obj->ConfigLineHeight = obj->LineHeight;
 	set_obj->ConfigLineHeight = set_obj->LineHeight;
 
 	if (obj->ObjType->TypeID == PRT_OBJ_T_STRING)
@@ -213,7 +211,7 @@ double
 prtGetLineHeight(int handle_id)
     {
     pPrtObjStream obj = (pPrtObjStream)prtHandlePtr(handle_id);
-    return obj?(prtUsrUnitY(PRTSESSION(obj),obj->LineHeight)):(-1);
+    return obj?(prtUsrUnitY(PRTSESSION(obj),prt_internal_GetStyleObj(obj)->LineHeight)):(-1);
     }
 
 

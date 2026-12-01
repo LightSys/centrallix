@@ -1,0 +1,2 @@
+##NAME Report with a child area setting its own line height
+print /tests/AreaLineHeight.rpt
