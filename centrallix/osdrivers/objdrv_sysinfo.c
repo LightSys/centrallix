@@ -558,7 +558,7 @@ sysOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 
 	/** Set object params. **/
 	inf->Node = node;
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	strtcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0), sizeof(inf->Pathname));
 	inf->Node->OpenCnt++;
 
 	/** Verify node's stated path --
@@ -819,7 +819,7 @@ sysQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	    return NULL;
 	    }
 
-	strcpy(inf->Pathname, obj->Pathname->Pathbuf);
+	strtcpy(inf->Pathname, obj->Pathname->Pathbuf, sizeof(inf->Pathname));
 	inf->Node = qy->Data->Node;
 	inf->Node->OpenCnt++;
 	inf->Obj = obj;

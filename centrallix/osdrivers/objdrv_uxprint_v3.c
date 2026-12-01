@@ -856,6 +856,7 @@ uxpSetAttrValue(void* inf_v, char* attrname, int datatype, void* val, pObjTrxTre
     {
     pUxpData inf = UXP(inf_v);
     pStructInf attr_inf;
+    char* ptr;
 
 	/** Choose the attr name **/
 	if (!strcmp(attrname,"name"))
@@ -874,13 +875,14 @@ uxpSetAttrValue(void* inf_v, char* attrname, int datatype, void* val, pObjTrxTre
 		return -1;
 		}
 	    strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
-	    strcpy(strrchr(inf->Pathname,'/')+1,*(char**)(val));
+	    ptr = strrchr(inf->Pathname,'/')+1;
+	    strtcpy(ptr, *(char**)(val), sizeof(inf->Pathname) - (ptr - inf->Pathname));
 	    if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname) < 0) 
 	        {
 		mssErrorErrno(1,"UXP","Could not rename printer node object");
 		return -1;
 		}
-	    strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	    strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 	    }
 	else
 	    {

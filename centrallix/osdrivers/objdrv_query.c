@@ -508,7 +508,7 @@ qyOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* 
 
 	/** Set object params. **/
 	inf->Node = node;
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	strtcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0), sizeof(inf->Pathname));
 
 	/** Link to the node, increasing its reference count **/
 	inf->Node->OpenCnt++;
@@ -777,7 +777,7 @@ qyQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	    {
 	    goto error;
 	    }
-	strcpy(inf->Pathname, obj->Pathname->Pathbuf);
+	strtcpy(inf->Pathname, obj->Pathname->Pathbuf, sizeof(inf->Pathname));
 	inf->Node = qy->Data->Node;
 	inf->Mode = mode;
 	inf->Flags |= (qy->Data->Flags & QY_F_VOLATILE);

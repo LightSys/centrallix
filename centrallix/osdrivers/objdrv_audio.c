@@ -364,6 +364,7 @@ audSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
     pAudData inf = AUD(inf_v);
     pStructInf find_inf;
     int type;
+    char* ptr;
 
 	/** right now, all audio device attrs are strings **/
 	if (datatype != DATA_T_STRING)
@@ -375,6 +376,11 @@ audSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 	/** Choose the attr name **/
 	if (!strcmp(attrname,"name"))
 	    {
+	    if (strlen(val->String) >= ST_NAME_STRLEN)
+		{
+		mssError(1, "AUD", "Failed to set name: '%s' exceeds %d characters", val->String, ST_NAME_STRLEN - 1);
+		return -1;
+		}
 	    if (inf->Node->Data)
 	        {
 	        if (!strcmp(inf->Obj->Pathname->Pathbuf,".")) return -1;
@@ -385,16 +391,17 @@ audSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 		    mssError(1,"AUD","SetAttr 'name': name too long for internal representation");
 		    return -1;
 		    }
-	        strcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf);
-	        strcpy(strrchr(inf->Pathname,'/')+1,val->String);
+	        strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
+	        ptr = strrchr(inf->Pathname,'/')+1;
+	        strtcpy(ptr, val->String, sizeof(inf->Pathname) - (ptr - inf->Pathname));
 	        if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname) < 0) 
 		    {
 		    mssErrorErrno(1,"AUD","SetAttr 'name': could not rename report node object");
 		    return -1;
 		    }
-	        strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	        strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 		}
-	    strcpy(inf->Node->Data->Name,val->String);
+	    strtcpy(inf->Node->Data->Name, val->String, ST_NAME_STRLEN);
 	    return 0;
 	    }
 	

@@ -1214,7 +1214,7 @@ rpt_internal_QyGetAttrValue(void* qyobj, char* attrname, int datatype, pObjData 
 			case DATA_T_STRING: 
 			    data_buf = (char*)nmSysMalloc(strlen(exp->String)+1);
 			    data_ptr->String = data_buf;
-			    strcpy(data_buf, exp->String);
+			    strtcpy(data_buf, exp->String, strlen(exp->String)+1);
 			    break;
 			case DATA_T_MONEY: 
 			    data_buf = (char*)nmSysMalloc(sizeof(MoneyType));
@@ -4178,18 +4178,20 @@ rpt_internal_ReadAutoSeries(pRptChartContext ctx, pRptActiveQueries ac, pStructI
 		/** Build the pStructInf for the series here **/
 		subobj = stAllocInf();
 		/** already has a name buffer **/
-		strncpy(subobj->Name, ptr, ST_NAME_STRLEN-1);
-		subobj->Name[ST_NAME_STRLEN-1] = '\0'; // make sure ends with a null
+		if (strtcpy(subobj->Name, ptr, ST_NAME_STRLEN) < 0)
+		    {
+		    mssError(1, "RPT", "Failed to add chart series: '%s' exceeds %d characters", ptr, ST_NAME_STRLEN - 1);
+		    stFreeInf(subobj);
+		    goto error;
+		    }
 		/** need a new buffer for auto chart type **/
 		subobj->UsrType = nmMalloc(ST_USRTYPE_STRLEN);
-		strncpy(subobj->UsrType, AUTO_CHART_NAME, ST_USRTYPE_STRLEN-1);
-		subobj->UsrType[ST_USRTYPE_STRLEN-1] = '\0';
+		strtcpy(subobj->UsrType, AUTO_CHART_NAME, ST_USRTYPE_STRLEN);
 		/** if the user specified a palette, assign the color **/
 		if(palette)
 		    {
 		    childobj = stAllocInf();
-		    strncpy(childobj->Name, "color", ST_NAME_STRLEN-1);
-		    childobj->Name[ST_NAME_STRLEN-1] = '\0'; /* make sure ends with a null */
+		    strtcpy(childobj->Name, "color", ST_NAME_STRLEN);
 		    childobj->Flags = ST_F_ATTRIB | ST_F_VERSION2;
 		    /** add the color value **/
 		    childexp = expAllocExpression();
@@ -4206,8 +4208,7 @@ rpt_internal_ReadAutoSeries(pRptChartContext ctx, pRptActiveQueries ac, pStructI
 		if(strlen(ptr) > 0)
 		    {
 		    childobj = stAllocInf();
-		    strncpy(childobj->Name, "legend_name", ST_NAME_STRLEN-1);
-		    childobj->Name[ST_NAME_STRLEN-1] = '\0'; /* make sure ends with a null */
+		    strtcpy(childobj->Name, "legend_name", ST_NAME_STRLEN);
 		    childobj->Flags = ST_F_ATTRIB | ST_F_VERSION2;
 		    /** add the string value **/
 		    childexp = expAllocExpression();
@@ -6752,6 +6753,7 @@ rptSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
     {
     pRptData inf = RPT(inf_v);
     pRptParam rptparam;
+    char* ptr;
 
 	/** Choose the attr name **/
 	if (!strcmp(attrname,"name"))
@@ -6777,12 +6779,17 @@ rptSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 		    mssError(1,"RPT","SetAttr 'name': name too long for internal representation");
 		    return -1;
 		    }
-	        strcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf);
-	        strcpy(strrchr(inf->Pathname,'/')+1,val->String);
+	        strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
+	        ptr = strrchr(inf->Pathname,'/')+1;
+	        strtcpy(ptr, val->String, sizeof(inf->Pathname) - (ptr - inf->Pathname));
 
-	        strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	        strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 		}
-	    strcpy(inf->Node->Data->Name,val->String);
+	    if (strtcpy(inf->Node->Data->Name, val->String, ST_NAME_STRLEN) < 0)
+		{
+		mssError(1, "RPT", "Failed to set name: '%s' exceeds %d characters", val->String, ST_NAME_STRLEN - 1);
+		return -1;
+		}
 	    return 0;
 	    }
 	
