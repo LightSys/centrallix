@@ -2275,6 +2275,8 @@ datOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 		if (!inf->Row && !(obj->Mode & O_CREAT))
 		    {
 		    mssError(0,"DAT","Open: Row id '%s' not found.", inf->RowColPtr);
+		    if (inf->SpecObj != NULL) objClose(inf->SpecObj);
+		    if (inf->DataObj != NULL) objClose(inf->DataObj);
 		    obj_internal_FreePathStruct(&inf->Pathname);
 		    nmFree(inf,sizeof(DatData));
 		    return NULL;
@@ -2283,6 +2285,8 @@ datOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 		    {
 		    mssError(1,"DAT","Create: Row id '%s' already exists", inf->RowColPtr);
 		    dat_internal_ReleaseRow(inf->Row);
+		    if (inf->SpecObj != NULL) objClose(inf->SpecObj);
+		    if (inf->DataObj != NULL) objClose(inf->DataObj);
 		    obj_internal_FreePathStruct(&inf->Pathname);
 		    nmFree(inf,sizeof(DatData));
 		    return NULL;
