@@ -5191,7 +5191,7 @@ mqSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData value, pObjTr
 			{
 			exp->String = exp->Types.StringBuf;
 			}
-		    strcpy(exp->String, value->String);
+		    strtcpy(exp->String, value->String, exp->Alloc ? strlen(value->String) + 1 : sizeof(exp->Types.StringBuf));
 		    break;
 		case DATA_T_DOUBLE: 
 		    exp->Types.Double = value->Double; 

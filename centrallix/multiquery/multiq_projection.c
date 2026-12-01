@@ -335,12 +335,19 @@ mqp_internal_SetupSubtreeAttrs(pQueryElement qe, pObject obj)
     {
     pMqpSubtrees ms = ((pMqpInf)(qe->PrivateData))->Subtrees;
     pMqpSbtInf ctx;
+    char* path;
 
 	/** Build the context structure **/
 	ctx = (pMqpSbtInf)nmMalloc(sizeof(MqpSbtInf));
 	if (!ctx) return -1;
 	ctx->Depth = ms->nStacked+1;
-	strcpy(ctx->Path, obj_internal_PathPart(obj->Pathname, obj->Pathname->nElements - ctx->Depth, ctx->Depth));
+	path = obj_internal_PathPart(obj->Pathname, obj->Pathname->nElements - ctx->Depth, ctx->Depth);
+	if (strtcpy(ctx->Path, path, sizeof(ctx->Path)) < 0)
+	    {
+	    mssError(1, "MQP", "Failed to set up subtree attributes: path '%s' exceeds %d characters", path, (int)sizeof(ctx->Path) - 1);
+	    nmFree(ctx, sizeof(MqpSbtInf));
+	    return -1;
+	    }
 	if (ms->nStacked > 0)
 	    {
 	    ctx->Parent = ms->CtxStack[ms->nStacked-1];
@@ -1063,7 +1070,7 @@ mqp_internal_SetupWildcard(pQueryElement qe, pQueryStatement stmt)
 	    }
 
 	/** Build the wildcard expansion path list **/
-	strcpy(pathbuf, "");
+	strtcpy(pathbuf, "", OBJSYS_MAX_PATH + 1);
 	if (mqp_internal_SetupWildcard_r(qe, stmt, path, pathbuf, path, n_elements, element_list) < 0)
 	    goto error;
 
