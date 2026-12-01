@@ -129,7 +129,7 @@ libmime_ParseHeader(pLxSession lex, pMimeHeader msg, long start, long end)
 
 	    hdrnme = (char*)nmMalloc(64);
 	    hdrbdy = (char*)nmMalloc(strlen(xsbuf.String)+1);
-	    strncpy(hdrbdy, xsbuf.String, strlen(xsbuf.String));
+	    strtcpy(hdrbdy, xsbuf.String, strlen(xsbuf.String)+1);
 	    if (libmime_ParseHeaderElement(hdrbdy, hdrnme) == 0)
 		{
 		if      (!strcasecmp(hdrnme, "Content-Type")) err = libmime_SetContentType(msg, hdrbdy);
@@ -236,8 +236,7 @@ libmime_LoadExtendedHeader(pLxSession lex, pMimeHeader msg, pXString xsbuf)
 int
 libmime_SetMailer(pMimeHeader msg, char *buf)
     {
-    strncpy(msg->Mailer, buf, 79);
-    msg->Mailer[79] = 0;
+    strtcpy(msg->Mailer, buf, sizeof(msg->Mailer));
 
     if (MIME_DEBUG)
 	{
@@ -254,8 +253,7 @@ libmime_SetMailer(pMimeHeader msg, char *buf)
 int
 libmime_SetMIMEVersion(pMimeHeader msg, char *buf)
     {
-    strncpy(msg->MIMEVersion, buf, 15);
-    msg->MIMEVersion[15] = 0;
+    strtcpy(msg->MIMEVersion, buf, sizeof(msg->MIMEVersion));
 
     if (MIME_DEBUG)
 	{
@@ -292,8 +290,7 @@ int
 libmime_SetSubject(pMimeHeader msg, char *buf)
     {
     /** Get the date **/
-    strncpy(msg->Subject, buf, 79);
-    msg->Subject[79] = 0;
+    strtcpy(msg->Subject, buf, sizeof(msg->Subject));
 
     if (MIME_DEBUG)
 	{
@@ -419,8 +416,7 @@ libmime_SetContentDisp(pMimeHeader msg, char *buf)
     /** get the display main type **/
     if (!(ptr=strtok_r(buf, "; ", &buf))) return 0;
 
-    strncpy(msg->ContentDisposition, ptr, 79);
-    msg->ContentDisposition[79] = 0;
+    strtcpy(msg->ContentDisposition, ptr, sizeof(msg->ContentDisposition));
 
     /** Check for the "filename=" content-disp token **/
     while ((ptr = strtok_r(buf, "= ", &buf)))
@@ -429,8 +425,7 @@ libmime_SetContentDisp(pMimeHeader msg, char *buf)
 	while (*ptr == ' ') ptr++;
 	if (!libmime_StringFirstCaseCmp(ptr, "filename"))
 	    {
-	    strncpy(msg->Filename, libmime_StringUnquote(cptr), 79);
-	    msg->Filename[79] = 0;
+	    strtcpy(msg->Filename, libmime_StringUnquote(cptr), sizeof(msg->Filename));
 	    }
 	}
 
@@ -462,16 +457,13 @@ libmime_SetContentType(pMimeHeader msg, char *buf)
 	{
 	len = cptr - ptr;
 	if (len>31) len=31;
-	strncpy(maintype, ptr, len);
-	maintype[len] = 0;
-	strncpy(msg->ContentSubType, cptr+1, 79);
-	msg->ContentSubType[79] = 0;
+	strtcpy(maintype, ptr, len+1);
+	strtcpy(msg->ContentSubType, cptr+1, sizeof(msg->ContentSubType));
 	libmime_StringToLower(msg->ContentSubType);
 	}
     else
 	{
-	strncpy(maintype, ptr, 31);
-	maintype[31] = 0;
+	strtcpy(maintype, ptr, sizeof(maintype));
 	}
     for (i=0; i<7; i++)
 	{
@@ -488,31 +480,25 @@ libmime_SetContentType(pMimeHeader msg, char *buf)
 	while (*ptr == ' ') ptr++;
 	if (!libmime_StringFirstCaseCmp(ptr, "boundary"))
 	    {
-	    strncpy(msg->Boundary, libmime_StringUnquote(cptr), 79);
-	    msg->Boundary[79] = 0;
+	    strtcpy(msg->Boundary, libmime_StringUnquote(cptr), sizeof(msg->Boundary));
 	    }
 	else if (!libmime_StringFirstCaseCmp(ptr, "name") && !strlen(msg->Filename))
 	    {
-	    strncpy(tmpname, libmime_StringUnquote(cptr), 127);
-	    tmpname[127] = 0;
+	    strtcpy(tmpname, libmime_StringUnquote(cptr), sizeof(tmpname));
 	    if (strchr(tmpname,'/'))
-		strncpy(msg->Filename, strrchr(tmpname,'/')+1,79);
+		strtcpy(msg->Filename, strrchr(tmpname,'/')+1, sizeof(msg->Filename));
 	    else 
-		strncpy(msg->Filename, tmpname, 79);
-	    msg->Filename[79] = 0;
+		strtcpy(msg->Filename, tmpname, sizeof(msg->Filename));
 	    if (strchr(msg->Filename,'\\'))
-		strncpy(msg->Filename,strrchr(tmpname,'\\')+1,79);
-	    msg->Filename[79] = 0;
+		strtcpy(msg->Filename, strrchr(tmpname,'\\')+1, sizeof(msg->Filename));
 	    }
 	else if (!libmime_StringFirstCaseCmp(ptr, "subject"))
 	    {
-	    strncpy(msg->Subject, libmime_StringUnquote(cptr), 79);
-	    msg->Subject[79] = 0;
+	    strtcpy(msg->Subject, libmime_StringUnquote(cptr), sizeof(msg->Subject));
 	    }
 	else if (!libmime_StringFirstCaseCmp(ptr, "charset"))
 	    {
-	    strncpy(msg->Charset, libmime_StringUnquote(cptr), 31);
-	    msg->Charset[31] = 0;
+	    strtcpy(msg->Charset, libmime_StringUnquote(cptr), sizeof(msg->Charset));
 	    }
 	}
 
