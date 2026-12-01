@@ -14,6 +14,7 @@
 #include "cxlib/mtlexer.h"
 #include "expression.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "cxss/cxss.h"
 #include <openssl/sha.h>
 #include <openssl/md5.h>
@@ -153,7 +154,7 @@ int exp_fn_convert(pExpression tree, pParamObjects objlist, pExpression i0, pExp
 	    {
 	    tree->Alloc = 0;
 	    tree->String = tree->Types.StringBuf;
-	    strcpy(tree->String, ptr);
+	    strtcpy(tree->Types.StringBuf, ptr, sizeof(tree->Types.StringBuf));
 	    }
 	}
     else if (!strcmp(i0->String,"double"))
@@ -245,7 +246,7 @@ int exp_fn_wordify(pExpression tree, pParamObjects objlist, pExpression i0, pExp
         {
 	tree->Alloc = 0;
 	tree->String = tree->Types.StringBuf;
-        strcpy(tree->String, ptr);
+        strtcpy(tree->Types.StringBuf, ptr, sizeof(tree->Types.StringBuf));
 	}
     return 0;
     }
@@ -984,7 +985,7 @@ int exp_fn_replicate(pExpression tree, pParamObjects objlist, pExpression i0, pE
     ptr[0] = '\0';
     if (l) for(i=0;i<n;i++)
         {
-	strcpy(ptr,i0->String);
+	strtcpy(ptr, i0->String, nl + 1 - (ptr - tree->String));
 	ptr += l;
 	}
     return 0;
@@ -1057,7 +1058,7 @@ int exp_fn_replace(pExpression tree, pParamObjects objlist, pExpression i0, pExp
 	if (!searchptr)
 	    {
 	    /** copy remainder **/
-	    strcpy(dstptr, srcptr);
+	    strtcpy(dstptr, srcptr, newsize - (dstptr - tree->String));
 	    break;
 	    }
 	if (searchptr > srcptr)
@@ -1069,7 +1070,7 @@ int exp_fn_replace(pExpression tree, pParamObjects objlist, pExpression i0, pExp
 	    srcptr = searchptr;
 	    }
 	/** do the replace **/
-	strcpy(dstptr, repstr);
+	strtcpy(dstptr, repstr, newsize - (dstptr - tree->String));
 	dstptr += replen;
 	srcptr += searchlen;
 	}
@@ -1106,7 +1107,7 @@ int exp_fn_reverse(pExpression tree, pParamObjects objlist, pExpression i0, pExp
 	tree->Alloc = 0;
 	tree->String = tree->Types.StringBuf;
 	}
-    strcpy(tree->String, i0->String);
+    strtcpy(tree->String, i0->String, tree->Alloc ? len + 1 : sizeof(tree->Types.StringBuf));
     for(i=0;i<len/2;i++)
 	{
 	ch = tree->String[i];
@@ -1799,7 +1800,7 @@ int exp_fn_substitute(pExpression tree, pParamObjects objlist, pExpression i0, p
     else
 	{
 	tree->String = tree->Types.StringBuf;
-	strcpy(tree->Types.StringBuf, dest.String);
+	strtcpy(tree->Types.StringBuf, dest.String, sizeof(tree->Types.StringBuf));
 	}
 
     /** Successful exit. **/
@@ -2071,7 +2072,7 @@ int exp_fn_moneyformat(pExpression tree, pParamObjects objlist, pExpression i0, 
     else
 	{
 	tree->String = tree->Types.StringBuf;
-	strcpy(tree->Types.StringBuf, ptr);
+	strtcpy(tree->Types.StringBuf, ptr, sizeof(tree->Types.StringBuf));
 	}
 
     return 0;
@@ -2121,7 +2122,7 @@ int exp_fn_dateformat(pExpression tree, pParamObjects objlist, pExpression i0, p
     else
 	{
 	tree->String = tree->Types.StringBuf;
-	strcpy(tree->Types.StringBuf, ptr);
+	strtcpy(tree->Types.StringBuf, ptr, sizeof(tree->Types.StringBuf));
 	}
 
     return 0;
