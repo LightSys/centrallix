@@ -353,7 +353,7 @@ ifcHtmlInit(pHtSession s, pWgtrNode tree)
 	/** print the generated function **/
 	fnbuf = nmMalloc(strlen(func.String)+1);
 	if (!fnbuf) return -1;
-	strcpy(fnbuf, func.String);
+	strtcpy(fnbuf, func.String, strlen(func.String)+1);
 	htrAddScriptFunction(s, "init_inline_interfaces", fnbuf, HTR_F_VALUEALLOC);
 	xsDeInit(&func);
 	xaDeInit(&AlreadyProcessed);
