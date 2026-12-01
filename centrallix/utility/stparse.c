@@ -1103,14 +1103,15 @@ st_internal_ParseScript(pLxSession s, pStructInf info)
 	    /** Get the value of the thing. **/
 	    alloc = 0;
 	    str = mlxStringVal(s,&alloc);
-	    xsConcatenate(&xs, str, -1);
-	    if (alloc) nmSysFree(str);
 
 	    /** Is this the end of the script? **/
 	    if (st_internal_IsDblClose(str))
 	        {
+		if (alloc) nmSysFree(str);
 		break;
 		}
+	    xsConcatenate(&xs, str, -1);
+	    if (alloc) nmSysFree(str);
 
 	    /** Breaking out of script and into structure file again? **/
 	    /*if (st_internal_IsDblOpen(str))
