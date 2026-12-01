@@ -1114,8 +1114,8 @@ prt_psod_Initialize()
 	for(i=0;PsFormats[i].Name;i++)
 	    {
 	    drv = prt_strictfm_AllocDriver();
-	    strcpy(drv->Name, PsFormats[i].Name);
-	    strcpy(drv->ContentType, PsFormats[i].ContentType);
+	    strtcpy(drv->Name, PsFormats[i].Name, sizeof(drv->Name));
+	    strtcpy(drv->ContentType, PsFormats[i].ContentType, sizeof(drv->ContentType));
 	    drv->Open = PsFormats[i].OpenFn;
 	    drv->Close = prt_psod_Close;
 	    drv->GetResolutions = prt_psod_GetResolutions;

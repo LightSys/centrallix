@@ -544,7 +544,7 @@ prt_textlm_SplitString(pPrtObjStream stringobj, int splitpt, int splitlen, doubl
 	n = strlen((char*)stringobj->Content+splitpt+splitlen);
 	split_obj->Content = nmSysMalloc(n+2);
 	split_obj->ContentSize = n+2;
-	strcpy((char*)split_obj->Content, (char*)stringobj->Content+splitpt+splitlen);
+	strtcpy((char*)split_obj->Content, (char*)stringobj->Content+splitpt+splitlen, split_obj->ContentSize);
 
 	/** Truncate the first string to give the first part. **/
 	stringobj->Content[splitpt] = '\0';
