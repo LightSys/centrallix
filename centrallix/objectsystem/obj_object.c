@@ -128,6 +128,13 @@ obj_internal_DoPathSegment(pPathname pathinfo, char* path_segment)
 		if (ch == '\0') ch = '_';
 		*(bufendptr++) = ch;
 		}
+	    /** Element cut off, or no room for its '/'? **/
+	    if ((*ptr && *ptr != '?') || (bufendptr - pathinfo->Pathbuf) >= OBJSYS_MAX_PATH - 1)
+		{
+		nmSysFree(mypath_segment);
+		mssError(1,"OSML","Failed to open '%s': path too long", path_segment);
+		return -1;
+		}
 	    *(bufendptr++) = '/';
 
 	    /** Was this a '.' directory?  Ignore it and proceed to next item if so. **/
