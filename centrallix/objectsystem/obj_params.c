@@ -5,8 +5,10 @@
 #include "obj.h"
 #include "cxlib/mtask.h"
 #include "cxlib/mtlexer.h"
+#include "cxlib/mtsession.h"
 #include "cxlib/xarray.h"
 #include "cxlib/xhash.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -210,8 +212,11 @@ objParamsSet(pXArray params, char* name, char* stringval, int intval)
 	/** Set the op. **/
 	if (stringval) 
 	    {
-	    strncpy(find_op->StringParam,stringval,79);
-	    find_op->StringParam[79]=0;
+	    if (strtcpy(find_op->StringParam, stringval, sizeof(find_op->StringParam)) < 0)
+		{
+		mssError(1, "OSML", "Failed to set parameter '%s': value '%s' exceeds %d characters", name, stringval, (int)sizeof(find_op->StringParam) - 1);
+		return -1;
+		}
 	    find_op->Type = DATA_T_STRING;
 	    }
 	else

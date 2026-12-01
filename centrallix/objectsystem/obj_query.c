@@ -10,6 +10,7 @@
 #include "expression.h"
 #include "cxlib/magic.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "cxlib/expect.h"
 #include "cxlib/warn.h"
 #include "mergesort.h"
@@ -797,7 +798,7 @@ objQueryCreate(pObjQuery this, char* name, int mode, int permission_mask, char* 
 	bufptr = strchr(new_obj->Pathname->Pathbuf,0);
 	*(bufptr++) = '/';
 	new_obj->Pathname->Elements[new_obj->Pathname->nElements++] = bufptr;
-	strcpy(bufptr, newname);
+	strtcpy(bufptr, newname, sizeof(new_obj->Pathname->Pathbuf) - (bufptr - new_obj->Pathname->Pathbuf));
 
 	return new_obj;
 

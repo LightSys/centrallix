@@ -267,8 +267,14 @@ objInitialize()
 	    if (t!=MLX_TOK_STRING) break;
 	    ct = (pContentType)nmMalloc(sizeof(ContentType));
 	    if (!ct) break;
-	    strncpy(ct->Name,mlxStringVal(s,NULL),127);
-	    ct->Name[127]=0;
+	    if (strtcpy(ct->Name, mlxStringVal(s,NULL), sizeof(ct->Name)) < 0)
+		{
+		mssError(1, "OSML", "Failed to load types from '%s': type name '%s' exceeds %d characters", filename, mlxStringVal(s,NULL), (int)sizeof(ct->Name) - 1);
+		nmFree(ct,sizeof(ContentType));
+		mlxCloseSession(s);
+		fdClose(fd, 0);
+		return -1;
+		}
 
 	    /** Get the description of the type **/
 	    t = mlxNextToken(s);
@@ -277,8 +283,14 @@ objInitialize()
 		nmFree(ct,sizeof(ContentType));
 		break;
 		}
-	    strncpy(ct->Description,mlxStringVal(s,NULL),255);
-	    ct->Description[255]=0;
+	    if (strtcpy(ct->Description, mlxStringVal(s,NULL), sizeof(ct->Description)) < 0)
+		{
+		mssError(1, "OSML", "Failed to load types from '%s': description of type '%s' exceeds %d characters", filename, ct->Name, (int)sizeof(ct->Description) - 1);
+		nmFree(ct,sizeof(ContentType));
+		mlxCloseSession(s);
+		fdClose(fd, 0);
+		return -1;
+		}
 
 	    /** Get the filename extension listing **/
 	    xaInit(&(ct->Extensions),16);

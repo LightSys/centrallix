@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include "obj.h"
 #include "centrallix.h"
+#include "cxlib/strtcpy.h"
 
 
 /************************************************************************/
@@ -96,7 +97,12 @@ obj_internal_RnAdd(pObjReqNotifyItem item)
 	    notify_data = (pObjReqNotify)nmMalloc(sizeof(ObjReqNotify));
 	    if (!notify_data) return -ENOMEM;
 	    notify_data->TotalFlags = 0;
-	    strcpy(notify_data->Pathname, obj_internal_PathPart(item->Obj->Pathname, 0, 0));
+	    if (strtcpy(notify_data->Pathname, obj_internal_PathPart(item->Obj->Pathname, 0, 0), sizeof(notify_data->Pathname)) < 0)
+		{
+		mssError(1, "OSML", "Failed to add notification: path '%s' exceeds %d characters", obj_internal_PathPart(item->Obj->Pathname, 0, 0), (int)sizeof(notify_data->Pathname) - 1);
+		nmFree(notify_data, sizeof(ObjReqNotify));
+		return -ENAMETOOLONG;
+		}
 	    xaInit(&(notify_data->Requests), 16);
 	    xhAdd(&(OSYS.NotifiesByPath), (void*)(notify_data->Pathname), (void*)notify_data);
 	    }
