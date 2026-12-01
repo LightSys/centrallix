@@ -1494,7 +1494,8 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 		    }
 		else if (!ptr && is_datafile)
 		    {
-		    ptr = dot_pos+1;
+		    /** Data file's extension (nodefile now ends in .spec) **/
+		    ptr = filename + (dot_pos - nodefile) + 1;
 		    }
 		if (strlen(ptr) > 7)
 		    {
