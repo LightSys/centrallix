@@ -1061,6 +1061,7 @@ st_internal_IsDblClose(char* str)
 
 	/** Double open? **/
 	if (str[0] != '}' || str[1] != '}') return 0;
+	str += 2;
 
 	/** Skip whitespace **/
 	while(*str == ' ' || *str == '\t' || *str == '\r' || *str == '\n') str++;

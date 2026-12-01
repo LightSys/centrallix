@@ -1,0 +1,3 @@
+##NAME Structure files: script groups
+
+csv select :name, :outer_type, :a from /tests/Script.struct

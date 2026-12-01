@@ -1,0 +1,12 @@
+$Version=2$
+Script "system/structure"
+    {
+    script1 "system/script"
+	{{
+	return 1;
+	}}
+    group1 "system/object"
+	{
+	a = 1;
+	}
+    }
