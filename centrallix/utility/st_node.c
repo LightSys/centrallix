@@ -267,6 +267,7 @@ snDelete(pSnNode node)
 	xhRemove(&(SN_INF.NodeCache), node->NodePath);
 
 	/** Release the memory **/
+	xaDeInit(&(node->Opens));
 	nmFree(node, sizeof(SnNode));
 
     return 0;
