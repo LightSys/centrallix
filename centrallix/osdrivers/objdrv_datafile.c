@@ -1528,7 +1528,7 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 		else
 		    {
 		    strcpy(dn->DataPath, dn->SpecPath);
-		    sprintf(strstr(dn->DataPath,".spec"),".%s",ptr);
+		    sprintf(dn->DataPath + (dn->EndSpecPath - dn->SpecPath) - 5,".%s",ptr);
 		    }
 		dn->EndDataPath = strchr(dn->DataPath, '\0');
 		strcpy(dn->EndDataPath, "?ls__type=application%2foctet-stream");
