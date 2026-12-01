@@ -11,55 +11,31 @@
 
 /*** Vertical scrolling for widgets whose content can be taller than their
  *** visible area.  A scroller draws the scrollbar (buttons, track, and a
- *** proportional thumb) and handles the wheel, touch with momentum, and the
- *** keyboard while the pointer is over its widget.  Drivers that use it call
+ *** proportional thumb) and handles touch with momentum, plus the wheel and
+ *** keyboard while the mouse is over its widget.  Drivers that use it call
  *** htrAddScrollSupport() on the server.
  ***/
 
 
 /** ===== Config ===== **/
 
-/** Size, in px, of the bar's width, its buttons, and the smallest thumb. **/
-const scr_size = 18;
-
-/** Default distance, in px, of one line (buttons, arrow keys, wheel lines). **/
-const scr_line_height = 16;
-
-/** How long, in ms, a pressed button or track waits before repeating. **/
-const scr_repeat_delay = 300;
-
-/** Time, in ms, between repeats while a button or track is held. **/
-const scr_repeat_interval = 50;
-
-/** Duration, in ms, of animated scrolling. **/
-const scr_anim_time = 250;
-
-/** How long, in ms, a flicked touch keeps scrolling at its release speed. **/
-const scr_momentum_time = 200;
-
-/** Time, in ms, after which a touch that stopped moving has no momentum. **/
-const scr_momentum_timeout = 100;
-
-/** Opacity of an on-demand bar while the pointer is not over its widget. **/
-const scr_demand_opacity = 0.33;
+const scr_size = 18;			/* Size (in px) of the bar's width, its buttons, and the smallest thumb. */
+const scr_line_height = 16;		/* Default distance (in px) of one line (for buttons, arrow keys, wheel lines). */
+const scr_repeat_delay = 300;		/* How long (in ms) a pressed button or track waits before repeating. */
+const scr_repeat_interval = 50;		/* Time (in ms) between repeats while a button or track is held. */
+const scr_anim_time = 250;		/* Duration (in ms) of animated scrolling. */
+const scr_momentum_time = 200;		/* How long (in ms) a touch flick keeps scrolling at its release speed. */
+const scr_momentum_timeout = 100;	/* Time (in ms) after which a touch that stopped moving has no momentum. */
+const scr_demand_opacity = 0.33;	/* Opacity of an on-demand bar while the mouse is not over its widget. */
 
 
 /** ===== Globals ===== **/
 
-/** The thumb drag in progress, as { sc, offset }, or null. **/
-let scr_drag = null;
-
-/** The pressed button image, or null. **/
-let scr_pressed = null;
-
-/** Timer id for a press-and-hold repeat (undefined if none is active). **/
-let scr_repeat_timer = undefined;
-
-/** Scrollers under the pointer, innermost first. **/
-let scr_hovered = [];
-
-/** Touches scrolling a scroller, as { sc, y, ts, speed }, by identifier. **/
-const scr_touches = new Map();
+let scr_drag = null;			/* The thumb drag in progress, as { sc, offset }, or null. */
+let scr_pressed = null;			/* The pressed button image, or null. */
+let scr_repeat_timer = undefined;	/* Timer id for a press-and-hold repeat (undefined if none is active). */
+let scr_recently_hovered = [];		/* Scrollers under the mouse, innermost first. */
+const scr_touches = new Map();		/* Touches scrolling a scroller, as { sc, y, ts, speed }, by identifier. */
 
 
 /** ===== Scroller ===== **/
@@ -74,10 +50,10 @@ const scr_touches = new Map();
  ***                       widget calls Update() whenever height() or pos()
  ***                       changes for reasons of its own.
  ***
- *** @param widget The widget node.  Its Scroll and Wheel events are raised
- ***     if it declares them.
- *** @param root The widget's element.  Pointers over its descendants are
- ***     over the scroller.  The bar is appended to it.
+ *** @param widget The widget node.  This library raises Scroll and Wheel
+ ***     events on this object (if it declares them).
+ *** @param root The widget's element.  The bar is appended to it.  While the
+ ***     mouse is anywhere inside it, the wheel and keys scroll this widget.
  *** @param viewport The element whose height is the visible height of the
  ***     content (default: root).
  *** @param bar_css CSS properties (in JS style names) that place the 18px
@@ -86,11 +62,19 @@ const scr_touches = new Map();
  ***     viewport that the scroller moves, or { height(), pos(), move() }.
  *** @param line_height Distance, in px, of one line (default 16).
  *** @param show_bar 'always' (default), 'demand' to show the bar only while
- ***     the content overflows and dim it unless the pointer is over root,
+ ***     the content overflows and dim it unless the mouse is over root,
  ***     or 'never'.
  *** @returns The scroller.
  ***/
-function scr_new({ widget, root, viewport = root, bar_css, content, line_height = scr_line_height, show_bar = 'always' })
+function scr_new({
+	widget,
+	root,
+	viewport = root,
+	bar_css,
+	content,
+	line_height = scr_line_height,
+	show_bar = 'always'
+    })
     {
     if (!content.element === !content.move)
 	throw new Error("Failed to create scroller: content must have exactly one of element or move().");
@@ -100,17 +84,17 @@ function scr_new({ widget, root, viewport = root, bar_css, content, line_height 
     const sc = { widget, root, viewport, content, line_height, show_bar };
     sc.hovered = false;
 
-    /** Element content starts where it is. **/
+    /** Start at the content element's current offset. **/
+    /** pos is the scroll target; shown is where the content is drawn now. **/
     if (content.element)
 	sc.pos = sc.shown = -getRelativeY(content.element);
 
     /** Build the bar. **/
-    sc.bar = scr_new_part(sc, 'div', 'bar', bar_css);
-    sc.up = scr_new_part(sc, 'img', 'up', { left: '0px', top: '0px', height: scr_size + 'px', cursor: 'pointer' });
+    sc.bar   = scr_new_part(sc, 'div', 'bar',   bar_css);
+    sc.up    = scr_new_part(sc, 'img', 'up',    { left: '0px', top: '0px', height: scr_size + 'px', cursor: 'pointer' });
     sc.track = scr_new_part(sc, 'div', 'track', { left: '0px', top: scr_size + 'px', bottom: scr_size + 'px' });
-    sc.down = scr_new_part(sc, 'img', 'down', { left: '0px', bottom: '0px', height: scr_size + 'px', cursor: 'pointer' });
-    sc.thumb = scr_new_part(sc, 'div', 'thumb',
-	{ left: '0px', boxSizing: 'border-box', border: '1px solid', borderColor: 'white gray gray white' });
+    sc.down  = scr_new_part(sc, 'img', 'down',  { left: '0px', bottom: '0px', height: scr_size + 'px', cursor: 'pointer' });
+    sc.thumb = scr_new_part(sc, 'div', 'thumb',	{ left: '0px', boxSizing: 'border-box', border: '1px solid', borderColor: 'white gray gray white' });
     sc.up.src = '/sys/images/ico13b.gif';
     sc.down.src = '/sys/images/ico12b.gif';
     sc.bar.style.userSelect = 'none';
@@ -125,8 +109,8 @@ function scr_new({ widget, root, viewport = root, bar_css, content, line_height 
     sc.Max = () => Math.max(0, sc.Height() - sc.Visible());
     sc.Pos = () => (content.element) ? sc.pos : content.pos();
     sc.ScrollTo = scr_scroll_to;
-    sc.ScrollBy = function (dist, animate = false) { this.ScrollTo(this.Pos() + dist, animate); };
-    sc.Page = function (dir) { this.ScrollBy(dir * Math.max(this.line_height, this.Visible() - this.line_height), true); };
+    sc.ScrollBy = (dist, animate = false) => sc.ScrollTo(sc.Pos() + dist, animate);
+    sc.Page = (dir) => sc.ScrollBy(dir * Math.max(sc.line_height, sc.Visible() - sc.line_height), true);
     sc.RevealRange = scr_reveal_range;
     sc.Reveal = scr_reveal;
     sc.Update = scr_update;
@@ -208,7 +192,7 @@ function scr_reveal(el, animate = false)
  ***/
 function scr_update(animate = false)
     {
-    /** Keep element content within its new range. **/
+    /** Keep the content element within its new range. **/
     const max = this.Max();
     if (this.content.element && this.pos > max)
 	{
@@ -226,15 +210,15 @@ function scr_destroy()
     cancelAnimationFrame(this.anim);
     this.bar.remove();
     delete this.root.__scr;
-    scr_hovered = scr_hovered.filter((sc) => sc !== this);
+    scr_recently_hovered = scr_recently_hovered.filter((sc) => sc !== this);
     if (scr_drag?.sc === this) scr_drag = null;
     if (scr_pressed?.scroller === this) scr_stop_press();
     for (const [id, touch] of scr_touches)
 	if (touch.sc === this) scr_touches.delete(id);
     }
 
-/*** Shows element content at a position, then redraws the bar and anything
- *** anchored to the content.
+/*** Draws the content element at a position, then redraws the bar and
+ *** anything anchored to the content.
  ***/
 function scr_show(sc, shown)
     {
@@ -243,7 +227,7 @@ function scr_show(sc, shown)
     scr_set_shown(sc, shown);
     }
 
-/** Moves element content to a position without stopping an animation. **/
+/** Draws the content element at a position without stopping an animation. **/
 function scr_set_shown(sc, shown)
     {
     sc.shown = shown;
@@ -252,7 +236,7 @@ function scr_set_shown(sc, shown)
     htr_place_all();
     }
 
-/** Animates element content from where it is shown to its position. **/
+/** Animates the content element from where it is drawn to sc.pos. **/
 function scr_animate(sc)
     {
     const from = sc.shown;
@@ -309,7 +293,7 @@ function scr_draw(sc, animate)
 	sc.bar.style.opacity = (sc.hovered) ? 1 : scr_demand_opacity;
 	}
 
-    /** A dragged thumb follows the pointer. **/
+    /** A dragged thumb follows the mouse. **/
     if (scr_drag?.sc === sc) return;
 
     /** Place the thumb. **/
@@ -328,7 +312,12 @@ function scr_draw(sc, animate)
 function scr_queue_scroll_event(sc, old_pos)
     {
     if (!sc.widget.ifcProbe(ifEvent)?.Exists('Scroll')) return;
-    const percent = (pos) => { const max = sc.Max(); return (max > 0) ? Math.clamp(0, pos / max, 1) * 100 : 0; };
+
+    const percent = (pos) =>
+	{
+	const max = sc.Max();
+	return (max > 0) ? Math.clamp(0, pos / max, 1) * 100 : 0;
+	};
     if (sc.scroll_event_from !== undefined) return;
     sc.scroll_event_from = percent(old_pos);
     setTimeout(() =>
@@ -384,7 +373,10 @@ function scr_find_scrollable(node)
 function scr_start_repeat(action)
     {
     action();
-    scr_repeat_timer = setTimeout(() => scr_repeat_timer = setInterval(action, scr_repeat_interval), scr_repeat_delay);
+    scr_repeat_timer = setTimeout(
+	() => scr_repeat_timer = setInterval(action, scr_repeat_interval),
+	scr_repeat_delay
+    );
     }
 
 /** Stops any repeat and releases any pressed button. **/
@@ -426,7 +418,7 @@ function scr_mousedown(e)
 
 	case 'track':
 	    {
-	    /** Page toward the pointer, stopping when the thumb reaches it. **/
+	    /** Page toward the mouse, stopping when the thumb reaches it. **/
 	    const y = e.pageY - getPageRect(sc.bar).top;
 	    const geom = scr_thumb_geom(sc, sc.Pos());
 	    if (!geom) break;
@@ -442,6 +434,7 @@ function scr_mousedown(e)
 	    }
 
 	case 'thumb':
+	    /** Begin a new scroll drag. **/
 	    scr_drag = { sc, offset: e.pageY - getPageRect(sc.thumb).top };
 	    sc.thumb.style.transition = '';
 	    break;
@@ -457,14 +450,14 @@ function scr_mousedown(e)
  ***/
 function scr_mousemove(e)
     {
-    /** Track which scrollers are under the pointer. **/
+    /** Track which scrollers are under the mouse. **/
     const hovered = scr_find(e.target);
-    for (const sc of new Set([...scr_hovered, ...hovered]))
+    for (const sc of new Set([...scr_recently_hovered, ...hovered]))
 	{
 	sc.hovered = hovered.includes(sc);
 	if (sc.show_bar === 'demand') scr_draw(sc, false);
 	}
-    scr_hovered = hovered;
+    scr_recently_hovered = hovered; /* The hover is no longer recent. */
 
     if (!scr_drag) return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
 
@@ -478,6 +471,7 @@ function scr_mousemove(e)
 	sc.thumb.style.top = top + 'px';
 	if (travel > 0) sc.ScrollTo((top - scr_size) / travel * sc.Max());
 	}
+
     return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
     }
 
@@ -489,12 +483,15 @@ function scr_mousemove(e)
 function scr_mouseup(e)
     {
     scr_stop_press();
+
+    /** End any active scroll drag. **/
     if (scr_drag)
 	{
 	const { sc } = scr_drag;
 	scr_drag = null;
 	sc.Update();
 	}
+
     return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
     }
 
@@ -507,12 +504,20 @@ function scr_wheel(e)
     {
     const { ctrlKey, shiftKey, altKey, metaKey, deltaMode, deltaY } = e.Dom2Event;
 
-    /** Raise the Wheel event on every widget under the pointer. **/
-    const params = { ctrlKey: +ctrlKey, shiftKey: +shiftKey, altKey: +altKey, metaKey: +metaKey, button: e.Dom2Event.button ?? 0 };
+    /** Raise the Wheel event on every widget under the mouse. **/
+    const event_params =
+	{
+	ctrlKey: +ctrlKey,
+	shiftKey: +shiftKey,
+	altKey: +altKey,
+	metaKey: +metaKey,
+	button: e.Dom2Event.button ?? 0
+	};
     for (const sc of scr_find(e.target))
-	if (sc.widget.ifcProbe(ifEvent)?.Exists('Wheel')) cn_activate(sc.widget, 'Wheel', params);
+	if (sc.widget.ifcProbe(ifEvent)?.Exists('Wheel'))
+	    cn_activate(sc.widget, 'Wheel', event_params);
 
-    /** Scroll the innermost scroller that can, unless ctrl + wheel is zooming. **/
+    /** Scroll the innermost scroller that can scroll (unless using ctrl + wheel to zoom). **/
     const sc = scr_find_scrollable(e.target);
     if (!sc || ctrlKey || deltaY === 0)
 	return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
@@ -520,20 +525,22 @@ function scr_wheel(e)
     const unit = [ 1, sc.line_height, sc.Visible() ][deltaMode];
     if (unit === undefined) throw new Error("Failed to scroll: unknown wheel deltaMode " + deltaMode + ".");
     sc.ScrollBy(deltaY * unit);
+
     return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
     }
 
 /*** Handles key down events anywhere on the page.  Scrolls the innermost
- *** scroller under the pointer unless a control has keyboard focus.
+ *** scroller under the mouse unless a control has keyboard focus.
  ***
  *** @param e The event that has occurred.
  *** @returns An event result (see ht_render.js).
  ***/
 function scr_keydown(e)
     {
-    const sc = scr_hovered.find((sc) => sc.Max() > 0);
+    const sc = scr_recently_hovered.find((sc) => sc.Max() > 0);
     if (pg_curkbdlayer || !sc) return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
 
+    /** Handle supported keys. **/
     switch (e.Dom2Event.key)
 	{
 	case 'ArrowUp':   sc.ScrollBy(-sc.line_height);  break;
@@ -544,6 +551,7 @@ function scr_keydown(e)
 	case 'End':       sc.ScrollTo(sc.Max(), true);   break;
 	default:          return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
 	}
+
     return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
     }
 
@@ -557,8 +565,14 @@ function scr_touchstart(e)
     for (const touch of e.Dom2Event.changedTouches)
 	{
 	const sc = scr_find_scrollable(touch.target);
-	if (sc) scr_touches.set(touch.identifier, { sc, y: toLayoutPx(touch.pageY), ts: performance.now(), speed: 0 });
+	if (sc) scr_touches.set(touch.identifier, {
+	    sc,
+	    y: toLayoutPx(touch.pageY),
+	    ts: performance.now(),
+	    speed: 0
+	});
 	}
+
     return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
     }
 
@@ -573,6 +587,7 @@ function scr_touchmove(e)
 	{
 	const state = scr_touches.get(touch.identifier);
 	if (!state) continue;
+
 	const y = toLayoutPx(touch.pageY);
 	const ts = performance.now();
 	state.speed = (y - state.y) / (ts - state.ts + 1);
@@ -580,6 +595,7 @@ function scr_touchmove(e)
 	state.y = y;
 	state.ts = ts;
 	}
+
     return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
     }
 
@@ -595,10 +611,12 @@ function scr_touchend(e)
 	{
 	const state = scr_touches.get(touch.identifier);
 	if (!state) continue;
+
 	scr_touches.delete(touch.identifier);
 	if (performance.now() - state.ts < scr_momentum_timeout)
 	    state.sc.ScrollBy(-state.speed * scr_momentum_time, true);
 	}
+
     return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
     }
 
@@ -611,6 +629,7 @@ function scr_touchcancel(e)
     {
     for (const touch of e.Dom2Event.changedTouches)
 	scr_touches.delete(touch.identifier);
+
     return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
     }
 
