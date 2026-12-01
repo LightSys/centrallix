@@ -57,7 +57,6 @@ typedef struct
     int		GroupID;
     char	UserName[MSS_USERNAME_SIZE];
     char	Password[MSS_PASSWORD_SIZE];
-    XArray	ErrList;
     XRingQueue	WarnList;
     XHashTable	Params;
     int		LinkCnt;

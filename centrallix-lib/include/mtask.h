@@ -47,6 +47,12 @@
 #include <pthread.h>
 #endif
 
+#ifdef CXLIB_INTERNAL
+#include "xarray.h"
+#else
+#include "cxlib/xarray.h"
+#endif
+
 /** General **/
 #define FAIL 		<0
 #define STR_LEN		32
@@ -121,6 +127,7 @@ typedef struct _THR
     jmp_buf	SavedEnv;			/* for context switches */
     unsigned char*  Stack;			/* approx. stack start ptr */
     unsigned char*  StackBottom;		/* stack ptr at last entry into mtSched */
+    pXArray	ErrList;			/* nmSysMalloc'd error messages for mtsession, or NULL */
 #ifdef USING_VALGRIND
     unsigned int    ValgrindStackID;
 #endif
