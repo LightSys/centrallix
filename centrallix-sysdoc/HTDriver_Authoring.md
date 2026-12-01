@@ -430,7 +430,7 @@ In the HTML generation subsystem, the nmMalloc()/nmFree() methods should be used
 ### B.	Session and Error Reporting Methods
 
 #### mssError(int reset, char* modname, char* fmt, ...)
-This function is used for error reporting.  It adds an error to the error stack for the current session.
+This function is used for error reporting.  It adds an error to the current thread's error stack.
 
 Set 'reset' to 1 if the error is being "discovered" entirely by this module.  Set it to 0 if the error is in response to an error status being returned from another API function, such as NULL being returned from nmMalloc() or -1 being returned by the objGetAttrValue function.  Note that most modules don't add another message to the error stack upon detecting a memory allocation failure, since the nmMalloc() routine would have already added a generic 'memory allocation failed' message.
 
