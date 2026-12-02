@@ -95,7 +95,7 @@ strtcatf_va(char* dst, size_t dstlen, size_t* pos, const char* fmt, va_list ap)
 
     start = *pos;
 
-    /** *pos is past the end of dst, so there is nowhere to append. **/
+    /** start is at or past dstlen, so there is no room at all. **/
     if (UNLIKELY((dstlen == 0 || start > dstlen - 1))) 
 	return 0;
 
