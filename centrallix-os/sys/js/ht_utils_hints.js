@@ -74,14 +74,14 @@ function cx_update_hints(element, hinttype, applydef)
 
 
 // cx_copy_hints() - applies a component instance's hints (src) to the
-// widget inside the component (dst) as its 'instance' hints, which merge
-// below dst's own 'app' hints.
+// widget inside the component (dst) as its 'instance' hints, which take
+// priority over dst's own 'app' hints.
 function cx_copy_hints(src, dst, applydef)
     {
     if (src.cx_hints)
 	{
 	if (!dst.cx_hints) dst.cx_hints = {};
-	dst.cx_hints['instance'] = cx_merge_two_hints(src.cx_hints['app'], src.cx_hints['instance']);
+	dst.cx_hints['instance'] = cx_merge_two_hints(src.cx_hints['instance'], src.cx_hints['app']);
 	cx_update_hints(dst, 'instance', applydef);
 	}
     }
@@ -299,16 +299,16 @@ function cx_merge_two_hints(h1,h2)
 
 // cx_merge_hints() - take the different type of hints available in
 // the form element, and merge them into one hints structure.
-// Currently supports 'app' hints and 'data' hints.  The resulting
-// hints info is the restrictive combination of the app and data hints.
-// In the event of a conflict, app hints take priority (the data ones
+// Supports 'instance', 'app', 'data' and 'widget' hints.  The resulting
+// hints info is their restrictive combination.  In the event of a
+// conflict, instance hints take priority, then app hints (the data ones
 // will be checked at the lower level in the server anyhow).
 function cx_merge_hints(element)
     {
     var nh;
 
 	// merge them.
-	nh = cx_merge_two_hints(element.cx_hints['app'], element.cx_hints['instance']);
+	nh = cx_merge_two_hints(element.cx_hints['instance'], element.cx_hints['app']);
 	nh = cx_merge_two_hints(nh, element.cx_hints['data']);
 	nh = cx_merge_two_hints(nh, element.cx_hints['widget']);
 	if (!nh) nh = cx_parse_hints('');
