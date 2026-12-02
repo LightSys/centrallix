@@ -4852,8 +4852,10 @@ mq_internal_PseudoContentSource(pPseudoObject p)
     }
 
 
-/*** mqInfo - describe a result row.  Content passed through from a plain
- *** objcontent reference is only as seekable as its source.
+/*** mqInfo - object information for a result set row.  A row from a
+ *** statement whose results could differ if run again is marked volatile.
+ *** Content passed through from a plain objcontent reference is only as
+ *** seekable as its source.
  ***/
 int
 mqInfo(void* inf_v, pObjectInfo info)
@@ -4861,6 +4863,9 @@ mqInfo(void* inf_v, pObjectInfo info)
     pPseudoObject p = (pPseudoObject)inf_v;
     pObject src;
     pObjectInfo src_info;
+
+	if (p->Stmt->Flags & MQ_TF_VOLATILE)
+	    info->Flags |= OBJ_INFO_F_VOLATILE;
 
 	src = mq_internal_PseudoContentSource(p);
 	if (src && (src_info = objInfo(src)) != NULL)
@@ -5647,21 +5652,6 @@ mqRedirectPrint(pFile outfile)
     {
 	MQINF.Output = outfile;
     }
-
-/*** mqInfo - object information for a result set row.  A row from a
- *** statement whose results could differ if run again is marked volatile.
- ***/
-int
-mqInfo(void* inf_v, pObjectInfo info)
-    {
-    pPseudoObject p = (pPseudoObject)inf_v;
-
-	if (p->Stmt->Flags & MQ_TF_VOLATILE)
-	    info->Flags |= OBJ_INFO_F_VOLATILE;
-
-    return 0;
-    }
-
 
 /*** mqInitialize - initialize the multiquery module and link in with the
  *** objectsystem management layer, registering as the multiquery module.
