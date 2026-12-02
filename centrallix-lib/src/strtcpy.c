@@ -95,7 +95,7 @@ strtcatf_va(char* dst, size_t dstlen, size_t* pos, const char* fmt, va_list ap)
 
     start = *pos;
 
-    /** Nothing fits when *pos is outside dst. **/
+    /** *pos is past the end of dst, so there is nowhere to append. **/
     if (UNLIKELY((dstlen == 0 || start > dstlen - 1))) 
 	return 0;
 
