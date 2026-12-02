@@ -1394,6 +1394,13 @@ st_internal_GenerateGroup(pStructInf info, pXString xs, int level, pParamObjects
     {
     int i;
 
+	/** Check recursion **/
+	if (thExcessiveRecursion())
+	    {
+	    mssError(1,"ST","Failed to generate structure file: resource exhaustion occurred");
+	    return -1;
+	    }
+
 	/** Print the header line. **/
 	xsConcatPrintf(xs,"%*.*s%s \"%s\"\r\n%*.*s{\r\n",level*4,level*4,"",info->Name,info->UsrType,level*4+4,level*4+4,"");
 
@@ -1403,7 +1410,9 @@ st_internal_GenerateGroup(pStructInf info, pXString xs, int level, pParamObjects
 	    if (info->SubInf[i]->Flags & ST_F_ATTRIB)
 		st_internal_GenerateAttr(info->SubInf[i], xs, level+1, objlist);
 	    else if (info->SubInf[i]->Flags & ST_F_GROUP)
-		st_internal_GenerateGroup(info->SubInf[i], xs, level+1, objlist);
+		{
+		if (st_internal_GenerateGroup(info->SubInf[i], xs, level+1, objlist) < 0) return -1;
+		}
 	    else if (info->SubInf[i]->Flags & ST_F_SCRIPT)
 		st_internal_GenerateScript(info->SubInf[i], xs, level+1);
 	    }
@@ -1459,6 +1468,7 @@ int
 stGenerateMsgGeneric(void* dst, int (*write_fn)(), pStructInf info, int flags)
     {
     int i;
+    int rval = 0;
     pXString xs;
     pParamObjects objlist;
 
@@ -1485,7 +1495,11 @@ stGenerateMsgGeneric(void* dst, int (*write_fn)(), pStructInf info, int flags)
 		}
 	    else if (info->SubInf[i]->Flags & ST_F_GROUP)
 	        {
-		st_internal_GenerateGroup(info->SubInf[i], xs, 1, objlist);
+		if (st_internal_GenerateGroup(info->SubInf[i], xs, 1, objlist) < 0)
+		    {
+		    rval = -1;
+		    break;
+		    }
 		}
 	    else if (info->SubInf[i]->Flags & ST_F_SCRIPT)
 	        {
@@ -1494,13 +1508,16 @@ stGenerateMsgGeneric(void* dst, int (*write_fn)(), pStructInf info, int flags)
 	    }
 
 	/** Put the trailing brace on and write the thing. **/
-	xsConcatPrintf(xs, "    }\r\n");
-	write_fn(dst, xs->String, xs->Length, 0,0);
+	if (rval == 0)
+	    {
+	    xsConcatPrintf(xs, "    }\r\n");
+	    write_fn(dst, xs->String, xs->Length, 0,0);
+	    }
 	xsDeInit(xs);
 	nmFree(xs,sizeof(XString));
 	expFreeParamList(objlist);
 
-    return 0;
+    return rval;
     }
 
 int
