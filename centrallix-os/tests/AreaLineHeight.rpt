@@ -1,22 +1,30 @@
 $Version=2$
 AreaLineHeight "system/report"
     {
-    title = "Test of a Child Area's Line Height";
+    title = "Test of Child Area Line Heights";
 
     document_format="text/plain";
 
-    // Only the child area's text is double spaced.
+    // All text is double spaced except the single spaced child area's.
     outer "report/area"
 	{
 	width=80;
 	height=0;
+	lineheight=2;
 	before "report/data" { value = "before 1\nbefore 2\n"; }
-	spaced "report/area"
+	single "report/area"
 	    {
 	    width=80;
 	    height=0;
-	    lineheight=2;
-	    spaced_data "report/data" { value = "spaced 1\nspaced 2\n"; }
+	    lineheight=1;
+	    single_data "report/data" { value = "single 1\nsingle 2\n"; }
+	    }
+	middle "report/data" { value = "middle 1\nmiddle 2\n"; }
+	inherit "report/area"
+	    {
+	    width=80;
+	    height=0;
+	    inherit_data "report/data" { value = "inherit 1\ninherit 2\n"; }
 	    }
 	after "report/data" { value = "after 1\nafter 2\n"; }
 	}

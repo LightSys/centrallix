@@ -1,2 +1,2 @@
-##NAME Report keeping an area's line height after a page break
-print /tests/AreaStyleBreak.rpt
+##NAME Report with a child area inheriting its parent's font size
+print /tests/AreaFontInherit.rpt

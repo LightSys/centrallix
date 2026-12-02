@@ -1,8 +1,17 @@
 before 1
-before 2
-spaced 1
 
-spaced 2
+before 2
+
+single 1
+single 2
+middle 1
+
+middle 2
+
+inherit 1
+
+inherit 2
 after 1
+
 after 2
 

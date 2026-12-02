@@ -1,2 +1,2 @@
-##NAME Report with a child area inheriting its parent's line height
-print /tests/AreaStyleInherit.rpt
+##NAME Report keeping an area's line height after a page break
+print /tests/AreaStyleBreak.rpt
