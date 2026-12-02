@@ -96,7 +96,7 @@ strtcatf_va(char* dst, size_t dstlen, size_t* pos, const char* fmt, va_list ap)
     start = *pos;
 
     /** start is at or past dstlen, so there is no room at all. **/
-    if (UNLIKELY((dstlen == 0 || start > dstlen - 1))) 
+    if (UNLIKELY((start >= dstlen))) 
 	return 0;
 
     /** No room for even one character, so only empty output fits. **/
