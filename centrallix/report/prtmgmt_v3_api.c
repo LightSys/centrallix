@@ -946,8 +946,9 @@ prtAddObject(int handle_id, int obj_type, double x, double y, double width, doub
 	    new_obj->Y = 0.0;
 	new_obj->Z = obj->Z + 1;
 
-	/** Init container... including optional params.  An area's current style is in its content. **/
+	/** Init container... including optional params.  An area's current style is in its content, but its background is its own. **/
 	prt_internal_CopyAttrs((obj->ObjType->TypeID == PRT_OBJ_T_AREA)?prt_internal_GetStyleObj(obj):obj, new_obj);
+	new_obj->BGColor = obj->BGColor;
 	new_obj->Session = obj->Session;
 	va_start(va, flags);
 	if (new_obj->LayoutMgr) new_obj->LayoutMgr->InitContainer(new_obj, NULL, va);

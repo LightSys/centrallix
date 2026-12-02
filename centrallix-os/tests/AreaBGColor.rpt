@@ -1,0 +1,30 @@
+$Version=2$
+AreaBGColor "system/report"
+    {
+    title = "Test of an Area's Background Color";
+
+    document_format="text/html";
+
+    qy "report/query" { sql = "select * from /tests/TestLevel0.csv/rows"; }
+
+    // The outer area and its child area are grey on every page.
+    outer "report/area"
+	{
+	width=80;
+	height=0;
+	fontsize=20;
+	bgcolor="#c0c0c0";
+	inner "report/area"
+	    {
+	    width=80;
+	    height=0;
+	    inner_data "report/data" { value = "inner\n"; }
+	    }
+	records "report/form"
+	    {
+	    source=qy;
+	    ffsep=yes;
+	    record_data "report/data" { value = runserver(:qy:ColorGroup + "\n"); }
+	    }
+	}
+    }
