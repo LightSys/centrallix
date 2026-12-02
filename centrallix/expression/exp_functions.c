@@ -968,7 +968,7 @@ int exp_fn_replicate(pExpression tree, pParamObjects objlist, pExpression i0, pE
 	n = i1->Types.Double + 0.0001;
 	n = (n > 255)?255:n;
 	}
-    if (strlen(i0->String)*n >= 0x7FFFFFFFLL)
+    if ((long long)strlen(i0->String)*n >= 0x7FFFFFFFLL)
 	{
 	mssError(1,"EXP","Failed to replicate a %zu-character string %d times: result too long", strlen(i0->String), n);
 	return -1;
