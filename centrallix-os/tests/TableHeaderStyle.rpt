@@ -1,0 +1,21 @@
+$Version=2$
+TableHeaderStyle "system/report"
+    {
+    title = "Test of a Table Header Row's Style";
+
+    document_format="text/html";
+
+    qy "report/query" { sql = "select * from /tests/TestLevel0.csv/rows"; }
+
+    // Only the header row is bold and 20px.
+    tbl "report/table"
+	{
+	source=qy;
+	width=60;
+	height=0;
+	columns=1;
+	widths=60;
+	hdr "report/table-row" { header=yes; fontsize=20; style=bold; hdr_cell "report/table-cell" { value="Color Group"; } }
+	row "report/table-row" { row_cell "report/table-cell" { value=runserver(:qy:ColorGroup); } }
+	}
+    }

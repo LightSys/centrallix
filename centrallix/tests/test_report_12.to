@@ -1,0 +1,2 @@
+##NAME Report with a styled table header row
+print /tests/TableHeaderStyle.rpt

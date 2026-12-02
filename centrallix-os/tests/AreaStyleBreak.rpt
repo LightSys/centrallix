@@ -1,0 +1,23 @@
+$Version=2$
+AreaStyleBreak "system/report"
+    {
+    title = "Test of an Area's Line Height After a Page Break";
+
+    document_format="text/plain";
+
+    qy "report/query" { sql = "select * from /tests/TestLevel0.csv/rows"; }
+
+    // Both records are double spaced, including the one after the page break.
+    outer "report/area"
+	{
+	width=80;
+	height=0;
+	lineheight=2;
+	records "report/form"
+	    {
+	    source=qy;
+	    ffsep=yes;
+	    record_data "report/data" { value = runserver(:qy:ColorGroup + "\n" + :qy:Description + "\n"); }
+	    }
+	}
+    }

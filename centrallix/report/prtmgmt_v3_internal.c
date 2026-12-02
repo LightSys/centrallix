@@ -1017,10 +1017,10 @@ prt_internal_Duplicate(pPrtObjStream obj, int with_content)
     pPrtObjStream new_obj = NULL;
     pPrtObjStream child_obj;
 
-	/** Duplicate the object itself **/
+	/** Duplicate the object itself, with an area's current style if its content isn't copied **/
 	new_obj = prt_internal_AllocObjByID(obj->ObjType->TypeID);
 	if (!new_obj) return NULL;
-	prt_internal_CopyAttrs(obj, new_obj);
+	prt_internal_CopyAttrs((!with_content && obj->ObjType->TypeID == PRT_OBJ_T_AREA)?prt_internal_GetStyleObj(obj):obj, new_obj);
 	prt_internal_CopyGeom(obj, new_obj);
 	new_obj->Justification = obj->Justification;
 	if (!with_content)
