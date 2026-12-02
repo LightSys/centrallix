@@ -2299,9 +2299,9 @@ int exp_fn_truncate(pExpression tree, pParamObjects objlist, pExpression i0, pEx
     int i, v;
     double dv;
     long long mt, mv;
-    if (!i0)
+    if (!i0 || i2)
 	{
-	mssError(1,"EXP","truncate() requires a numeric parameter and an optional integer parameter");
+	mssError(1,"EXP","Failed to evaluate truncate(): expected 1 or 2 parameters, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = i0->DataType;
@@ -2310,9 +2310,14 @@ int exp_fn_truncate(pExpression tree, pParamObjects objlist, pExpression i0, pEx
 	tree->Flags |= EXPR_F_NULL;
 	return 0;
 	}
-    if ((i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE && i0->DataType != DATA_T_MONEY) || (i1 && i1->DataType != DATA_T_INTEGER) || (i1 && i2))
+    if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE && i0->DataType != DATA_T_MONEY)
 	{
-	mssError(1,"EXP","truncate() requires a numeric parameter and an optional integer parameter");
+	mssError(1,"EXP","Failed to evaluate truncate(): expected an integer, double, or money value, got %s", objTypeToStr(i0->DataType));
+	return -1;
+	}
+    if (i1 && i1->DataType != DATA_T_INTEGER)
+	{
+	mssError(1,"EXP","Failed to evaluate truncate(): expected an integer for decimal places, got %s", objTypeToStr(i1->DataType));
 	return -1;
 	}
     if (i1) dec = i1->Integer;
@@ -2369,7 +2374,7 @@ int exp_fn_constrain(pExpression tree, pParamObjects objlist, pExpression i0, pE
     {
     if (!i0 || !i1 || !i2)
 	{
-	mssError(1,"EXP","constrain() requires three numeric parameters of the same data type");
+	mssError(1,"EXP","Failed to evaluate constrain(): expected 3 parameters, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = i0->DataType;
@@ -2378,9 +2383,19 @@ int exp_fn_constrain(pExpression tree, pParamObjects objlist, pExpression i0, pE
 	tree->Flags |= EXPR_F_NULL;
 	return 0;
 	}
-    if ((!(i1->Flags & EXPR_F_NULL) && i0->DataType != i1->DataType) || (!(i2->Flags & EXPR_F_NULL) && i0->DataType != i2->DataType) || !(i0->DataType == DATA_T_INTEGER || i0->DataType == DATA_T_MONEY || i0->DataType == DATA_T_DOUBLE))
+    if (!(i0->DataType == DATA_T_INTEGER || i0->DataType == DATA_T_MONEY || i0->DataType == DATA_T_DOUBLE))
 	{
-	mssError(1,"EXP","constrain() requires three numeric parameters of the same data type");
+	mssError(1,"EXP","Failed to evaluate constrain(): expected an integer, double, or money value, got %s", objTypeToStr(i0->DataType));
+	return -1;
+	}
+    if (!(i1->Flags & EXPR_F_NULL) && i0->DataType != i1->DataType)
+	{
+	mssError(1,"EXP","Failed to evaluate constrain(): min is %s but value is %s", objTypeToStr(i1->DataType), objTypeToStr(i0->DataType));
+	return -1;
+	}
+    if (!(i2->Flags & EXPR_F_NULL) && i0->DataType != i2->DataType)
+	{
+	mssError(1,"EXP","Failed to evaluate constrain(): max is %s but value is %s", objTypeToStr(i2->DataType), objTypeToStr(i0->DataType));
 	return -1;
 	}
 
@@ -2467,7 +2482,7 @@ int exp_fn_radians(pExpression tree, pParamObjects objlist, pExpression i0, pExp
 
     if (!i0 || i1)
 	{
-	mssError(1,"EXP","radians() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate radians(): expected 1 parameter, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = DATA_T_DOUBLE;
@@ -2478,7 +2493,7 @@ int exp_fn_radians(pExpression tree, pParamObjects objlist, pExpression i0, pExp
 	}
     if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","radians() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate radians(): expected an integer or double, got %s", objTypeToStr(i0->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
@@ -2496,7 +2511,7 @@ int exp_fn_degrees(pExpression tree, pParamObjects objlist, pExpression i0, pExp
 
     if (!i0 || i1)
 	{
-	mssError(1,"EXP","degrees() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate degrees(): expected 1 parameter, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = DATA_T_DOUBLE;
@@ -2507,7 +2522,7 @@ int exp_fn_degrees(pExpression tree, pParamObjects objlist, pExpression i0, pExp
 	}
     if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","degrees() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate degrees(): expected an integer or double, got %s", objTypeToStr(i0->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
@@ -2525,7 +2540,7 @@ int exp_fn_sin(pExpression tree, pParamObjects objlist, pExpression i0, pExpress
 
     if (!i0 || i1)
 	{
-	mssError(1,"EXP","sin() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate sin(): expected 1 parameter, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = DATA_T_DOUBLE;
@@ -2536,7 +2551,7 @@ int exp_fn_sin(pExpression tree, pParamObjects objlist, pExpression i0, pExpress
 	}
     if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","sin() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate sin(): expected an integer or double, got %s", objTypeToStr(i0->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
@@ -2554,7 +2569,7 @@ int exp_fn_cos(pExpression tree, pParamObjects objlist, pExpression i0, pExpress
 
     if (!i0 || i1)
 	{
-	mssError(1,"EXP","cos() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate cos(): expected 1 parameter, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = DATA_T_DOUBLE;
@@ -2565,7 +2580,7 @@ int exp_fn_cos(pExpression tree, pParamObjects objlist, pExpression i0, pExpress
 	}
     if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","cos() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate cos(): expected an integer or double, got %s", objTypeToStr(i0->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
@@ -2583,7 +2598,7 @@ int exp_fn_tan(pExpression tree, pParamObjects objlist, pExpression i0, pExpress
 
     if (!i0 || i1)
 	{
-	mssError(1,"EXP","tan() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate tan(): expected 1 parameter, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = DATA_T_DOUBLE;
@@ -2594,7 +2609,7 @@ int exp_fn_tan(pExpression tree, pParamObjects objlist, pExpression i0, pExpress
 	}
     if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","tan() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate tan(): expected an integer or double, got %s", objTypeToStr(i0->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
@@ -2612,7 +2627,7 @@ int exp_fn_asin(pExpression tree, pParamObjects objlist, pExpression i0, pExpres
 
     if (!i0 || i1)
 	{
-	mssError(1,"EXP","asin() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate asin(): expected 1 parameter, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = DATA_T_DOUBLE;
@@ -2623,7 +2638,7 @@ int exp_fn_asin(pExpression tree, pParamObjects objlist, pExpression i0, pExpres
 	}
     if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","asin() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate asin(): expected an integer or double, got %s", objTypeToStr(i0->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
@@ -2644,7 +2659,7 @@ int exp_fn_acos(pExpression tree, pParamObjects objlist, pExpression i0, pExpres
 
     if (!i0 || i1)
 	{
-	mssError(1,"EXP","acos() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate acos(): expected 1 parameter, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = DATA_T_DOUBLE;
@@ -2655,7 +2670,7 @@ int exp_fn_acos(pExpression tree, pParamObjects objlist, pExpression i0, pExpres
 	}
     if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","acos() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate acos(): expected an integer or double, got %s", objTypeToStr(i0->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
@@ -2676,7 +2691,7 @@ int exp_fn_atan(pExpression tree, pParamObjects objlist, pExpression i0, pExpres
 
     if (!i0 || i1)
 	{
-	mssError(1,"EXP","atan() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate atan(): expected 1 parameter, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = DATA_T_DOUBLE;
@@ -2687,7 +2702,7 @@ int exp_fn_atan(pExpression tree, pParamObjects objlist, pExpression i0, pExpres
 	}
     if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","atan() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate atan(): expected an integer or double, got %s", objTypeToStr(i0->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
@@ -2708,7 +2723,7 @@ int exp_fn_atan2(pExpression tree, pParamObjects objlist, pExpression i0, pExpre
 
     if (!i0 || !i1)
 	{
-	mssError(1,"EXP","atan2() requires two numeric (integer or double) parameters");
+	mssError(1,"EXP","Failed to evaluate atan2(): expected 2 parameters, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = DATA_T_DOUBLE;
@@ -2717,9 +2732,14 @@ int exp_fn_atan2(pExpression tree, pParamObjects objlist, pExpression i0, pExpre
 	tree->Flags |= EXPR_F_NULL;
 	return 0;
 	}
-    if ((i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE) || (i1->DataType != DATA_T_INTEGER && i1->DataType != DATA_T_DOUBLE))
+    if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","atan2() requires two numeric (integer or double) parameters");
+	mssError(1,"EXP","Failed to evaluate atan2(): expected an integer or double for parameter 1 (y), got %s", objTypeToStr(i0->DataType));
+	return -1;
+	}
+    if (i1->DataType != DATA_T_INTEGER && i1->DataType != DATA_T_DOUBLE)
+	{
+	mssError(1,"EXP","Failed to evaluate atan2(): expected an integer or double for parameter 2 (x), got %s", objTypeToStr(i1->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
@@ -2744,7 +2764,7 @@ int exp_fn_sqrt(pExpression tree, pParamObjects objlist, pExpression i0, pExpres
 
     if (!i0 || i1)
 	{
-	mssError(1,"EXP","sqrt() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate sqrt(): expected 1 parameter, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = DATA_T_DOUBLE;
@@ -2755,7 +2775,7 @@ int exp_fn_sqrt(pExpression tree, pParamObjects objlist, pExpression i0, pExpres
 	}
     if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","sqrt() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate sqrt(): expected an integer or double, got %s", objTypeToStr(i0->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
@@ -2774,7 +2794,7 @@ int exp_fn_square(pExpression tree, pParamObjects objlist, pExpression i0, pExpr
     {
     if (!i0 || i1)
 	{
-	mssError(1,"EXP","square() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate square(): expected 1 parameter, got %d", tree->Children.nItems);
 	return -1;
 	}
     tree->DataType = i0->DataType;
@@ -2785,7 +2805,7 @@ int exp_fn_square(pExpression tree, pParamObjects objlist, pExpression i0, pExpr
 	}
     if (i0->DataType != DATA_T_INTEGER && i0->DataType != DATA_T_DOUBLE)
 	{
-	mssError(1,"EXP","square() requires a single numeric (integer or double) parameter");
+	mssError(1,"EXP","Failed to evaluate square(): expected an integer or double, got %s", objTypeToStr(i0->DataType));
 	return -1;
 	}
     if (i0->DataType == DATA_T_INTEGER)
