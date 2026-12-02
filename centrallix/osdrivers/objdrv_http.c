@@ -1790,7 +1790,7 @@ http_internal_GetPageStream(pHttpData inf)
 		(p)=(char*)nmSysMalloc(pmatch[(m)].rm_eo-pmatch[(m)].rm_so+1);\
 		if(!(p)) goto error;\
 		memset((p),0,pmatch[(m)].rm_eo-pmatch[(m)].rm_so+1);\
-		strncpy((p),hdr_val+pmatch[(m)].rm_so,pmatch[(m)].rm_eo-pmatch[(m)].rm_so);
+		strtcpy((p),hdr_val+pmatch[(m)].rm_so,pmatch[(m)].rm_eo-pmatch[(m)].rm_so+1);
 
 		/** Protocol **/
 		COPY_FROM_PMATCH(inf->Protocol, 1);
