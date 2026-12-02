@@ -18,7 +18,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -1372,6 +1372,19 @@ st_internal_CkAddBuf(char** buf, int* buflen, int* datalen, int n)
     }
 
 
+/*** st_internal_GenerateScript - output a script from an info structure.
+ *** The script text starts with the rest of the line after its {{.
+ ***/
+int
+st_internal_GenerateScript(pStructInf info, pXString xs, int level)
+    {
+
+	xsConcatPrintf(xs,"%*.*s%s \"%s\"\r\n%*.*s{{%s%*.*s}}\r\n",level*4,level*4,"",info->Name,info->UsrType,level*4+4,level*4+4,"",(char*)info->ScriptText,level*4+4,level*4+4,"");
+
+    return 0;
+    }
+
+
 /*** st_internal_GenerateGroup - output a group listing from an info
  *** structure.
  ***/
@@ -1390,6 +1403,8 @@ st_internal_GenerateGroup(pStructInf info, pXString xs, int level, pParamObjects
 		st_internal_GenerateAttr(info->SubInf[i], xs, level+1, objlist);
 	    else if (info->SubInf[i]->Flags & ST_F_GROUP)
 		st_internal_GenerateGroup(info->SubInf[i], xs, level+1, objlist);
+	    else if (info->SubInf[i]->Flags & ST_F_SCRIPT)
+		st_internal_GenerateScript(info->SubInf[i], xs, level+1);
 	    }
 
 	/** Print trailing line **/
@@ -1470,6 +1485,10 @@ stGenerateMsgGeneric(void* dst, int (*write_fn)(), pStructInf info, int flags)
 	    else if (info->SubInf[i]->Flags & ST_F_GROUP)
 	        {
 		st_internal_GenerateGroup(info->SubInf[i], xs, 1, objlist);
+		}
+	    else if (info->SubInf[i]->Flags & ST_F_SCRIPT)
+	        {
+		st_internal_GenerateScript(info->SubInf[i], xs, 1);
 		}
 	    }
 
