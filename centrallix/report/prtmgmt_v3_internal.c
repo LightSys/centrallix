@@ -1016,6 +1016,14 @@ prt_internal_Duplicate(pPrtObjStream obj, int with_content)
     {
     pPrtObjStream new_obj = NULL;
     pPrtObjStream child_obj;
+    pPrtObjStream new_child;
+
+	/** Check recursion **/
+	if (thExcessiveRecursion())
+	    {
+	    mssError(1,"PRT","Could not duplicate object: resource exhaustion occurred");
+	    return NULL;
+	    }
 
 	/** Duplicate the object itself, with an area's current style if its content isn't copied, and its own background **/
 	new_obj = prt_internal_AllocObjByID(obj->ObjType->TypeID);
@@ -1059,7 +1067,13 @@ prt_internal_Duplicate(pPrtObjStream obj, int with_content)
 		}
 	    while(child_obj)
 		{
-		prt_internal_Add(new_obj, prt_internal_Duplicate(child_obj, 1));
+		new_child = prt_internal_Duplicate(child_obj, 1);
+		if (!new_child)
+		    {
+		    prt_internal_FreeTree(new_obj);
+		    return NULL;
+		    }
+		prt_internal_Add(new_obj, new_child);
 		child_obj = child_obj->Next;
 		}
 	    }
