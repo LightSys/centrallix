@@ -124,6 +124,7 @@ stFreeInf_r(pStructInf this, int parentcnt)
 	    /** String need to be deallocated? **/
 	    if (this->Name) nmFree(this->Name,ST_NAME_STRLEN);
 	    if (this->UsrType) nmFree(this->UsrType,ST_USRTYPE_STRLEN);
+	    if (this->ScriptText) nmSysFree(this->ScriptText);
 
 	    /** Release the expression, if any. **/
 	    if (this->Value) expFreeExpression(this->Value);
