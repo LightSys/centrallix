@@ -656,11 +656,12 @@ stxSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 		mssError(1,"STX","Type mismatch setting attribute '%s' (should be string)", attrname);
 		return -1;
 		}
-	    if (strtcpy(inf->Data->UsrType, val->String, ST_USRTYPE_STRLEN) < 0)
+	    if (strlen(val->String) >= ST_USRTYPE_STRLEN)
 		{
 		mssError(1, "STX", "Failed to set content type: '%s' exceeds %d characters", val->String, ST_USRTYPE_STRLEN - 1);
 		return -1;
 		}
+	    strtcpy(inf->Data->UsrType, val->String, ST_USRTYPE_STRLEN);
 	    return 0;
 	    }
 
