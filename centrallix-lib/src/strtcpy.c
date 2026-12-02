@@ -101,7 +101,12 @@ strtcatf_va(char* dst, size_t dstlen, size_t* pos, const char* fmt, va_list ap)
 
     /** No room for even one character, so only empty output fits. **/
     if (UNLIKELY((start == dstlen - 1))) 
-	return (vsnprintf(NULL, 0, fmt, ap) == 0) ? 1 : 0;
+	{
+	ret = vsnprintf(NULL, 0, fmt, ap);
+	if (UNLIKELY((ret < 0))) 
+	    return -1;
+	return (ret == 0) ? 1 : 0;
+	}
 
     ret = vsnprintf(dst + start, dstlen - start, fmt, ap);
 
