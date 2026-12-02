@@ -1377,6 +1377,7 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
     char nodefile[OBJSYS_MAX_PATH];
     char* dot_pos = NULL;
     char* slash_pos = NULL;
+    char* spec_pos;
     int is_datafile = 0;
     char* ptr;
     int i,n;
@@ -1395,18 +1396,19 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 		}
 	    else
 		{
-		/** Determine specfile name from object name **/
-		if (strlen(nodefile) + 5 >= sizeof(nodefile))
+		/** Determine specfile name from object name, replacing its extension if it has one **/
+		slash_pos = strrchr(nodefile,'/');
+		dot_pos = strrchr(nodefile,'.');
+		if (!dot_pos || (slash_pos > dot_pos && slash_pos != NULL))
+		    spec_pos = strchr(nodefile,'\0');
+		else
+		    spec_pos = dot_pos;
+		if ((spec_pos - nodefile) + 5 >= sizeof(nodefile))
 		    {
 		    mssError(1,"DAT","Failed to name .spec file for '%s': path too long",filename);
 		    return NULL;
 		    }
-		slash_pos = strrchr(nodefile,'/');
-		dot_pos = strrchr(nodefile,'.');
-		if (!dot_pos || (slash_pos > dot_pos && slash_pos != NULL))
-		    strcat(nodefile,".spec");
-		else
-		    strcpy(dot_pos,".spec");
+		strcpy(spec_pos,".spec");
 		}
 	    is_datafile = 1;
 	    }
