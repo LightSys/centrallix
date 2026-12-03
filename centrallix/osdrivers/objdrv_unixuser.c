@@ -173,6 +173,7 @@ uxuOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
     {
     pUxuData inf;
     pSnNode node = NULL;
+    int err_mark;
     char* name;
     struct passwd* pwent;
 
@@ -196,6 +197,7 @@ uxuOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	    }
 	
 	/** Otherwise, try to open it first. **/
+	err_mark = mssErrorMark();
 	if (!node)
 	    {
 	    node = snReadNode(obj->Prev);
@@ -204,6 +206,7 @@ uxuOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
+	    mssClearErrorsTo(err_mark);
 	    node = snNewNode(obj->Prev, usrtype);
 	    }
 

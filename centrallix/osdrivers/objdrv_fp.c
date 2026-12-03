@@ -877,6 +877,7 @@ fp_internal_FindIndices(pFpData inf, char* table_path)
     pObject fetched_obj = NULL;
     char* name;
     char index_query[128];
+    int err_mark;
 
 	/** Run a query to find the indexes **/
 	qy_obj = objOpen(inf->Obj->Session, table_path, O_RDONLY, 0600, "system/directory");
@@ -898,8 +899,13 @@ fp_internal_FindIndices(pFpData inf, char* table_path)
 	    fetched_obj = NULL;
 	    qpfPrintf(NULL, index_path, sizeof(index_path), "%STR/index%STR.%1STR",
 		    table_path, tdata->Qualifier, &c);
+	    err_mark = mssErrorMark();
 	    index_obj = fp_internal_GetOpenFile(inf, index_path, c);
-	    if (!index_obj) continue;
+	    if (!index_obj)
+		{
+		mssClearErrorsTo(err_mark);
+		continue;
+		}
 	    idata = tdata->Indices[tdata->nIndices++] = 
 			nmMalloc(sizeof(FpIndexInf));
 	    if (!idata) return -1;
@@ -1774,6 +1780,7 @@ fpQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
     pObject ll_obj3;
     pFpColInf prikey;
     char* endptr = NULL;
+    int err_mark;
 
 	if (qy->RowCnt < 0) return NULL;
 
@@ -1847,9 +1854,14 @@ fpQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 			i = strlen(filename);
 			if (i <= 3 || strncmp(filename+i-3, ".fp", 3))
 			    {
+			    err_mark = mssErrorMark();
 			    qy->LLQuery2 = objOpenQuery(qy->LLObj2, "substring(:name,1,3) == 'key'", ":name", NULL, NULL, 0);
 			    if (qy->LLQuery2)
 				objUnmanageQuery(inf->Obj->Session, qy->LLQuery2);
+			    else
+				{
+				mssClearErrorsTo(err_mark);
+				}
 			    }
 			}
 		    break;

@@ -30,7 +30,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -468,6 +468,7 @@ xml_internal_ReadDoc(pObject obj)
     pXHQElement cacheElem;
     pDateTime pDT=0;
     char hash[XML_HASH_SIZE];
+    int err_mark;
 
 	/** Determine path of just the XML file itself **/
 	/** use the hash rather than the path for the chache lookup **/
@@ -496,8 +497,11 @@ xml_internal_ReadDoc(pObject obj)
 	    pCache=(pXmlCacheObj)nmMalloc(sizeof(XmlCacheObj));
 	    if(!pCache) return NULL;
 	    memset(pCache,0,sizeof(XmlCacheObj));
+	    err_mark = mssErrorMark();
 	    if (objGetAttrValue(obj->Prev, "last_modification", DATA_T_DATETIME, POD(&pDT)) == 0)
 		pCache->lastmod.Value = pDT->Value;
+	    else
+		mssClearErrorsTo(err_mark);
 	    strtcpy(pCache->Pathname, hash, sizeof(pCache->Pathname));
 	    pXHQElement tempItem = xhqAdd(&XML_INF.cache, pCache->Pathname, (void*)pCache, 0);
 	    if(!tempItem) return NULL;
@@ -518,7 +522,10 @@ xml_internal_ReadDoc(pObject obj)
 	    ctxt=xmlCreatePushParserCtxt(NULL,NULL,NULL,0,"unknown");
 	    /** change the encoding if needed*/
 	    ObjData contentCharset;
+	    err_mark = mssErrorMark();
 	    int status = objGetAttrValue(obj->Prev, "content_charset", DATA_T_STRING, &contentCharset);
+	    if (status < 0)
+		mssClearErrorsTo(err_mark);
 	    if(contentCharset.String != NULL && status >= 0)
 		xmlSwitchEncoding(ctxt, xmlParseCharEncoding(contentCharset.String));
 	    
@@ -1096,6 +1103,7 @@ xmlGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
     XmlAttrObj* pHE;
     xmlNodePtr np;
     xmlAttrPtr ap;
+    int err_mark;
 
     if(!inf)
 	{
@@ -1157,8 +1165,12 @@ xmlGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 
 	/** take last_modification from underlying object if it has one **/
 	if(!strcmp(attrname,"last_modification"))
+	    {
+	    err_mark = mssErrorMark();
 	    if(objGetAttrValue(inf->Obj->Prev,"last_modification",DATA_T_DATETIME,val)==0)
 		return 0;
+	    mssClearErrorsTo(err_mark);
+	    }
 
 	/** literal escape? **/
 	if (!strncmp(attrname, "__cx_literal_", 13))

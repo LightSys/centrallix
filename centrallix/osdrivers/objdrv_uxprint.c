@@ -362,6 +362,7 @@ uxpOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
     pUxpData inf;
     char* node_path;
     pSnNode node = NULL;
+    int err_mark;
     char sbuf[256];
     int is_new = 0;
     /*pLprPrintQueue pq;*/
@@ -382,6 +383,7 @@ uxpOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
             }
 
         /** Otherwise, try to open it first. **/
+        err_mark = mssErrorMark();
         if (!node)
             {
             node = snReadNode(obj->Prev);
@@ -390,6 +392,7 @@ uxpOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
         /** If no node, and user said CREAT ok, try that. **/
         if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
             {
+            mssClearErrorsTo(err_mark);
             node = snNewNode(obj->Prev, usrtype);
 	    is_new = 1;
             }

@@ -424,6 +424,7 @@ qyOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* 
     {
     pQyData inf;
     pSnNode node = NULL;
+    int err_mark;
     pStructInf param_inf;
     char* sql;
     char* name_expr;
@@ -480,6 +481,7 @@ qyOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* 
 	    }
 	
 	/** Otherwise, try to open it first. **/
+	err_mark = mssErrorMark();
 	if (!node)
 	    {
 	    node = snReadNode(obj->Prev);
@@ -495,6 +497,7 @@ qyOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* 
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
+	    mssClearErrorsTo(err_mark);
 	    node = snNewNode(obj->Prev, usrtype);
 	    }
 
@@ -874,6 +877,7 @@ int
 qyGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrxTree* oxt)
     {
     pQyData inf = QY(inf_v);
+    int err_mark;
 
 	if (inf == NULL) return -1;
 
@@ -887,10 +891,14 @@ qyGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrxT
 	/** If content-type, return as appropriate **/
 	if (!strcmp(attrname,"content_type") || !strcmp(attrname,"inner_type"))
 	    {
+	    err_mark = mssErrorMark();
 	    if (inf->Type == QY_T_LIST)
 		val->String = "system/void";
 	    else if (objGetAttrValue(inf->MultiQueryObject, attrname, DATA_T_STRING, val) != 0)
+		{
+		mssClearErrorsTo(err_mark);
 		val->String = "system/void";
+		}
 	    return 0;
 	    }
 	else if (!strcmp(attrname,"outer_type"))

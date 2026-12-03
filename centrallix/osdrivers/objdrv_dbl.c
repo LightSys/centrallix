@@ -1142,8 +1142,10 @@ dbl_internal_FindDefinition(pDblData inf, pDblTableInf tdata)
     {
     pObject obj,subobj;
     pObjQuery qy;
+    int err_mark;
 
 	/** First, look for a DEF file with the same name. **/
+	err_mark = mssErrorMark();
 	obj = objOpen(inf->Obj->Session, tdata->DefPath, O_RDONLY, 0600, "application/octet-stream");
 	if (obj)
 	    {
@@ -1156,6 +1158,7 @@ dbl_internal_FindDefinition(pDblData inf, pDblTableInf tdata)
 	    }
 
 	/** Not there.  Look in all DEF files in the DEF file directory (ack!) **/
+	mssClearErrorsTo(err_mark);
 	obj = objOpen(inf->Obj->Session, inf->Node->DefPath, O_RDONLY, 0600, "system/directory");
 	if (!obj) return -1;
 	qy = objOpenQuery(obj, "lower(right(:name, 4)) == '.def'", NULL, NULL, NULL, 0);
@@ -1166,6 +1169,7 @@ dbl_internal_FindDefinition(pDblData inf, pDblTableInf tdata)
 	    }
 	while((subobj = objQueryFetch(qy, O_RDONLY)) != NULL)
 	    {
+	    err_mark = mssErrorMark();
 	    if (dbl_internal_ScanDef(inf, tdata, subobj) == 0)
 		{
 		objClose(subobj);
@@ -1174,6 +1178,7 @@ dbl_internal_FindDefinition(pDblData inf, pDblTableInf tdata)
 		return 0;
 		}
 	    objClose(subobj);
+	    mssClearErrorsTo(err_mark);
 	    }
 	objQueryClose(qy);
 	objClose(obj);

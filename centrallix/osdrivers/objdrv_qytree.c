@@ -22,7 +22,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -264,6 +264,7 @@ qyt_internal_ProcessPath(pObjSession s, pPathname path, pSnNode node, int subref
     char* endorsement_name;
     int iter_cnt;
     int objlist_offset;
+    int err_mark;
 
     	/** Setup the pathname into its subparts **/
 	for(i=1;i<path->nElements;i++) path->Elements[i][-1] = 0;
@@ -453,8 +454,12 @@ qyt_internal_ProcessPath(pObjSession s, pPathname path, pSnNode node, int subref
 			if (test_qy)
 			    {
 			    /** sizeof(createpath)-2 to leave room for two chars **/
+			    err_mark = mssErrorMark();
 			    if (objGetQueryIdentityPath(test_qy, createpath, sizeof(createpath) - 2) < 0)
+				{
+				mssClearErrorsTo(err_mark);
 				createpath[0] = '\0';
+				}
 
 			    /** query open succeeded, try to fetch a result **/
 			    test_obj = objQueryFetch(test_qy, O_RDONLY);
@@ -558,6 +563,7 @@ qyt_internal_ProcessPath(pObjSession s, pPathname path, pSnNode node, int subref
 			    }
     
                         /** Open the object, or create if need be.  If create, convert any WHERE to setattrs **/
+			err_mark = mssErrorMark();
                         test_obj = objOpen(s, inf->Pathname, O_RDONLY, 0600, "system/file");
 			if (test_obj) 
 			    {
@@ -566,6 +572,7 @@ qyt_internal_ProcessPath(pObjSession s, pPathname path, pSnNode node, int subref
 			    }
                         if (!test_obj && subref == path->nElements - 1 && (openflags & O_CREAT))
                             {
+			    mssClearErrorsTo(err_mark);
                             test_obj = objOpen(s, inf->Pathname, O_RDWR | O_TRUNC | (openflags & (O_CREAT | OBJ_O_AUTONAME)), 0600, "system/file");
                             if (!test_obj)
 				{
@@ -735,6 +742,7 @@ qytOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
     {
     pQytData inf;
     pSnNode node = NULL;
+    int err_mark;
     char* endorsement_name;
 
 	/** If CREAT and EXCL, we only create, failing if already exists. **/
@@ -749,6 +757,7 @@ qytOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	    }
 	
 	/** Otherwise, try to open it first. **/
+	err_mark = mssErrorMark();
 	if (!node)
 	    {
 	    node = snReadNode(obj->Prev);
@@ -757,6 +766,7 @@ qytOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
+	    mssClearErrorsTo(err_mark);
 	    node = snNewNode(obj->Prev, usrtype);
 	    }
 
@@ -1325,6 +1335,7 @@ qytQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
     pObject llobj = NULL;
     char* objname = NULL;
     int cur_id = -1;
+    int err_mark;
 
 	/** If text item, return it and go to next item, else look at sub query **/
 	while(!objname && qy->NextSubInfID != -1)
@@ -1362,10 +1373,12 @@ qytQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 		    }
 		else
 		    {
+		    err_mark = mssErrorMark();
 		    objGetAttrValue(llobj, "name", DATA_T_STRING,POD(&objname));
 		    if (!objname)
 			{
 			/** Object is somehow invalid -- force a go-around to next fetch **/
+			mssClearErrorsTo(err_mark);
 			objClose(llobj);
 			llobj = NULL;
 			}
@@ -1470,6 +1483,7 @@ qytGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
     pQytData inf = QYT(inf_v);
     pStructInf content_inf;
     int rval;
+    int err_mark;
 
 	/** Choose the attr name **/
 	if (!strcmp(attrname,"name"))
@@ -1550,19 +1564,25 @@ qytGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 	/** Low-level object?  Lookup the attribute in it **/
 	if (inf->LLObj)
 	    {
+	    err_mark = mssErrorMark();
 	    rval = objGetAttrValue(inf->LLObj, attrname, datatype, val);
 	    if (rval != 0 && (!strcmp(attrname,"inner_type") || !strcmp(attrname,"content_type")) && datatype == DATA_T_STRING)
 		{
+		mssClearErrorsTo(err_mark);
 		val->String = "application/octet-stream";
 		return 0;
 		}
 	    if (rval != 0 && !strcmp(attrname,"outer_type") && datatype == DATA_T_STRING)
 		{
+		mssClearErrorsTo(err_mark);
 		val->String = "system/object";
 		return 0;
 		}
 	    if (rval < 0 && !strcmp(attrname,"last_modification"))
+		{
+		mssClearErrorsTo(err_mark);
 		return 1;
+		}
 	    return rval;
 	    }
 

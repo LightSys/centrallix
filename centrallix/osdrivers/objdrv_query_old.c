@@ -351,6 +351,7 @@ qy_internal_ProcessPath(pObjSession s, pPathname path, pSnNode node, int subref,
     pParamObjects objlist;
     pObject test_obj;
     XHashTable struct_table;
+    int err_mark;
 
     	/** Setup the pathname into its subparts **/
 	for(i=1;i<path->nElements;i++) path->Elements[i][-1] = 0;
@@ -421,6 +422,7 @@ qy_internal_ProcessPath(pObjSession s, pPathname path, pSnNode node, int subref,
 			    }
     
                         /** Open the object, or create if need be.  If create, convert any WHERE to setattrs **/
+			err_mark = mssErrorMark();
                         test_obj = objOpen(s, inf->Pathname, O_RDONLY, 0600, "system/file");
 			if (test_obj) 
 			    {
@@ -428,6 +430,7 @@ qy_internal_ProcessPath(pObjSession s, pPathname path, pSnNode node, int subref,
 			    }
                         if (!test_obj && subref == path->nElements - 1 && create)
                             {
+			    mssClearErrorsTo(err_mark);
                             test_obj = objOpen(s, inf->Pathname, O_RDWR | O_CREAT | O_TRUNC, 0600, "system/file");
                             if (!test_obj) break;
 			    expModifyParam(objlist, NULL, test_obj);
@@ -511,6 +514,7 @@ qyOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* 
     int rval;
     char* node_path;
     pSnNode node = NULL;
+    int err_mark;
 
 	/** Determine node path **/
 	node_path = obj_internal_PathPart(obj->Pathname, 0, obj->SubPtr);
@@ -527,6 +531,7 @@ qyOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* 
 	    }
 	
 	/** Otherwise, try to open it first. **/
+	err_mark = mssErrorMark();
 	if (!node)
 	    {
 	    node = snReadNode(node_path);
@@ -535,6 +540,7 @@ qyOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* 
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
+	    mssClearErrorsTo(err_mark);
 	    node = snNewNode(node_path, usrtype);
 	    }
 
