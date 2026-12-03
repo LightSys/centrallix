@@ -1,0 +1,6 @@
+##NAME convert() of out-of-range doubles to money
+query select 'convert(money, 2147483647.5)' = convert(money, 2147483647.5)
+query select 'convert(money, -2147483647.0)' = convert(money, -2147483647.0)
+query select 'convert(money, 3000000000.0)' = convert(money, 3000000000.0)
+query select 'convert(money, -3000000000.0)' = convert(money, -3000000000.0)
+query select 'convert(money, convert(double, nan))' = convert(money, convert(double, 'nan'))
