@@ -643,6 +643,7 @@ mtInitialize(int flags, void (*start_fn)())
 	if (!MTASK.CurrentThread) return NULL;
 	if (xaInit(&MTASK.CurrentThread->ErrList, 16) < 0)
 	    {
+	    fprintf(stderr, "mtask: Failed to allocate the first thread's error list.\n");
 	    nmFree(MTASK.CurrentThread, sizeof(Thread));
 	    MTASK.CurrentThread = NULL;
 	    return NULL;
@@ -1437,6 +1438,7 @@ thCreate(void (*start_fn)(), int priority, void* start_param)
 	if (!thr) return NULL;
 	if (xaInit(&thr->ErrList, 16) < 0)
 	    {
+	    fprintf(stderr, "mtask: Failed to allocate a new thread's error list.\n");
 	    nmFree(thr, sizeof(Thread));
 	    return NULL;
 	    }
