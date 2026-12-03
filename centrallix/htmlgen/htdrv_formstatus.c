@@ -130,8 +130,8 @@ int htfsInitialize() {
    if (!drv) return -1;
 
    /** Fill in the structure. **/
-   strcpy(drv->Name,"DHTML Form Status Driver");
-   strcpy(drv->WidgetName,"formstatus");
+   strtcpy(drv->Name, "DHTML Form Status Driver", sizeof(drv->Name));
+   strtcpy(drv->WidgetName, "formstatus", sizeof(drv->WidgetName));
    drv->Render = htfsRender;
 
    htrAddEvent(drv,"Click");

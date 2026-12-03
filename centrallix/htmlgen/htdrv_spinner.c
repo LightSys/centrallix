@@ -179,8 +179,8 @@ htspnrInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Spinner Box Driver");
-	strcpy(drv->WidgetName,"spinner");
+	strtcpy(drv->Name, "DHTML Spinner Box Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "spinner", sizeof(drv->WidgetName));
 	drv->Render = htspnrRender;
 
 

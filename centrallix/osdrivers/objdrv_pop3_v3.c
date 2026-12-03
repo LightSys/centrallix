@@ -11,6 +11,7 @@
 #include "st_node.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/newmalloc.h"
+#include "cxlib/strtcpy.h"
 /** module definintions **/
 #include "centrallix.h"
 
@@ -18,7 +19,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is nmSysFree software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -974,6 +975,7 @@ void*
 popOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* oxt)
     {
     pPopData inf;
+    char* path;
 
 
 	/** Allocate the structure **/
@@ -981,7 +983,13 @@ popOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	if (!inf) return NULL;
 	memset(inf,0,sizeof(PopData));
 	inf->Obj = obj;
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	path = obj_internal_PathPart(obj->Pathname,0,0);
+	if (strtcpy(inf->Pathname, path, sizeof(inf->Pathname)) < 0)
+	    {
+	    mssError(1,"POP","Failed to open object: path '%s' exceeds %d characters", path, (int)sizeof(inf->Pathname) - 1);
+	    nmFree(inf,sizeof(PopData));
+	    return NULL;
+	    }
 
 	/** Are we creating, or opening an existing object? **/
 	if (inf->Obj->Mode & O_CREAT)
@@ -1458,6 +1466,7 @@ popSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
     {
     pPopData inf = POP(inf_v);
     pStructInf find_inf;
+    char* ptr;
 
 	/** Choose the attr name **/
 	/** Changing name of node object? **/
@@ -1473,14 +1482,15 @@ popSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 		    mssError(1,"POP","SetAttr 'name': name too large for internal representation");
 		    return -1;
 		    }
-	        strcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf);
-	        strcpy(strrchr(inf->Pathname,'/')+1,val->String);
+	        strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
+	        ptr = strrchr(inf->Pathname,'/')+1;
+	        strtcpy(ptr, val->String, sizeof(inf->Pathname) - (ptr - inf->Pathname));
 	        if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname) < 0) 
 		    {
 		    mssError(1,"POP","SetAttr 'name': could not rename structure file node object");
 		    return -1;
 		    }
-	        strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	        strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 		/** Set dirty flag **/
 		inf->Node->Status = SN_NS_DIRTY;
 		}
@@ -1604,7 +1614,7 @@ popInitialize()
 	xhInit(&POP_INF.OpenMaildrops, 13, 0);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"POP - POP3 mailbox driver");
+	strtcpy(drv->Name, "POP - POP3 mailbox driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"network/pop3");	/** <--- PUT YOUR OBJECT/TYPE HERE **/

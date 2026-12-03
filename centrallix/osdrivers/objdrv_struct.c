@@ -17,6 +17,7 @@
 #include "st_node.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -202,7 +203,7 @@ stxOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	/** Set object params. **/
 	inf->Node = node;
 	inf->Data = search_inf;
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	strtcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0), sizeof(inf->Pathname));
 	inf->Node->OpenCnt++;
 
     return (void*)inf;
@@ -608,6 +609,7 @@ stxSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
     pStxData inf = STX(inf_v);
     pStructInf find_inf;
     int t, len;
+    char* ptr;
 
 	/** Choose the attr name **/
 	if (!strcmp(attrname,"name"))
@@ -615,6 +617,11 @@ stxSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 	    if (datatype != DATA_T_STRING)
 		{
 		mssError(1,"STX","Type mismatch setting attribute '%s' (should be string)", attrname);
+		return -1;
+		}
+	    if (strlen(val->String) >= ST_NAME_STRLEN)
+		{
+		mssError(1, "STX", "Failed to set name: '%s' exceeds %d characters", val->String, ST_NAME_STRLEN - 1);
 		return -1;
 		}
 	    if (inf->Data == inf->Node->Data)
@@ -627,16 +634,17 @@ stxSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 		    mssError(1,"STX","SetAttr 'name': name too large for internal representation");
 		    return -1;
 		    }
-	        strcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf);
-	        strcpy(strrchr(inf->Pathname,'/')+1,val->String);
+	        strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
+	        ptr = strrchr(inf->Pathname,'/')+1;
+	        strtcpy(ptr, val->String, sizeof(inf->Pathname) - (ptr - inf->Pathname));
 	        if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname) < 0) 
 		    {
 		    mssError(1,"STX","SetAttr 'name': could not rename structure file node object");
 		    return -1;
 		    }
-	        strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	        strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 		}
-	    strcpy(inf->Data->Name,val->String);
+	    strtcpy(inf->Data->Name, val->String, ST_NAME_STRLEN);
 	    return 0;
 	    }
 
@@ -648,7 +656,12 @@ stxSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 		mssError(1,"STX","Type mismatch setting attribute '%s' (should be string)", attrname);
 		return -1;
 		}
-	    strcpy(inf->Data->UsrType,val->String);
+	    if (strlen(val->String) >= ST_USRTYPE_STRLEN)
+		{
+		mssError(1, "STX", "Failed to set content type: '%s' exceeds %d characters", val->String, ST_USRTYPE_STRLEN - 1);
+		return -1;
+		}
+	    strtcpy(inf->Data->UsrType, val->String, ST_USRTYPE_STRLEN);
 	    return 0;
 	    }
 
@@ -818,7 +831,7 @@ stxInitialize()
 	/*xhInit(&STX_INF.NodeCache,255,0);*/
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"STX - Structure File Driver");
+	strtcpy(drv->Name, "STX - Structure File Driver", sizeof(drv->Name));
 	drv->Capabilities = OBJDRV_C_INHERIT;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/structure");

@@ -168,7 +168,7 @@ htcmpdRender(pHtSession s, pWgtrNode tree, int z)
 	    }
 	else
 	    {
-	    strcpy(gbuf,"");
+	    strtcpy(gbuf, "", sizeof(gbuf));
 	    gname="";
 	    htrAddWgtrCtrLinkage(s, tree, "_parentctr");
 	    }
@@ -394,8 +394,8 @@ htcmpdInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Component Declaration Driver");
-	strcpy(drv->WidgetName,"component-decl");
+	strtcpy(drv->Name, "DHTML Component Declaration Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "component-decl", sizeof(drv->WidgetName));
 	drv->Render = htcmpdRender;
 
 	htrAddEvent(drv,"Click");

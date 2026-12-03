@@ -15,6 +15,7 @@
 #include "prtmgmt_v3/prtmgmt_v3_lm_table.h"
 #include "prtmgmt_v3/prtmgmt_v3_lm_text.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "centrallix.h"
 
 /************************************************************************/
@@ -450,7 +451,7 @@ prt_csvfm_Initialize()
 	/** Allocate the formatter structure, and init it **/
 	fmtdrv = prtAllocFormatter();
 	if (!fmtdrv) return -1;
-	strcpy(fmtdrv->Name, "csv");
+	strtcpy(fmtdrv->Name, "csv", sizeof(fmtdrv->Name));
 	fmtdrv->Probe = prt_csvfm_Probe;
 	fmtdrv->GetOutputType = prt_csvfm_GetOutputType;
 	fmtdrv->Generate = prt_csvfm_Generate;

@@ -1138,14 +1138,16 @@ dat_csv_ParseRow(pDatData inf, pDatTableInf td)
 
 /*** dat_internal_KeyToFilename - converts the primary key contents of the current
  *** query record back to the filename.  This filename consists of the primary key
- *** fields separated by | character(s).
+ *** fields separated by | character(s).  Returns NULL if the filename would exceed
+ *** 79 characters.
  ***/
 char*
 dat_internal_KeyToFilename(pDatTableInf tdata, pDatData inf)
     {
     static char fbuf[80];
     int i,col=0;
-    char* ptr;
+    size_t pos = 0;
+    int rval = 1;
 
     	/** Row id is filename? **/
 	if (inf->Node->Flags & DAT_NODE_F_ROWIDKEY)
@@ -1155,22 +1157,30 @@ dat_internal_KeyToFilename(pDatTableInf tdata, pDatData inf)
 	    }
 
     	/** Get pointers to the key data. **/
-	ptr = fbuf;
-	for(i=0;i<tdata->nKeys;i++)
+	fbuf[0] = '\0';
+	for(i=0;i<tdata->nKeys && rval > 0;i++)
 	    {
-	    if (i>0) *(ptr++)='|';
+	    if (i>0)
+		{
+		rval = strtcatf(fbuf, sizeof(fbuf), &pos, "|");
+		if (rval <= 0) break;
+		}
 	    col = 0;
 	    switch(tdata->ColTypes[tdata->KeyCols[i]])
 	        {
 		case DATA_T_INTEGER: /** INT **/
 		    memcpy(&col, inf->ColPtrs[tdata->KeyCols[i]], 4);
-		    sprintf(ptr,"%d",col);
+		    rval = strtcatf(fbuf, sizeof(fbuf), &pos, "%d", col);
 		    break;
 		case DATA_T_STRING:
-		    strcpy(ptr, (char*)inf->ColPtrs[tdata->KeyCols[i]]);
+		    rval = strtcatf(fbuf, sizeof(fbuf), &pos, "%s", (char*)inf->ColPtrs[tdata->KeyCols[i]]);
 		    break;
 		}
-	    ptr += strlen(ptr);
+	    }
+	if (rval <= 0)
+	    {
+	    mssError(1, "DAT", "Failed to convert primary key to a row name: '%s...' exceeds %d characters", fbuf, (int)sizeof(fbuf) - 1);
+	    return NULL;
 	    }
 
     return fbuf;
@@ -1385,7 +1395,7 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
     pDatTableInf tdata = NULL;
 
 	/** Determine the datafile and specfile names **/
-	strcpy(nodefile,filename);
+	strtcpy(nodefile, filename, sizeof(nodefile));
 	if (strlen(filename) <= 5 || strcmp(".spec",filename+strlen(filename)-5))
 	    {
 	    if (context->SpecName[0])
@@ -1401,7 +1411,13 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 		if (!dot_pos || (slash_pos > dot_pos && slash_pos != NULL))
 		    strcat(nodefile,".spec");
 		else
-		    strcpy(dot_pos,".spec");
+		    {
+		    if (strtcpy(dot_pos, ".spec", sizeof(nodefile) - (dot_pos - nodefile)) < 0)
+			{
+			mssError(1, "DAT", "Failed to open node: spec file path for '%s' exceeds %d characters", filename, (int)sizeof(nodefile) - 1);
+			return NULL;
+			}
+		    }
 		}
 	    is_datafile = 1;
 	    }
@@ -1415,9 +1431,9 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 	    memset(dn, 0, sizeof(DatNode));
 	    new_node = 1;
 	    if (!dn) return NULL;
-	    strcpy(dn->SpecPath, nodefile);
+	    strtcpy(dn->SpecPath, nodefile, sizeof(dn->SpecPath));
 	    dn->EndSpecPath = strchr(dn->SpecPath,'\0');
-	    strcpy(dn->EndSpecPath, "?ls__type=application%2foctet-stream");
+	    strtcpy(dn->EndSpecPath, "?ls__type=application%2foctet-stream", sizeof(dn->SpecPath) - (dn->EndSpecPath - dn->SpecPath));
 	    dn->FlushSem = syCreateSem(1,0);
 	    dn->Flags = 0;
 	    dn->NodeSerial = -1;
@@ -1517,15 +1533,15 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 		/** Need to set the datafile path as well as .spec file path **/
 		if (is_datafile)
 		    {
-		    strcpy(dn->DataPath, filename);
+		    strtcpy(dn->DataPath, filename, sizeof(dn->DataPath));
 		    }
 		else
 		    {
-		    strcpy(dn->DataPath, dn->SpecPath);
+		    strtcpy(dn->DataPath, dn->SpecPath, sizeof(dn->DataPath));
 		    sprintf(strstr(dn->DataPath,".spec"),".%s",ptr);
 		    }
 		dn->EndDataPath = strchr(dn->DataPath, '\0');
-		strcpy(dn->EndDataPath, "?ls__type=application%2foctet-stream");
+		strtcpy(dn->EndDataPath, "?ls__type=application%2foctet-stream", sizeof(dn->DataPath) - (dn->EndDataPath - dn->DataPath));
 
 		/** Attempt to open the datafile **/
 		/*if (is_toplevel) use_mode = mode; else use_mode = O_RDWR;
@@ -1555,7 +1571,7 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 		{
 		if (dn->NodeSerial != -1)
 		    {
-		    strcpy(nodefile, obj_internal_PathPart(context->DataObj->Pathname, 0,0));
+		    strtcpy(nodefile, obj_internal_PathPart(context->DataObj->Pathname, 0,0), sizeof(nodefile));
 		    /*objClose(dn->DataObj);*/
 		    dn->NodeSerial = snGetSerial(dn->Node);
 		    if (is_datafile)
@@ -2060,7 +2076,7 @@ dat_csv_GenerateRow(pDatData inf, int update_colid, pObjData update_val, pObjTrx
 					}
 				    memmove(inf->ColPtrs[i]+d+len,inf->ColPtrs[i]+len, inf->RowBufSize - (inf->ColPtrs[i] - inf->RowBuf) - len);
 				    inf->RowBufSize += d;
-				    strcpy(oldval->String, val->String);
+				    strtcpy(oldval->String, val->String, len + d + 1);
 				    }
 				}
 			    break;
@@ -2811,6 +2827,7 @@ datQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
     pDatQuery qy = ((pDatQuery)(qy_v));
     pDatData inf = NULL;
     char filename[80];
+    char* key_name;
     unsigned char* ptr;
     int new_type;
     int i;
@@ -2846,12 +2863,12 @@ datQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	        /** Filename is either "rows" or "columns" **/
 		if (qy->RowCnt == 1) 
 		    {
-		    strcpy(filename,"columns");
+		    strtcpy(filename, "columns", sizeof(filename));
 		    new_type = DAT_T_COLSOBJ;
 		    }
 		else if (qy->RowCnt == 2) 
 		    {
-		    strcpy(filename,"rows");
+		    strtcpy(filename, "rows", sizeof(filename));
 		    new_type = DAT_T_ROWSOBJ;
 		    }
 		else 
@@ -3000,7 +3017,9 @@ datQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 
 	        /** Get the filename from the primary key of the row. **/
 		new_type = DAT_T_ROW;
-	        strcpy(filename,dat_internal_KeyToFilename(qy->TableInf,inf));
+	        key_name = dat_internal_KeyToFilename(qy->TableInf,inf);
+	        if (key_name == NULL) goto done;
+	        strtcpy(filename, key_name, sizeof(filename));
 	        break;
 
 	    case DAT_T_COLSOBJ:
@@ -3008,7 +3027,7 @@ datQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 		new_type = DAT_T_COLUMN;
 		if (qy->RowCnt <= qy->TableInf->nCols)
 		    {
-		    strcpy(filename,qy->TableInf->Cols[qy->RowCnt-1]);
+		    strtcpy(filename, qy->TableInf->Cols[qy->RowCnt-1], sizeof(filename));
 		    }
 		else
 		    {
@@ -3024,7 +3043,11 @@ datQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	/** Build the filename. **/
 	ptr = memchr(obj->Pathname->Elements[obj->Pathname->nElements-1],'\0',256);
 	*(ptr++) = '/';
-	strcpy((char*)ptr,filename);
+	if (strtcpy((char*)ptr, filename, sizeof(obj->Pathname->Pathbuf) - ((char*)ptr - obj->Pathname->Pathbuf)) < 0)
+	    {
+	    mssError(1, "DAT", "Failed to fetch '%s': path exceeds %d characters", filename, (int)sizeof(obj->Pathname->Pathbuf) - 1);
+	    goto done;
+	    }
 	obj->Pathname->Elements[obj->Pathname->nElements++] = (char*)ptr;
 	/*inf = datOpen(obj, mode & (~O_CREAT), NULL, "");*/
 
@@ -3444,10 +3467,14 @@ datSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 			    attrname, obj_type_names[datatype], obj_type_names[type]);
 		    return -1;
 		    }
+		if (strtcpy((*oxt)->AttrName, attrname, sizeof((*oxt)->AttrName)) < 0)
+		    {
+		    mssError(1, "DAT", "Failed to set attribute: '%s' exceeds %d characters", attrname, (int)sizeof((*oxt)->AttrName) - 1);
+		    return -1;
+		    }
 		(*oxt)->AllocObj = 0;
 		(*oxt)->Object = NULL;
 		(*oxt)->Status = OXT_S_VISITED;
-		strcpy((*oxt)->AttrName, attrname);
 		obj_internal_SetTreeAttr(*oxt, type, val);
 		}
 	    else
@@ -3702,7 +3729,7 @@ datInitialize()
 	DAT_INF.PageList.Flags = 0;
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"DAT - Flat Datafile Driver");
+	strtcpy(drv->Name, "DAT - Flat Datafile Driver", sizeof(drv->Name));
 	/*drv->Capabilities = 0;*/
 	drv->Capabilities = OBJDRV_C_TRANS;
 	xaInit(&(drv->RootContentTypes),16);

@@ -13,6 +13,7 @@
 #include "prtmgmt_v3/prtmgmt_v3.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "prtmgmt_v3/fx_font_metrics.h"
 
 /************************************************************************/
@@ -596,8 +597,8 @@ prt_fxod_Initialize()
 
 	/** Register the driver **/
 	drv = prt_strictfm_AllocDriver();
-	strcpy(drv->Name,"escp24");
-	strcpy(drv->ContentType,"text/x-epson-escp-24");
+	strtcpy(drv->Name, "escp24", sizeof(drv->Name));
+	strtcpy(drv->ContentType, "text/x-epson-escp-24", sizeof(drv->ContentType));
 	drv->Open = prt_fxod_Open24;
 	drv->Close = prt_fxod_Close;
 	drv->GetResolutions = prt_fxod_GetResolutions;

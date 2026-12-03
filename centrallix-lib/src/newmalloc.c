@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include "magic.h"
 #include "newmalloc.h"
+#include "strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -454,7 +455,7 @@ nmRegister(int size,char* name)
     	blk = (pRegisteredBlockType)malloc(sizeof(RegisteredBlockType));
 	blk->Next = blknames[size];
 	blk->Size = size;
-	strcpy(blk->Name,name);
+	strtcpy(blk->Name, name, sizeof(blk->Name));
 	blknames[size] = blk;
 	blk->Magic = MGK_REGISBLK;
 

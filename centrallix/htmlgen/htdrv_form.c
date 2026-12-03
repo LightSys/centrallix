@@ -15,7 +15,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -133,32 +133,32 @@ htformRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"_3bconfirmwindow",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(_3bconfirmwindow,ptr,sizeof(_3bconfirmwindow));
 	else
-	    strcpy(_3bconfirmwindow,"null");
+	    strtcpy(_3bconfirmwindow, "null", sizeof(_3bconfirmwindow));
 
 	if (wgtrGetPropertyValue(tree,"objectsource",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(osrc,ptr,sizeof(osrc));
 	else
-	    strcpy(osrc,"");
+	    strtcpy(osrc, "", sizeof(osrc));
 	
 	if (wgtrGetPropertyValue(tree,"next_form",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(link_next,ptr,sizeof(link_next));
 	else
-	    strcpy(link_next,"");
+	    strtcpy(link_next, "", sizeof(link_next));
 	
 	if (wgtrGetPropertyValue(tree,"next_form_within",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(link_next_within,ptr,sizeof(link_next_within));
 	else
-	    strcpy(link_next_within,"");
+	    strtcpy(link_next_within, "", sizeof(link_next_within));
 	
 	if (wgtrGetPropertyValue(tree,"prev_form",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(link_prev,ptr,sizeof(link_prev));
 	else
-	    strcpy(link_prev,"");
+	    strtcpy(link_prev, "", sizeof(link_prev));
 	
 	if (wgtrGetPropertyValue(tree,"prev_form_within",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(link_prev_within,ptr,sizeof(link_prev_within));
 	else
-	    strcpy(link_prev_within,"");
+	    strtcpy(link_prev_within, "", sizeof(link_prev_within));
 	
 	/*** 
 	 *** (03/01/02) Jonathan Rupp -- added two new paramters
@@ -261,8 +261,8 @@ htformInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Form Widget");
-	strcpy(drv->WidgetName,"form");
+	strtcpy(drv->Name, "DHTML Form Widget", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "form", sizeof(drv->WidgetName));
 	drv->Render = htformRender;
 
 	/** Add our actions **/

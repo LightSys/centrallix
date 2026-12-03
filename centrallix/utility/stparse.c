@@ -12,13 +12,14 @@
 #include "cxlib/xstring.h"
 #include "cxlib/newmalloc.h"
 #include "cxlib/magic.h"
+#include "cxlib/strtcpy.h"
 #include "expression.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -352,7 +353,7 @@ stAddValue(pStructInf inf, char* strval, int intval)
 	        {
 		new_exp->Alloc = 0;
 		new_exp->String = new_exp->Types.StringBuf;
-		strcpy(new_exp->String,strval);
+		strtcpy(new_exp->String, strval, sizeof(new_exp->Types.StringBuf));
 		}
 	    }
 	else
@@ -947,8 +948,12 @@ st_internal_ParseGroup(pLxSession s, pStructInf inf, pParamObjects objlist)
 		    mssError(1,"ST","Internal representation exceeded");
 		    return -1;
 		    }
-		strncpy(subinf->Name, str, ST_NAME_STRLEN-1);
-		subinf->Name[ST_NAME_STRLEN-1] = 0;
+		if (strtcpy(subinf->Name, str, ST_NAME_STRLEN) < 0)
+		    {
+		    mssError(1,"ST","Failed to parse structure file: name '%s' exceeds %d characters", str, ST_NAME_STRLEN - 1);
+		    mlxNotePosition(s);
+		    return -1;
+		    }
 
 		/** If a subgroup, will have a type.  Check for it. **/
 		toktype = mlxNextToken(s);

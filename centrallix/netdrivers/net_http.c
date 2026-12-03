@@ -1407,7 +1407,7 @@ nht_i_ParsePostPayload(pNhtConn conn)
 	return payload;
 	}
     if (rval < 0)
-	strcpy(payload->mime_type,"application/octet-stream");
+	strtcpy(payload->mime_type, "application/octet-stream", sizeof(payload->mime_type));
 
     /* Generate a random name for the file. */
     while(1)
@@ -3298,7 +3298,7 @@ nhtInitialize()
 	NHT.AccCnt = 0;
 	NHT.RestrictToLocalhost = 0;
 	NHT.XFrameOptions = NHT_XFO_T_SAMEORIGIN;
-	strcpy(NHT.UploadTmpDir, "/var/tmp");
+	strtcpy(NHT.UploadTmpDir, "/var/tmp", sizeof(NHT.UploadTmpDir));
 	xaInit(&NHT.AllowedUploadDirs, 16);
 	xaInit(&NHT.AllowedUploadExts, 16);
 	NHT.CollectedConns = syCreateSem(0, 0);

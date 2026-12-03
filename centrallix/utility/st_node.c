@@ -13,6 +13,7 @@
 #include "obj.h"
 #include "st_node.h"
 #include "cxlib/magic.h"
+#include "cxlib/strtcpy.h"
 #include "cxlib/util.h"
 
 
@@ -20,7 +21,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -115,7 +116,14 @@ snReadNode(pObject obj)
 	    return NULL;
 	    }
 	node->OpenCnt = 0;
-	strcpy(node->NodePath,path);
+	if (strtcpy(node->NodePath, path, sizeof(node->NodePath)) < 0)
+	    {
+	    mssError(1,"SN","Failed to read node: path '%s' exceeds %d characters", path, (int)sizeof(node->NodePath) - 1);
+	    nmFree(node, sizeof(SnNode));
+	    stFreeInf(inf);
+	    obj_internal_PathPart(obj->Pathname,0,0);
+	    return NULL;
+	    }
 	node->Status = SN_NS_CLEAN;
 	xaInit(&(node->Opens),16);
 	node->Data = inf;
@@ -243,7 +251,16 @@ snNewNode(pObject obj, char* content_type)
 	new_node->Data = stCreateStruct(ptr,content_type);
 	new_node->Status = SN_NS_DIRTY;
 	xaInit(&(new_node->Opens),16);
-	strcpy(new_node->NodePath, path);
+	if (strtcpy(new_node->NodePath, path, sizeof(new_node->NodePath)) < 0)
+	    {
+	    mssError(1,"SN","Failed to create node: path '%s' exceeds %d characters", path, (int)sizeof(new_node->NodePath) - 1);
+	    if (new_node->Data != NULL)
+		stFreeInf(new_node->Data);
+	    xaDeInit(&(new_node->Opens));
+	    nmFree(new_node, sizeof(SnNode));
+	    obj_internal_PathPart(obj->Pathname,0,0);
+	    return NULL;
+	    }
 	new_node->OpenCnt = 0;
 	new_node->RevisionCnt = (SN_INF.MasterRevCnt++);
 	obj_internal_PathPart(obj->Pathname,0,0);

@@ -122,7 +122,7 @@ int htddRender(pHtSession s, pWgtrNode tree, int z) {
    if (wgtrGetPropertyValue(tree,"textcolor",DATA_T_STRING,POD(&ptr)) == 0) {
 	strtcpy(textcolor,ptr,sizeof(textcolor));
    } else {
-	strcpy(textcolor, "");
+	strtcpy(textcolor, "", sizeof(textcolor));
    }
 
    if (wgtrGetPropertyValue(tree,"fieldname",DATA_T_STRING,POD(&ptr)) == 0) {
@@ -388,8 +388,8 @@ int htddInitialize() {
    if (!drv) return -1;
 
    /** Fill in the structure. **/
-   strcpy(drv->Name,"DHTML Drop Down Widget Driver");
-   strcpy(drv->WidgetName,"dropdown");
+   strtcpy(drv->Name, "DHTML Drop Down Widget Driver", sizeof(drv->Name));
+   strtcpy(drv->WidgetName, "dropdown", sizeof(drv->WidgetName));
    drv->Render = htddRender;
    xaAddItem(&(drv->PseudoTypes), "dropdownitem");
 

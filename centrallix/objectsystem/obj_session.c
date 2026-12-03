@@ -8,6 +8,7 @@
 #include "cxlib/xarray.h"
 #include "cxlib/xhash.h"
 #include "cxlib/magic.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -61,10 +62,14 @@ objOpenSession(char* current_dir)
 	if (!this) return NULL;
 
 	/** Setup the session structure **/
+	if (strtcpy(this->CurrentDirectory, current_dir, sizeof(this->CurrentDirectory)) < 0)
+	    {
+	    mssError(1, "OSML", "Failed to open session: working directory '%s' exceeds %d characters", current_dir, (int)sizeof(this->CurrentDirectory) - 1);
+	    nmFree(this, sizeof(ObjSession));
+	    return NULL;
+	    }
 	xaInit(&(this->OpenObjects),16);
 	xaInit(&(this->OpenQueries),16);
-	strncpy(this->CurrentDirectory,current_dir,255);
-	this->CurrentDirectory[255]=0;
 	this->Trx = NULL;
 	this->Magic = MGK_OBJSESSION;
 	xhqInit(&(this->DirectoryCache), 256, 0, 509, obj_internal_DiscardDC, 0);
@@ -159,8 +164,8 @@ int
 objSetWD(pObjSession this, pObject wd)
     {
     ASSERTMAGIC(this, MGK_OBJSESSION);
-    if (!strcmp(wd->Pathname->Pathbuf,".")) strcpy(this->CurrentDirectory,"/");
-    else strcpy(this->CurrentDirectory, wd->Pathname->Pathbuf+1);
+    if (!strcmp(wd->Pathname->Pathbuf,".")) strtcpy(this->CurrentDirectory, "/", sizeof(this->CurrentDirectory));
+    else strtcpy(this->CurrentDirectory, wd->Pathname->Pathbuf+1, sizeof(this->CurrentDirectory));
     return 0;
     }
 

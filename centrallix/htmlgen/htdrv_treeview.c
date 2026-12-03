@@ -140,7 +140,7 @@ httreeRender(pHtSession s, pWgtrNode tree, int z)
 	strtcpy(name,ptr,sizeof(name));
 
 	/** Selected item background color **/
-	strcpy(selected_bg,"");
+	strtcpy(selected_bg, "", sizeof(selected_bg));
 	htrGetBackground(tree, "highlight", s->Capabilities.CSS2?1:0, selected_bg, sizeof(selected_bg));
 
 	/** Get foreground (text) color **/
@@ -250,8 +250,8 @@ httreeInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"HTML Treeview Widget Driver");
-	strcpy(drv->WidgetName,"treeview");
+	strtcpy(drv->Name, "HTML Treeview Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "treeview", sizeof(drv->WidgetName));
 	drv->Render = httreeRender;
 
 	/** Add the 'click item' event **/

@@ -9,6 +9,7 @@
 #include "obj.h"
 #include "expression.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -304,7 +305,7 @@ rootInitialize()
 	drv->GetNextMethod = NULL;
 	drv->ExecuteMethod = NULL;
 	drv->PresentationHints = NULL;
-	strcpy(drv->Name,"OSML RootNode Driver");
+	strtcpy(drv->Name, "OSML RootNode Driver", sizeof(drv->Name));
 
 	/** Set the root driver in the OSYS structure **/
 	OSYS.RootDriver = drv;

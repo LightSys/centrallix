@@ -12,6 +12,7 @@
 #include "expression.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/magic.h"
+#include "cxlib/strtcpy.h"
 #include <openssl/sha.h>
 #include <openssl/md5.h>
 
@@ -1130,7 +1131,7 @@ expSetString(pExpression this, char* str)
 	    else
 		return -1;
 	    }
-	strcpy(this->String, str);
+	strtcpy(this->String, str, this->Alloc ? n + 1 : sizeof(this->Types.StringBuf));
 
     return 0;
     }

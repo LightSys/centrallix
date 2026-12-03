@@ -305,8 +305,8 @@ int htosrcInitialize() {
    if (!drv) return -1;
 
    /** Fill in the structure. **/
-   strcpy(drv->Name,"DHTML OSRC Driver");
-   strcpy(drv->WidgetName,"osrc");
+   strtcpy(drv->Name, "DHTML OSRC Driver", sizeof(drv->Name));
+   strtcpy(drv->WidgetName, "osrc", sizeof(drv->WidgetName));
    drv->Render = htosrcRender;
 
    /** Add actions **/
