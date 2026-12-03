@@ -194,7 +194,7 @@ json_internal_ReadDoc(pObject obj)
 		}
 	    else
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Keep the cached copy. */
 		}
 	    }
 
@@ -211,7 +211,7 @@ json_internal_ReadDoc(pObject obj)
 	    err_mark = mssErrorMark();
 	    if (objGetAttrValue(obj->Prev, "last_modification", DATA_T_DATETIME, POD(&dt)) != 0)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Leave the modification time unset. */
 		dt = NULL;
 		}
 	    }

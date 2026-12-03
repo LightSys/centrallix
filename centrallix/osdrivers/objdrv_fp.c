@@ -903,7 +903,7 @@ fp_internal_FindIndices(pFpData inf, char* table_path)
 	    index_obj = fp_internal_GetOpenFile(inf, index_path, c);
 	    if (!index_obj)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this index. */
 		continue;
 		}
 	    idata = tdata->Indices[tdata->nIndices++] = 
@@ -1860,7 +1860,7 @@ fpQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 				objUnmanageQuery(inf->Obj->Session, qy->LLQuery2);
 			    else
 				{
-				mssClearErrorsTo(err_mark);
+				mssClearErrorsTo(err_mark); /* Fallback: Skip this entry. */
 				}
 			    }
 			}

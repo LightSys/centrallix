@@ -1158,7 +1158,7 @@ dbl_internal_FindDefinition(pDblData inf, pDblTableInf tdata)
 	    }
 
 	/** Not there.  Look in all DEF files in the DEF file directory (ack!) **/
-	mssClearErrorsTo(err_mark);
+	mssClearErrorsTo(err_mark); /* Fallback: Search the DEF directory. */
 	obj = objOpen(inf->Obj->Session, inf->Node->DefPath, O_RDONLY, 0600, "system/directory");
 	if (!obj) return -1;
 	qy = objOpenQuery(obj, "lower(right(:name, 4)) == '.def'", NULL, NULL, NULL, 0);
@@ -1178,7 +1178,7 @@ dbl_internal_FindDefinition(pDblData inf, pDblTableInf tdata)
 		return 0;
 		}
 	    objClose(subobj);
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Try the next DEF file. */
 	    }
 	objQueryClose(qy);
 	objClose(obj);

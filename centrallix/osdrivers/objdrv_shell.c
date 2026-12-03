@@ -449,7 +449,7 @@ shlOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Create a new node. */
 	    node = snNewNode(obj->Prev, usrtype);
 	    }
 

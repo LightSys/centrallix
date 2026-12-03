@@ -334,7 +334,7 @@ mysd_internal_GetConn(pMysdNode node)
 			{
 			mssWarn("MYSD", "could not update password for user [%s]: %s.",
 				username, mysql_error(&conn->Handle));
-			mssClearErrorsTo(err_mark);
+			mssClearErrorsTo(err_mark); /* Fallback: Keep the old password. */
 			}
 		    }
 		else
@@ -357,7 +357,7 @@ mysd_internal_GetConn(pMysdNode node)
 	    result = mysd_internal_RunQuery_conn(conn, node, "SELECT DEFAULT_CHARACTER_SET_NAME FROM information_schema.SCHEMATA  WHERE SCHEMA_NAME = '?'", node->Database);
 	    if (!result || result == MYSD_RUNQUERY_ERROR)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Use no collation. */
 		/** just set to all NULLs **/
 		strcpy(node->DatabaseCollation, "");
 		}
@@ -843,7 +843,7 @@ mysd_internal_GetTData(pMysdNode node, char* tablename)
 	    }
 	else
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Use no annotation. */
 	    }
 
     error:
@@ -2035,7 +2035,7 @@ mysd_internal_TreeToClause(pExpression tree, pMysdTable *tdata, pXString where_c
 		    else
 			{
 			mssWarn("MYSD", "could not evaluate constant convert(), passing it to MySQL instead");
-			mssClearErrorsTo(err_mark);
+			mssClearErrorsTo(err_mark); /* Fallback: Let MySQL evaluate it. */
 			}
 		    }
 

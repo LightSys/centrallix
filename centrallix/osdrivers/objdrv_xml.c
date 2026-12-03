@@ -501,7 +501,7 @@ xml_internal_ReadDoc(pObject obj)
 	    if (objGetAttrValue(obj->Prev, "last_modification", DATA_T_DATETIME, POD(&pDT)) == 0)
 		pCache->lastmod.Value = pDT->Value;
 	    else
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Leave the modification time unset. */
 	    strtcpy(pCache->Pathname, hash, sizeof(pCache->Pathname));
 	    pXHQElement tempItem = xhqAdd(&XML_INF.cache, pCache->Pathname, (void*)pCache, 0);
 	    if(!tempItem) return NULL;
@@ -525,7 +525,7 @@ xml_internal_ReadDoc(pObject obj)
 	    err_mark = mssErrorMark();
 	    int status = objGetAttrValue(obj->Prev, "content_charset", DATA_T_STRING, &contentCharset);
 	    if (status < 0)
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Use the default encoding. */
 	    if(contentCharset.String != NULL && status >= 0)
 		xmlSwitchEncoding(ctxt, xmlParseCharEncoding(contentCharset.String));
 	    
@@ -1169,7 +1169,7 @@ xmlGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 	    err_mark = mssErrorMark();
 	    if(objGetAttrValue(inf->Obj->Prev,"last_modification",DATA_T_DATETIME,val)==0)
 		return 0;
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Look it up in the XML document. */
 	    }
 
 	/** literal escape? **/

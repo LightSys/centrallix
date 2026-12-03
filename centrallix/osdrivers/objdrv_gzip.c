@@ -298,7 +298,7 @@ gzip_internal_ParseHeaders(pGzipData inf)
 	}
     else
 	{
-	mssClearErrorsTo(err_mark);
+	mssClearErrorsTo(err_mark); /* Fallback: Use the gzip header's date. */
 	i=inf->Header[4] | inf->Header[5]<<8 | inf->Header[6]<<16 | inf->Header[7]<<24;
 	/** use the reentrant version, incase we ever go to pthreads **/
 	if((ptime=gmtime_r(&i,&time)))

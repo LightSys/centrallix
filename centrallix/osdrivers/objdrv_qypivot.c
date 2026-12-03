@@ -439,7 +439,7 @@ qyp_internal_LoadDatum(pQypData inf, pObject source_subobj)
 		actual_type = objGetAttrType(source_subobj, inf->Node->ValueNames[i]);
 		if (actual_type < 0 || actual_type == DATA_T_UNAVAILABLE)
 		    {
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Try the next value field. */
 		    continue;
 		    }
 		if (given_type != DATA_T_UNAVAILABLE && actual_type != given_type)
@@ -449,7 +449,7 @@ qyp_internal_LoadDatum(pQypData inf, pObject source_subobj)
 		    }
 		if (objGetAttrValue(source_subobj, inf->Node->ValueNames[i], actual_type, &(one_datum->Data.Data)) != 0)
 		    {
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Try the next value field. */
 		    continue;
 		    }
 		one_datum->Data.DataType = actual_type;
@@ -1043,7 +1043,7 @@ qypOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Create a new node. */
 	    node = snNewNode(obj->Prev, usrtype);
 	    }
 

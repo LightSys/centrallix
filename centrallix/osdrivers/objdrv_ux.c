@@ -447,7 +447,7 @@ uxdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	    /** Ok, no existing node.  Try to make a new one. **/
 	    if (!snnode)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Create a new node. */
 		snnode = snNewNode(obj->Prev, usrtype);
 		}
 	    if (!snnode)

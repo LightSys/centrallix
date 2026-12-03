@@ -611,7 +611,7 @@ rpt_internal_GetBorderColor(pRptData inf, pStructInf config)
 	    || (color = prtLookupColor(ptr)) < 0
 	)   {
 	    /** Fall back to default color: Black. **/
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Use black borders. */
 	    return 0x000000;
 	    }
 
@@ -652,7 +652,7 @@ rpt_internal_GetBool(pRptData inf, pStructInf config, char* attr, int def, int n
     if (rpt_internal_GetValue(inf, config, attr, DATA_T_INTEGER, POD(&val), POD(&def), nval) < 0)
 	{
 	mssWarn("RPT", "invalid data for boolean '%s' on object '%s'; using default value.", attr, config->Name);
-	mssClearErrorsTo(err_mark);
+	mssClearErrorsTo(err_mark); /* Fallback: Use the default value. */
 	val = def;
 	}
     return val;
@@ -3245,7 +3245,7 @@ rpt_internal_GetMglColor(pRptChartContext ctx, pStructInf obj, char* attrname, c
 	    color = rpt_internal_MglColor(colorcode);
 	else
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Use the default color. */
 	    color = defval;
 	    }
 
@@ -5796,7 +5796,7 @@ rpt_internal_Generator(void* v)
 	ps = prtOpenSession(inf->DocumentFormat, fdWrite, inf->SlaveFD, PRT_OBJ_U_ALLOWBREAK);
 	if (!ps) 
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Use HTML output. */
 	    ps = prtOpenSession("text/html", fdWrite, inf->SlaveFD, PRT_OBJ_U_ALLOWBREAK);
 	    if (ps) strcpy(inf->DocumentFormat, "text/html");
 	    }

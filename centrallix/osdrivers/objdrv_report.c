@@ -2939,7 +2939,7 @@ rpt_internal_Generator(void* v)
 	ps = prtOpenSession(inf->ContentType, fdWrite, inf->SlaveFD, 0);
 	if (!ps) 
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Use HTML output. */
 	    ps = prtOpenSession("text/html", fdWrite, inf->SlaveFD, 0);
 	    if (ps) strcpy(inf->ContentType, "text/html");
 	    }

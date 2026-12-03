@@ -457,7 +457,7 @@ qyt_internal_ProcessPath(pObjSession s, pPathname path, pSnNode node, int subref
 			    err_mark = mssErrorMark();
 			    if (objGetQueryIdentityPath(test_qy, createpath, sizeof(createpath) - 2) < 0)
 				{
-				mssClearErrorsTo(err_mark);
+				mssClearErrorsTo(err_mark); /* Fallback: Disable creating new objects. */
 				createpath[0] = '\0';
 				}
 
@@ -572,7 +572,7 @@ qyt_internal_ProcessPath(pObjSession s, pPathname path, pSnNode node, int subref
 			    }
                         if (!test_obj && subref == path->nElements - 1 && (openflags & O_CREAT))
                             {
-			    mssClearErrorsTo(err_mark);
+			    mssClearErrorsTo(err_mark); /* Fallback: Create the object. */
                             test_obj = objOpen(s, inf->Pathname, O_RDWR | O_TRUNC | (openflags & (O_CREAT | OBJ_O_AUTONAME)), 0600, "system/file");
                             if (!test_obj)
 				{
@@ -766,7 +766,7 @@ qytOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Create a new node. */
 	    node = snNewNode(obj->Prev, usrtype);
 	    }
 
@@ -1378,7 +1378,7 @@ qytQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 		    if (!objname)
 			{
 			/** Object is somehow invalid -- force a go-around to next fetch **/
-			mssClearErrorsTo(err_mark);
+			mssClearErrorsTo(err_mark); /* Fallback: Skip this object. */
 			objClose(llobj);
 			llobj = NULL;
 			}
@@ -1568,19 +1568,19 @@ qytGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 	    rval = objGetAttrValue(inf->LLObj, attrname, datatype, val);
 	    if (rval != 0 && (!strcmp(attrname,"inner_type") || !strcmp(attrname,"content_type")) && datatype == DATA_T_STRING)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Use the default content type. */
 		val->String = "application/octet-stream";
 		return 0;
 		}
 	    if (rval != 0 && !strcmp(attrname,"outer_type") && datatype == DATA_T_STRING)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Use the default outer type. */
 		val->String = "system/object";
 		return 0;
 		}
 	    if (rval < 0 && !strcmp(attrname,"last_modification"))
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Report the value as null. */
 		return 1;
 		}
 	    return rval;

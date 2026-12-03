@@ -129,7 +129,7 @@ struct
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Create a new node. */
 	    node = snNewNode(node_path, usrtype);
 	    }
 

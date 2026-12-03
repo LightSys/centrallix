@@ -568,7 +568,7 @@ sybd_internal_GetConn(pSybdNode db_node)
 		    if (rval == CS_FAIL)
 			{
 			mssWarn("SYBD", "could not change default password for user '%s'.", user);
-			mssClearErrorsTo(err_mark);
+			mssClearErrorsTo(err_mark); /* Fallback: Keep the default password. */
 			break;
 			}
 		    if (rval == CS_END_RESULTS || restype == CS_CMD_DONE) break;
@@ -986,7 +986,7 @@ sybd_internal_MergeTypeHints(pStructInf type_inf, pObjPresentationHints hints, i
 		if ( (exp = expCompileExpression(ptr, tmplist, MLX_F_ICASE | MLX_F_FILENAMES, 0)) == NULL)
 		    {
 		    mssWarn("SYBD", "Error in constraint expression %s.", ptr);
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Skip the constraint hint. */
 		    }
 		else 
 		    {
@@ -1001,7 +1001,7 @@ sybd_internal_MergeTypeHints(pStructInf type_inf, pObjPresentationHints hints, i
 		if ( (exp = expCompileExpression(ptr, tmplist, MLX_F_ICASE | MLX_F_FILENAMES, 0)) == NULL)
 		    {
 		    mssWarn("SYBD", "Error in default expression %s.", ptr);
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Skip the default hint. */
 		    }
 		else 
 		    {
@@ -1016,7 +1016,7 @@ sybd_internal_MergeTypeHints(pStructInf type_inf, pObjPresentationHints hints, i
 		if ( (exp = expCompileExpression(ptr, tmplist, MLX_F_ICASE | MLX_F_FILENAMES, 0)) == NULL)
 		    {
 		    mssWarn("SYBD", "Error in min expression %s.", ptr);
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Skip the min hint. */
 		    }
 		else 
 		    {
@@ -1031,7 +1031,7 @@ sybd_internal_MergeTypeHints(pStructInf type_inf, pObjPresentationHints hints, i
 		if ( (exp = expCompileExpression(ptr, tmplist, MLX_F_ICASE | MLX_F_FILENAMES, 0)) == NULL)
 		    {
 		    mssWarn("SYBD", "Error in max expression %s.", ptr);
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Skip the max hint. */
 		    }
 		else 
 		    {
@@ -1556,7 +1556,7 @@ sybd_internal_GetTableInf(pSybdNode node, pSybdConn conn, char* table)
 	/** No annotation expression?  Set it to "" if not. **/
 	if (!tdata->RowAnnotExpr)
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Use an empty annotation. */
 	    tdata->ObjList = expCreateParamList();
 	    expAddParamToList(tdata->ObjList, NULL, NULL, 0);
 	    tdata->RowAnnotExpr = (pExpression)expCompileExpression("''", tdata->ObjList, MLX_F_ICASE | MLX_F_FILENAMES, 0);
@@ -2644,7 +2644,7 @@ sybdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 		}
 	    else if (!tdata && (obj->Mode & O_CREAT) && !(inf->TableSubPtr))
 	        {
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Create a new table. */
 
 		/** Create a new table, but we don't have the columns yet **/
 		if (!*oxt)
@@ -4677,7 +4677,7 @@ sybdSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
 			if (is_key)
 			    {
 			    mssWarn("SYBD", "could not retrieve primary key updated record.");
-			    mssClearErrorsTo(err_mark);
+			    mssClearErrorsTo(err_mark); /* Fallback: Keep the old row data. */
 			    }
 			else
 			    {

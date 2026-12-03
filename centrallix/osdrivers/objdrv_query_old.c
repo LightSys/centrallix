@@ -430,7 +430,7 @@ qy_internal_ProcessPath(pObjSession s, pPathname path, pSnNode node, int subref,
 			    }
                         if (!test_obj && subref == path->nElements - 1 && create)
                             {
-			    mssClearErrorsTo(err_mark);
+			    mssClearErrorsTo(err_mark); /* Fallback: Create the object. */
                             test_obj = objOpen(s, inf->Pathname, O_RDWR | O_CREAT | O_TRUNC, 0600, "system/file");
                             if (!test_obj) break;
 			    expModifyParam(objlist, NULL, test_obj);
@@ -540,7 +540,7 @@ qyOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* 
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Create a new node. */
 	    node = snNewNode(node_path, usrtype);
 	    }
 

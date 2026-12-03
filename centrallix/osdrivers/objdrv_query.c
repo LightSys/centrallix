@@ -497,7 +497,7 @@ qyOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* 
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Create a new node. */
 	    node = snNewNode(obj->Prev, usrtype);
 	    }
 
@@ -896,7 +896,7 @@ qyGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrxT
 		val->String = "system/void";
 	    else if (objGetAttrValue(inf->MultiQueryObject, attrname, DATA_T_STRING, val) != 0)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Use the default content type. */
 		val->String = "system/void";
 		}
 	    return 0;
