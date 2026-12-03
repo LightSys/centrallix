@@ -25,7 +25,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -1333,11 +1333,13 @@ htr_internal_GenInclude(pHtSession s, char* filename)
     char* slash;
     int rcnt;
     ObjData pod;
+    int err_mark;
 
 	/** Insert file directly? **/
 	c_param = stLookup_ne(s->Params, "ls__collapse_includes");
 	if (c_param && !strcasecmp(c_param->StrVal,"yes"))
 	    {
+	    err_mark = mssErrorMark();
 	    include_file = objOpen(s->ObjSession, filename, O_RDONLY, 0600, "application/x-javascript");
 	    if (include_file)
 		{
@@ -1350,10 +1352,15 @@ htr_internal_GenInclude(pHtSession s, char* filename)
 		htrQPrintf(s, "\n</script>\n");
 		return 0;
 		}
+	    else
+		{
+		mssClearErrorsTo(err_mark); /* Fallback: Generate an include statement. */
+		}
 	    }
 
 	/** Otherwise, just generate an include statement **/
 	buf[0] = '\0';
+	err_mark = mssErrorMark();
 	include_file = objOpen(s->ObjSession, filename, O_RDONLY, 0600, "application/x-javascript");
 	if (include_file)
 	    {
@@ -1361,7 +1368,15 @@ htr_internal_GenInclude(pHtSession s, char* filename)
 		{
 		snprintf(buf, sizeof(buf), "%lld", pod.DateTime->Value);
 		}
+	    else
+		{
+		mssClearErrorsTo(err_mark); /* Fallback: Include without a cache stamp. */
+		}
 	    objClose(include_file);
+	    }
+	else
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Include without a cache stamp. */
 	    }
 	strtcpy(path, filename, sizeof(path));
 	slash = strrchr(path, '/');
@@ -1659,6 +1674,7 @@ htrRender(void* stream, int (*stream_write)(void*, char*, int, int, int), pObjSe
     char* classname = NULL;
     int rval;
     pXString err_xs;
+    int err_mark;
 
 	/** What UA is on the other end of the connection? **/
 	agent = (char*)mssGetParam("User-Agent");
@@ -1798,6 +1814,7 @@ htrRender(void* stream, int (*stream_write)(void*, char*, int, int, int), pObjSe
 	  * underneath will be dependent upon what the widget
 	  * is. (eg. if the top widget is "widget/page", then the page
 	  * driver (defined somewhere in htdrv_page.c) will run) **/
+	err_mark = mssErrorMark();
 	rval = htrRenderWidget(s, tree, 10);
 
 	/** Assemble the various objects into a javascript widget tree **/
@@ -1829,6 +1846,7 @@ htrRender(void* stream, int (*stream_write)(void*, char*, int, int, int), pObjSe
 		htrQPrintf(s, "<html><head><title>Error</title></head><body bgcolor=\"white\"><h1>An Error occured while attempting to render this document</h1><br><pre>%STR&HTE</pre></body></html>\r\n", xsString(err_xs));
 		xsFree(err_xs);
 		}
+	    mssClearErrorsTo(err_mark); /* Fallback: Show the error page. */
 	    }
 	
 	/** Output the DOCTYPE for browsers supporting HTML 4.0 -- this will make them use HTML 4.0 Strict **/
