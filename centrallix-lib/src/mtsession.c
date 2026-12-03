@@ -735,6 +735,45 @@ mssClearError()
     }
 
 
+/*** mssErrorMark - returns a mark for the current error stack.  A caller
+ *** that handles the errors an attempt raises takes a mark before the
+ *** attempt and passes it to mssClearErrorsTo() afterward, removing only
+ *** those errors.
+ ***/
+int
+mssErrorMark()
+    {
+	/** Get session pointer. **/
+	if (thCurrent() == NULL) return 0;
+	pMtSession s = thGetParam(NULL, "mss");
+	if (s == NULL) return 0; /* No error stack. */
+
+    return s->ErrList.nItems;
+    }
+
+
+/*** mssClearErrorsTo - removes the errors raised since mssErrorMark()
+ *** returned the given mark, keeping the errors raised before it.
+ ***/
+void
+mssClearErrorsTo(int mark)
+    {
+	/** Get session pointer. **/
+	if (thCurrent() == NULL) return;
+	pMtSession s = thGetParam(NULL, "mss");
+	if (s == NULL) return; /* No errors to clear. */
+
+	/** Free the error strings above the mark, newest first. **/
+	while (s->ErrList.nItems > mark)
+	    {
+	    int last = s->ErrList.nItems - 1;
+	    void* item = xaGetItem(&s->ErrList, last);
+	    if (warnNeg(xaRemoveItem(&s->ErrList, last)) < 0) return;
+	    nmSysFree(item);
+	    }
+    }
+
+
 /*** mssPrintError - prints the current error stack out to the given file
  *** descriptor.  Error handling in this function is a bit strange because
  *** it's on the error handling path, so we can't call mssError().
