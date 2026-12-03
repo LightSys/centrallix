@@ -75,6 +75,7 @@ htpageRender(pHtSession s, pWgtrNode tree, int z)
     XArray endorsements;
     XArray contexts;
     int max_requests = 1;
+    int err_mark;
 
 	if(!((s->Capabilities.Dom0NS || s->Capabilities.Dom0IE || (s->Capabilities.Dom1HTML && s->Capabilities.Dom2Events)) && s->Capabilities.CSS1) )
 	    {
@@ -116,10 +117,11 @@ htpageRender(pHtSession s, pWgtrNode tree, int z)
 	show = htrGetBoolean(tree, "loadstatus", 0);
 
 	/** Initialize the html-related interface stuff **/
+	err_mark = mssErrorMark();
 	if (ifcHtmlInit(s, tree) < 0)
 	    {
 	    mssWarn("HTR", "Error Initializing Html Interface code...continuing, but things might not work for client.");
-	    mssClearError();
+	    mssClearErrorsTo(err_mark);
 	    }
 	
 	/** Auto-call startup and cleanup **/

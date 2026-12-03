@@ -29,7 +29,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2002 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -993,6 +993,7 @@ start(void* v)
     pLxSession cmdfile;
     int alloc;
     int t;
+    int err_mark;
 
         /** Initialize security subsystem **/
         cxssInitialize();
@@ -1071,7 +1072,9 @@ start(void* v)
 	if (*TESTPRT.OutputFile)
 	    {
 	    snprintf(sbuf,sizeof(sbuf),"output \"%s\"",TESTPRT.OutputFile);
+	    err_mark = mssErrorMark();
 	    testprt_process_cmd(s, sbuf);
+	    mssClearErrorsTo(err_mark);
 	    }
 
 	/** Interactive or batch mode? **/
@@ -1095,7 +1098,9 @@ start(void* v)
 			{
 			alloc = 0;
 			ptr = mlxStringVal(cmdfile, &alloc);
+			err_mark = mssErrorMark();
 			testprt_process_cmd(s, ptr);
+			mssClearErrorsTo(err_mark);
 			if (alloc) nmSysFree(ptr);
 			}
 		    mlxCloseSession(cmdfile);
@@ -1141,7 +1146,9 @@ start(void* v)
 		    break;
 		    }
 
+		err_mark = mssErrorMark();
 		testprt_process_cmd(s, inbuf);
+		mssClearErrorsTo(err_mark);
 		}
 	    }
 
