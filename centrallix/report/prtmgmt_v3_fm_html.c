@@ -1316,7 +1316,7 @@ prt_htmlfm_OutputURL(pPrtHTMLfmInf context, char* url)
 	/** Sign the URL, if allowed. **/
 	err_mark = mssErrorMark();
 	signed_url = cxssLinkSign(xsString(full_url));
-	if (signed_url == NULL) mssClearErrorsTo(err_mark);
+	if (signed_url == NULL) mssClearErrorsTo(err_mark); /* Fallback: Write the unsigned URL. */
 
 	/** Write the URL. **/
 	if (UNLIKELY(prt_htmlfm_OutputEncoded(context, xsString((signed_url != NULL) ? signed_url : full_url), -1) < 0)) goto end;

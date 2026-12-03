@@ -92,7 +92,7 @@ prtOpenSession(char* output_type, int (*write_fn)(), void* write_arg, int page_f
 		this->Formatter = f;
 		break;
 		}
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Probe the next formatter. */
 	    }
 
 	/** Error if no formatter liked the requested content type **/
