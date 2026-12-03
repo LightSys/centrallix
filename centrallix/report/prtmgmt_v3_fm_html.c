@@ -1297,6 +1297,7 @@ prt_htmlfm_OutputURL(pPrtHTMLfmInf context, char* url)
     pXString full_url = NULL;
     pXString signed_url = NULL;
     int rval = -1;
+    int err_mark;
 
 	/** Find the scheme, if there is one (RFC 3986 section 3.1). **/
 	const char* ch = url;
@@ -1313,7 +1314,9 @@ prt_htmlfm_OutputURL(pPrtHTMLfmInf context, char* url)
 	if (UNLIKELY(xsQPrintf(full_url, "%STR%STR", (!has_scheme && !is_relative) ? "https://" : "", url) < 0)) goto end;
 
 	/** Sign the URL, if allowed. **/
+	err_mark = mssErrorMark();
 	signed_url = cxssLinkSign(xsString(full_url));
+	if (signed_url == NULL) mssClearErrorsTo(err_mark);
 
 	/** Write the URL. **/
 	if (UNLIKELY(prt_htmlfm_OutputEncoded(context, xsString((signed_url != NULL) ? signed_url : full_url), -1) < 0)) goto end;
