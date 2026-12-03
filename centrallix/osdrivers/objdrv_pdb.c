@@ -2486,18 +2486,13 @@ datQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	    }
 
 	/** Build the filename. **/
-	ptr = memchr(obj->Pathname->Elements[obj->Pathname->nElements-1],'\0',256);
-	if ((ptr - obj->Pathname->Pathbuf) + 1 + strlen(filename) >= 255)
+	if (obj_internal_AddToPath(obj->Pathname, filename) < 0)
 	    {
-	    mssError(1,"DAT","Failed to fetch '%s': path too long", filename);
 	    if (inf->Pathname.OpenCtlBuf) nmSysFree(inf->Pathname.OpenCtlBuf);
 	    inf->Pathname.OpenCtlBuf = NULL;
 	    nmFree(inf,sizeof(DatData));
 	    return NULL;
 	    }
-	*(ptr++) = '/';
-	strcpy(ptr,filename);
-	obj->Pathname->Elements[obj->Pathname->nElements++] = ptr;
 	/*inf = datOpen(obj, mode & (~O_CREAT), NULL, "");*/
 
 	/** Fill out the remainder of the structure. **/
