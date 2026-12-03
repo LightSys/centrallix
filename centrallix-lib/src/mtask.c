@@ -674,6 +674,7 @@ mtInitialize(int flags, void (*start_fn)())
 	MTASK.CurrentThread->SecContext.SecParamDestructor = NULL;
 	MTASK.CurrentThread->Stack = NULL;
 	MTASK.CurrentThread->StackBottom = NULL;
+	MTASK.CurrentThread->WarnList = NULL;
 #ifdef USING_VALGRIND
 	MTASK.CurrentThread->ValgrindStackID = 0;
 #endif
@@ -1459,6 +1460,7 @@ thCreate(void (*start_fn)(), int priority, void* start_param)
 	memcpy(thr->SecContext.GroupList, MTASK.CurGroupList, MTASK.CurNGroups * sizeof(gid_t));
 	thr->Stack = NULL;
 	thr->StackBottom = NULL;
+	thr->WarnList = NULL;
 #ifdef USING_VALGRIND
 	thr->ValgrindStackID = 0;
 #endif
@@ -1576,14 +1578,21 @@ thYield()
     }
 
 
-/*** mt_internal_FreeErrList() - free a thread's error messages.
+/*** mt_internal_FreeMessages() - free a thread's error and warning messages.
  ***/
 static void
-mt_internal_FreeErrList(pThread thr)
+mt_internal_FreeMessages(pThread thr)
     {
 
 	xaClear(&thr->ErrList, (void*)nmSysFree, NULL);
 	xaDeInit(&thr->ErrList);
+	if (thr->WarnList != NULL)
+	    {
+	    while (xrqCount(thr->WarnList) > 0) nmSysFree(xrqDequeue(thr->WarnList));
+	    xrqDeInit(thr->WarnList);
+	    nmSysFree(thr->WarnList);
+	    thr->WarnList = NULL;
+	    }
 
     return;
     }
@@ -1632,7 +1641,7 @@ thExit()
 	MTASK.CurrentThread->SecContext.ThrParam = NULL;
 	if (old_param && MTASK.CurrentThread->SecContext.ThrParamUnLink)
 	    MTASK.CurrentThread->SecContext.ThrParamUnLink(old_param);
-	mt_internal_FreeErrList(MTASK.CurrentThread);
+	mt_internal_FreeMessages(MTASK.CurrentThread);
 
 #ifdef USING_VALGRIND
 	VALGRIND_STACK_DEREGISTER(MTASK.CurrentThread->ValgrindStackID);
@@ -1733,7 +1742,7 @@ thKill(pThread thr)
 	thr->SecContext.ThrParam = NULL;
 	if (old_param && thr->SecContext.ThrParamUnLink)
 	    thr->SecContext.ThrParamUnLink(old_param);
-	mt_internal_FreeErrList(thr);
+	mt_internal_FreeMessages(thr);
 
 #ifdef USING_VALGRIND
 	VALGRIND_STACK_DEREGISTER(thr->ValgrindStackID);

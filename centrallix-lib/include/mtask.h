@@ -49,8 +49,10 @@
 
 #ifdef CXLIB_INTERNAL
 #include "xarray.h"
+#include "xringqueue.h"
 #else
 #include "cxlib/xarray.h"
+#include "cxlib/xringqueue.h"
 #endif
 
 /** General **/
@@ -128,6 +130,7 @@ typedef struct _THR
     unsigned char*  Stack;			/* approx. stack start ptr */
     unsigned char*  StackBottom;		/* stack ptr at last entry into mtSched */
     XArray	ErrList;			/* nmSysMalloc'd error messages for mtsession */
+    pXRingQueue	WarnList;			/* nmSysMalloc'd recent warnings for mtsession, or NULL */
 #ifdef USING_VALGRIND
     unsigned int    ValgrindStackID;
 #endif

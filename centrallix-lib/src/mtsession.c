@@ -275,7 +275,6 @@ mssAuthenticate(char* username, char* password, int bypass_crypt)
     int found_user;
     gid_t grps[16];
     int n_grps;
-    pXRingQueue warn_list = NULL;
     pXHashTable params = NULL;
 
 	/** Allocate a new session structure. **/
@@ -379,16 +378,7 @@ mssAuthenticate(char* username, char* password, int bypass_crypt)
 	    goto end;
 	    }
 
-	/** Initialize the warning history and params. **/
-	if (xrqInit(&s->WarnList, MSS.WarnHistory + 1) < 0)
-	    {
-	    mssError(1, "MSS",
-		"Failed to allocate warning history of size %d for user '%s'.",
-		MSS.WarnHistory, username
-	    );
-	    goto end;
-	    }
-	warn_list = &(s->WarnList);
+	/** Initialize the params. **/
 	if (xhInit(&s->Params, 17, 0) < 0)
 	    {
 	    mssError(1, "MSS", "Failed to allocate session params for user '%s'.", username);
@@ -428,7 +418,6 @@ mssAuthenticate(char* username, char* password, int bypass_crypt)
 	if (rval != 0)
 	    {
 	    if (params != NULL) xhDeInit(params);
-	    if (warn_list != NULL) xrqDeInit(warn_list);
 	    if (s != NULL)
 		{
 		cxsecShred(s, sizeof(MtSession));
@@ -462,9 +451,7 @@ mssEndSession(pMtSession s)
 	    thSetUserID(NULL,0);
 	    }
 
-	/** Free the session info and warning list **/
-	while (xrqCount(&s->WarnList) > 0) nmSysFree(xrqDequeue(&s->WarnList));
-	xrqDeInit(&s->WarnList);
+	/** Free the session info **/
 	xhClear(&s->Params, NULL, NULL);
 	xhDeInit(&s->Params);
 	xaRemoveItem(&(MSS.Sessions),xaFindItem(&(MSS.Sessions),(void*)s));
@@ -531,9 +518,23 @@ mss_i_warn(char* module, char* file, int line, char* message, ...)
 	    }
 	va_end(args);
 
-	/** Only sessions store recent warnings, if history is enabled. **/
-	pMtSession s = (thCurrent() != NULL) ? thGetParam(NULL, "mss") : NULL;
+	/** Only threads with sessions store recent warnings, if history is enabled. **/
+	pThread thr = thCurrent();
+	pMtSession s = (thr != NULL) ? thGetParam(thr, "mss") : NULL;
 	if (s == NULL || MSS.WarnHistory == 0) goto end;
+
+	/** Allocate the thread's warning history on its first warning. **/
+	if (thr->WarnList == NULL)
+	    {
+	    pXRingQueue warn_list = warnNull(nmSysMalloc(sizeof(XRingQueue)));
+	    if (UNLIKELY(warn_list == NULL)) goto end;
+	    if (UNLIKELY(warnNeg(xrqInit(warn_list, MSS.WarnHistory + 1)) < 0))
+		{
+		nmSysFree(warn_list);
+		goto end;
+		}
+	    thr->WarnList = warn_list;
+	    }
 
 	/** Format the warning using an XString. **/
 	if (warnFail(xsInit(&warn_msg_xstring)) != 0) goto end;
@@ -548,11 +549,11 @@ mss_i_warn(char* module, char* file, int line, char* message, ...)
 	if (UNLIKELY(allocated_warn_msg == NULL)) goto end;
 
 	/** Drop the oldest warning when the list is full. **/
-	if (xrqCount(&s->WarnList) >= MSS.WarnHistory)
-	    nmSysFree(xrqDequeue(&s->WarnList));
+	if (xrqCount(thr->WarnList) >= MSS.WarnHistory)
+	    nmSysFree(xrqDequeue(thr->WarnList));
 
 	/** Store the warning. **/
-	if (warnNeg(xrqEnqueue(&s->WarnList, (void*)allocated_warn_msg)) < 0)
+	if (warnNeg(xrqEnqueue(thr->WarnList, (void*)allocated_warn_msg)) < 0)
 	    {
 	    nmSysFree(allocated_warn_msg);
 	    goto end;
@@ -791,13 +792,13 @@ mssStringError(pXString str)
 	    }
 
 	/** Print recent warnings, newest first to match the error stack. **/
-	n_warnings = xrqCount(&s->WarnList);
+	n_warnings = (thr->WarnList == NULL) ? 0 : xrqCount(thr->WarnList);
 	if (n_warnings > 0)
 	    {
 	    xsConcatenate(str, "Recent warnings:\r\n", -1);
 	    for(i=n_warnings-1;i>=0;i--)
 		{
-		xsConcatPrintf(str, "--- %s\r\n", (char*)xrqGetItem(&s->WarnList, i));
+		xsConcatPrintf(str, "--- %s\r\n", (char*)xrqGetItem(thr->WarnList, i));
 		}
 	    }
 
