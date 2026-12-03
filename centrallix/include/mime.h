@@ -134,11 +134,11 @@ int libmime_SetContentDisp(pMimeHeader msg, char *buf);
 int libmime_SetContentType(pMimeHeader msg, char *buf);
 void libmime_PrintEntityContent(pMimeHeader msg, pLxSession lex);
 int libmime_GetEntityContent(long start, long end, pLxSession lex);
-int libmime_ReadPart(pMimeData mdat, pMimeHeader msg, char* buffer, int maxcnt, int offset, int flags);
+int libmime_PartRead(pMimeData mdat, pMimeHeader msg, char* buffer, int maxcnt, int offset, int flags);
 
 /** mime_address.c **/
 int libmime_ParseAddressList(char *buf, pXArray xary);
-int libmime_ParseAddressGroup(char *buf, pEmailAddr addr);
+int libmime_HdrParseGroup(char *buf, pEmailAddr addr);
 int libmime_ParseAddress(char *buf, pEmailAddr addr);
 int libmime_ParseAddressElements(char *buf, pEmailAddr addr);
 
