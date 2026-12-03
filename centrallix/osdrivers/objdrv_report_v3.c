@@ -603,13 +603,15 @@ rpt_internal_GetBorderColor(pRptData inf, pStructInf config)
     {
     char* ptr;
     int color;
+    int err_mark;
 
 	/** Check for a valid 'border_color' value. **/
+	err_mark = mssErrorMark();
 	if (rpt_internal_GetString(inf, config, "border_color", &ptr, NULL, 0) < 0
 	    || (color = prtLookupColor(ptr)) < 0
 	)   {
 	    /** Fall back to default color: Black. **/
-	    mssClearError();
+	    mssClearErrorsTo(err_mark); /* Fallback: Use black borders. */
 	    return 0x000000;
 	    }
 
@@ -645,10 +647,12 @@ int
 rpt_internal_GetBool(pRptData inf, pStructInf config, char* attr, int def, int nval)
     {
     int val;
+    int err_mark;
+    err_mark = mssErrorMark();
     if (rpt_internal_GetValue(inf, config, attr, DATA_T_INTEGER, POD(&val), POD(&def), nval) < 0)
 	{
 	mssWarn("RPT", "invalid data for boolean '%s' on object '%s'; using default value.", attr, config->Name);
-	mssClearError();
+	mssClearErrorsTo(err_mark); /* Fallback: Use the default value. */
 	val = def;
 	}
     return val;
@@ -3233,12 +3237,17 @@ rpt_internal_GetMglColor(pRptChartContext ctx, pStructInf obj, char* attrname, c
     {
     int colorcode;
     char* color = NULL;
+    int err_mark;
 
+	err_mark = mssErrorMark();
 	rpt_internal_GetString(ctx->inf, obj, attrname, &color, NULL, nval);
 	if (color && (colorcode = prtLookupColor(color)) != -1)
 	    color = rpt_internal_MglColor(colorcode);
 	else
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Use the default color. */
 	    color = defval;
+	    }
 
     return color;
     }
@@ -5777,14 +5786,17 @@ rpt_internal_Generator(void* v)
     pRptData inf = (pRptData)v;
     pPrtSession ps;
     char *output_mime_type;
+    int err_mark;
 
     	/** Set this thread's name **/
 	thSetName(NULL,"Report Generator");
 
 	/** Open a print session **/
+	err_mark = mssErrorMark();
 	ps = prtOpenSession(inf->DocumentFormat, fdWrite, inf->SlaveFD, PRT_OBJ_U_ALLOWBREAK);
 	if (!ps) 
 	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Use HTML output. */
 	    ps = prtOpenSession("text/html", fdWrite, inf->SlaveFD, PRT_OBJ_U_ALLOWBREAK);
 	    if (ps) strcpy(inf->DocumentFormat, "text/html");
 	    }

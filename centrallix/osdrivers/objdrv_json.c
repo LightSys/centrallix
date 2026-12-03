@@ -24,7 +24,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2013 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -173,12 +173,14 @@ json_internal_ReadDoc(pObject obj)
     char *rbuf = NULL;
     int rcnt;
     int first_read;
+    int err_mark;
 
 	/** Already cached? **/
 	path = obj_internal_PathPart(obj->Pathname, 0, obj->SubPtr);
 	if ((cache_obj = (pJsonCacheObj)xhLookup(&JSON_INF.Cache, path)))
 	    {
 	    /** Found match in cache -- check modification time **/
+	    err_mark = mssErrorMark();
 	    if (objGetAttrValue(obj->Prev, "last_modification", DATA_T_DATETIME, POD(&dt)) == 0)
 		{
 		if (!cache_obj->JObj || (dt && dt->Value != cache_obj->LastModified.Value))
@@ -189,6 +191,10 @@ json_internal_ReadDoc(pObject obj)
 		    json_internal_CacheUnlink(cache_obj);
 		    cache_obj = NULL;
 		    }
+		}
+	    else
+		{
+		mssClearErrorsTo(err_mark); /* Fallback: Keep the cached copy. */
 		}
 	    }
 
@@ -202,8 +208,12 @@ json_internal_ReadDoc(pObject obj)
 	    cache_obj->LinkCnt = 1;
 	    strtcpy(cache_obj->Pathname, path, sizeof(cache_obj->Pathname));
 	    xhAdd(&JSON_INF.Cache, cache_obj->Pathname, (void*)cache_obj);
+	    err_mark = mssErrorMark();
 	    if (objGetAttrValue(obj->Prev, "last_modification", DATA_T_DATETIME, POD(&dt)) != 0)
+		{
+		mssClearErrorsTo(err_mark); /* Fallback: Leave the modification time unset. */
 		dt = NULL;
+		}
 	    }
 
 	/** Set modification date **/

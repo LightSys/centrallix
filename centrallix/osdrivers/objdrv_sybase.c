@@ -431,6 +431,7 @@ pSybdConn
 sybd_internal_GetConn(pSybdNode db_node)
     {
     int i,found_one,rval;
+    int err_mark;
     pSybdConn conn;
     CS_COMMAND* cmd;
     CS_INT restype = 0;
@@ -560,13 +561,14 @@ sybd_internal_GetConn(pSybdNode db_node)
 		    return NULL;
 		    }
 		snprintf(sbuf, sizeof(sbuf), "sp_password \"%s\", \"%s\"", db_node->DefaultPassword, pwd);
+		err_mark = mssErrorMark();
 		cmd = sybd_internal_Exec(conn, sbuf);
 		while((rval=ct_results(cmd, (CS_INT*)&restype)))
 		    {
 		    if (rval == CS_FAIL)
 			{
 			mssWarn("SYBD", "could not change default password for user '%s'.", user);
-			mssClearError();
+			mssClearErrorsTo(err_mark); /* Fallback: Keep the default password. */
 			break;
 			}
 		    if (rval == CS_END_RESULTS || restype == CS_CMD_DONE) break;
@@ -967,6 +969,7 @@ sybd_internal_MergeTypeHints(pStructInf type_inf, pObjPresentationHints hints, i
     pExpression exp;
     char* ptr;
     int t, i;
+    int err_mark;
 
 	t = sybd_internal_GetCxType(ut);
 	
@@ -979,10 +982,11 @@ sybd_internal_MergeTypeHints(pStructInf type_inf, pObjPresentationHints hints, i
 	    stAttrValue(stLookup(type_inf, "constraint"),NULL,&ptr,0);
 	    if (ptr) 
 		{
+		err_mark = mssErrorMark();
 		if ( (exp = expCompileExpression(ptr, tmplist, MLX_F_ICASE | MLX_F_FILENAMES, 0)) == NULL)
 		    {
 		    mssWarn("SYBD", "Error in constraint expression %s.", ptr);
-		    mssClearError();
+		    mssClearErrorsTo(err_mark); /* Fallback: Skip the constraint hint. */
 		    }
 		else 
 		    {
@@ -993,10 +997,11 @@ sybd_internal_MergeTypeHints(pStructInf type_inf, pObjPresentationHints hints, i
 	    stAttrValue(stLookup(type_inf, "default"),NULL,&ptr,0);
 	    if (ptr) 
 		{
+		err_mark = mssErrorMark();
 		if ( (exp = expCompileExpression(ptr, tmplist, MLX_F_ICASE | MLX_F_FILENAMES, 0)) == NULL)
 		    {
 		    mssWarn("SYBD", "Error in default expression %s.", ptr);
-		    mssClearError();
+		    mssClearErrorsTo(err_mark); /* Fallback: Skip the default hint. */
 		    }
 		else 
 		    {
@@ -1007,10 +1012,11 @@ sybd_internal_MergeTypeHints(pStructInf type_inf, pObjPresentationHints hints, i
 	    stAttrValue(stLookup(type_inf, "min"),NULL,&ptr,0);
 	    if (ptr) 
 		{
+		err_mark = mssErrorMark();
 		if ( (exp = expCompileExpression(ptr, tmplist, MLX_F_ICASE | MLX_F_FILENAMES, 0)) == NULL)
 		    {
 		    mssWarn("SYBD", "Error in min expression %s.", ptr);
-		    mssClearError();
+		    mssClearErrorsTo(err_mark); /* Fallback: Skip the min hint. */
 		    }
 		else 
 		    {
@@ -1021,10 +1027,11 @@ sybd_internal_MergeTypeHints(pStructInf type_inf, pObjPresentationHints hints, i
 	    stAttrValue(stLookup(type_inf, "max"),NULL,&ptr,0);
 	    if (ptr) 
 		{
+		err_mark = mssErrorMark();
 		if ( (exp = expCompileExpression(ptr, tmplist, MLX_F_ICASE | MLX_F_FILENAMES, 0)) == NULL)
 		    {
 		    mssWarn("SYBD", "Error in max expression %s.", ptr);
-		    mssClearError();
+		    mssClearErrorsTo(err_mark); /* Fallback: Skip the max hint. */
 		    }
 		else 
 		    {
@@ -1304,6 +1311,7 @@ sybd_internal_GetTableInf(pSybdNode node, pSybdConn conn, char* table)
     int l,i,col,find_col;
     CS_INT restype = 0;
     int n, t;
+    int err_mark;
     CS_COMMAND* cmd;
 
 	/** Valid table name check. **/
@@ -1514,6 +1522,7 @@ sybd_internal_GetTableInf(pSybdNode node, pSybdConn conn, char* table)
 	/** Next, get annotation information for the table and for its rows. **/
 	tdata->Annotation[0] = 0;
 	tdata->RowAnnotExpr = NULL;
+	err_mark = mssErrorMark();
 	if (*(node->AnnotTable))
 	    {
 	    snprintf(sbuf, sizeof(sbuf), "SELECT a,b,c FROM %s WHERE a = '%s'", node->AnnotTable, table);
@@ -1547,6 +1556,7 @@ sybd_internal_GetTableInf(pSybdNode node, pSybdConn conn, char* table)
 	/** No annotation expression?  Set it to "" if not. **/
 	if (!tdata->RowAnnotExpr)
 	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Use an empty annotation. */
 	    tdata->ObjList = expCreateParamList();
 	    expAddParamToList(tdata->ObjList, NULL, NULL, 0);
 	    tdata->RowAnnotExpr = (pExpression)expCompileExpression("''", tdata->ObjList, MLX_F_ICASE | MLX_F_FILENAMES, 0);
@@ -2575,6 +2585,7 @@ sybdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
     pSybdTableInf tdata;
     CS_COMMAND* cmd;
     char* ptr;
+    int err_mark;
 
 	/** Allocate the structure **/
 	inf = (pSybdData)nmMalloc(sizeof(SybdData));
@@ -2621,6 +2632,7 @@ sybdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 		nmFree(inf,sizeof(SybdData));
 		return NULL;
 		}
+	    err_mark = mssErrorMark();
 	    tdata = sybd_internal_GetTableInf(inf->Node, inf->SessionID, inf->TablePtr);
 	    inf->TData = tdata;
 	    if (!tdata && (!(obj->Mode & O_CREAT) || inf->TableSubPtr))
@@ -2632,6 +2644,8 @@ sybdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 		}
 	    else if (!tdata && (obj->Mode & O_CREAT) && !(inf->TableSubPtr))
 	        {
+		mssClearErrorsTo(err_mark); /* Fallback: Create a new table. */
+
 		/** Create a new table, but we don't have the columns yet **/
 		if (!*oxt)
 		    {
@@ -4440,6 +4454,7 @@ sybdSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
     pXString xs;
     char* ptr;
     CS_INT restype = 0;
+    int err_mark;
 
 	/** Choose the attr name **/
 	if (!strcmp(attrname,"name"))
@@ -4656,12 +4671,13 @@ sybdSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
 		     ** need to give feedback to the user on what other effects
 		     ** the update operation may have had.
 		     **/
+		    err_mark = mssErrorMark();
 		    if (sybd_internal_LookupRow(conn, inf) <= 0)
 			{
 			if (is_key)
 			    {
 			    mssWarn("SYBD", "could not retrieve primary key updated record.");
-			    mssClearError();
+			    mssClearErrorsTo(err_mark); /* Fallback: Keep the old row data. */
 			    }
 			else
 			    {

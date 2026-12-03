@@ -416,6 +416,7 @@ uxdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
     pPathname tmp_path = NULL;
     int basecnt, i, e, is_new_node = 0;
     pFile fd;
+    int err_mark;
 
 	/** Allocate the structure **/
 	inf = (pUxdData)nmMalloc(sizeof(UxdData));
@@ -434,6 +435,7 @@ uxdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	    {
 	    /** Already have a node?  Error if so, if user specified O_EXCL. **/
 	    /** Otherwise, unless O_EXCL, try reading the node first before creating **/
+	    err_mark = mssErrorMark();
 	    if (snnode && (obj->Mode & O_EXCL))
 	        {
 		nmFree(inf, sizeof(UxdData));
@@ -443,7 +445,11 @@ uxdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	    else if (!snnode && !(obj->Mode & O_EXCL)) snnode = snReadNode(obj->Prev);
 	    
 	    /** Ok, no existing node.  Try to make a new one. **/
-	    if (!snnode) snnode = snNewNode(obj->Prev, usrtype);
+	    if (!snnode)
+		{
+		mssClearErrorsTo(err_mark); /* Fallback: Create a new node. */
+		snnode = snNewNode(obj->Prev, usrtype);
+		}
 	    if (!snnode)
 	        {
 		nmFree(inf, sizeof(UxdData));

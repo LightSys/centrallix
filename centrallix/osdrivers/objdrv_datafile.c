@@ -1383,6 +1383,7 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
     pStructInf col_inf;
     int new_node = 0;
     pDatTableInf tdata = NULL;
+    int err_mark;
 
 	/** Determine the datafile and specfile names **/
 	strcpy(nodefile,filename);
@@ -1435,6 +1436,7 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 	    if (is_datafile)
 	        {
 		/** We do 'nodefile+1' to eliminate the pathinfo standard './' **/
+		err_mark = mssErrorMark();
 		context->SpecObj = objOpen(obj->Session, dn->SpecPath+1, O_RDWR, 0600, "system/filespec");
 		if (!context->SpecObj)
 		    {
@@ -1448,6 +1450,7 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 			nmFree(dn,sizeof(DatNode));
 			return NULL;
 			}
+		    mssClearErrorsTo(err_mark); /* Fallback: Read columns from the header row. */
 		    dn->Flags |= DAT_NODE_F_HDRROW | DAT_NODE_F_ROWIDKEY;
 		    dn->Type = DAT_NODE_T_CSV;
 		    dat_csv_OpenNode(dn);
