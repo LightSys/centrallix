@@ -1641,7 +1641,7 @@ start(void* v)
 	    {
 	    err_mark = mssErrorMark();
 	    rval = testobj_do_cmd(s, TESTOBJ.Command, 1, NULL);
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Report and continue with the command file. */
 	    }
 
 	/** Command file provided? **/
@@ -1664,7 +1664,7 @@ start(void* v)
 			{
 			err_mark = mssErrorMark();
 			rval = testobj_do_cmd(s, ptr, 1, input_lx);
-			mssClearErrorsTo(err_mark);
+			mssClearErrorsTo(err_mark); /* Fallback: Report and read the next command. */
 			nmSysFree(ptr);
 			if (rval == 1) break;
 			}
@@ -1710,7 +1710,7 @@ start(void* v)
 
 	    err_mark = mssErrorMark();
 	    rval = testobj_do_cmd(s, inbuf, 0, NULL);
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Report and read the next command. */
 	    if (rval == 1) break;
 	    }
 

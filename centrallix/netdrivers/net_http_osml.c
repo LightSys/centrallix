@@ -197,7 +197,7 @@ nht_i_WriteOneAttr(pObject obj, pNhtConn conn, handle_t tgt, char* attrname)
 	err_mark = mssErrorMark();
 	rval = objGetAttrValue(obj,attrname,type,&od);
 	if (rval < 0)
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Send the attribute with error status. */
 	if (rval != 0) 
 	    dptr = "";
 	else if (type == DATA_T_INTEGER || type == DATA_T_DOUBLE) 
@@ -1063,7 +1063,7 @@ nht_i_OSML(pNhtConn conn, pObject target_obj, char* request, pStruct req_inf, pN
 				    retval=objSetAttrValue(obj,subinf->Name,DATA_T_STRING,POD(&strval));
 				    if (retval < 0 && *strval && strspn(strval, "0123456789-") == strlen(strval) && strchr(strval+1, '-') == NULL)
 					{
-					mssClearErrorsTo(err_mark);
+					mssClearErrorsTo(err_mark); /* Fallback: Retry as an integer. */
 					n = objDataToInteger(DATA_T_STRING, strval, NULL);
 					retval=objSetAttrValue(obj,subinf->Name,DATA_T_INTEGER,POD(&n));
 					}
@@ -1179,7 +1179,7 @@ nht_i_OSML(pNhtConn conn, pObject target_obj, char* request, pStruct req_inf, pN
 			    }
 			else if (!reopen_success)
 			    {
-			    mssClearErrorsTo(err_mark);
+			    mssClearErrorsTo(err_mark); /* Fallback: Keep the original object. */
 			    }
 			}
 

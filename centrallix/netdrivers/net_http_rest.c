@@ -244,7 +244,7 @@ nht_i_RestWriteAttr(pNhtConn conn, pObject obj, char* attrname, nhtResAttrs_t re
 	    /** Basic form **/
 	    err = nht_i_RestWriteAttrValue(conn, obj, attrname, data_type);
 	    if (err < 0)
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Send a null value. */
 	    }
 	else
 	    {
@@ -255,7 +255,7 @@ nht_i_RestWriteAttr(pNhtConn conn, pObject obj, char* attrname, nhtResAttrs_t re
 	    if (err < 0)
 		{
 		nht_i_WriteConn(conn, ", \"e\":\"error\"", -1, 0);
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Send a null value marked as an error. */
 		}
 	    hints = objPresentationHints(obj, attrname);
 	    if (hints)
@@ -423,7 +423,7 @@ nht_i_RestGetCollection(pNhtConn conn, pObject obj, nhtResType_t res_type, nhtRe
 		    err_mark = mssErrorMark();
 		    if (objGetAttrValue(subobj, "inner_type", DATA_T_STRING, POD(&objtype)) != 0)
 			{
-			mssClearErrorsTo(err_mark);
+			mssClearErrorsTo(err_mark); /* Fallback: Use system/void as the type. */
 			objtype = "system/void";
 			}
 		    if (levels <= 1)
@@ -514,7 +514,7 @@ nht_i_RestGet(pNhtConn conn, pStruct url_inf, pObject obj)
 	    strtcpy(mime_type, ptr, sizeof(mime_type));
 	else
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Use system/void as the type. */
 	    strcpy(mime_type, "system/void");
 	    }
 
@@ -686,7 +686,7 @@ nht_i_RestSetOneAttr(pObject obj, char* attrname, struct json_object* j_attr_obj
 	    t = objGetAttrType(obj, attrname);
 	    if (t <= 0)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this attribute. */
 		return 0;
 		}
 	    rval = objSetAttrValue(obj, attrname, t, NULL);

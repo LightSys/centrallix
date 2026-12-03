@@ -121,7 +121,7 @@ htpageRender(pHtSession s, pWgtrNode tree, int z)
 	if (ifcHtmlInit(s, tree) < 0)
 	    {
 	    mssWarn("HTR", "Error Initializing Html Interface code...continuing, but things might not work for client.");
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Continue without the interface code. */
 	    }
 	
 	/** Auto-call startup and cleanup **/

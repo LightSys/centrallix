@@ -1354,7 +1354,7 @@ htr_internal_GenInclude(pHtSession s, char* filename)
 		}
 	    else
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Generate an include statement. */
 		}
 	    }
 
@@ -1370,13 +1370,13 @@ htr_internal_GenInclude(pHtSession s, char* filename)
 		}
 	    else
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Include without a cache stamp. */
 		}
 	    objClose(include_file);
 	    }
 	else
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Include without a cache stamp. */
 	    }
 	strtcpy(path, filename, sizeof(path));
 	slash = strrchr(path, '/');
@@ -1846,7 +1846,7 @@ htrRender(void* stream, int (*stream_write)(void*, char*, int, int, int), pObjSe
 		htrQPrintf(s, "<html><head><title>Error</title></head><body bgcolor=\"white\"><h1>An Error occured while attempting to render this document</h1><br><pre>%STR&HTE</pre></body></html>\r\n", xsString(err_xs));
 		xsFree(err_xs);
 		}
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Show the error page. */
 	    }
 	
 	/** Output the DOCTYPE for browsers supporting HTML 4.0 -- this will make them use HTML 4.0 Strict **/

@@ -1074,7 +1074,7 @@ start(void* v)
 	    snprintf(sbuf,sizeof(sbuf),"output \"%s\"",TESTPRT.OutputFile);
 	    err_mark = mssErrorMark();
 	    testprt_process_cmd(s, sbuf);
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Report and continue with the commands. */
 	    }
 
 	/** Interactive or batch mode? **/
@@ -1100,7 +1100,7 @@ start(void* v)
 			ptr = mlxStringVal(cmdfile, &alloc);
 			err_mark = mssErrorMark();
 			testprt_process_cmd(s, ptr);
-			mssClearErrorsTo(err_mark);
+			mssClearErrorsTo(err_mark); /* Fallback: Report and read the next command. */
 			if (alloc) nmSysFree(ptr);
 			}
 		    mlxCloseSession(cmdfile);
@@ -1148,7 +1148,7 @@ start(void* v)
 
 		err_mark = mssErrorMark();
 		testprt_process_cmd(s, inbuf);
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Report and read the next command. */
 		}
 	    }
 

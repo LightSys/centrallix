@@ -194,7 +194,7 @@ cx_internal_LoadModules(char* type)
 		dlclose(moduledata->dlhandle);
 		nmFree(moduledata, sizeof(CxModule));
 		mssWarn("CX", "Module '%s' load failed.",modpath);
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this module. */
 		if (!CxGlobals.QuietInit) printf("mod: %s %s failed\n", modtype, one_module->Name);
 		continue;
 		}
@@ -798,7 +798,7 @@ cxLinkSigningSetup(pStructInf my_config)
 	    if (cxssLinkInitialize((unsigned char*)key, strlen(key), sites) < 0)
 		{
 		mssWarn("CX", "Link signing initialization failed, disabling link signing.");
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Disable link signing. */
 		}
 	    }
 
