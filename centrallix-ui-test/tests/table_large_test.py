@@ -8,7 +8,7 @@
 #   chrome_binary  - Chrome/Chromium binary to drive.
 #   chromedriver   - chromedriver path (skips ChromeDriverManager).
 #   headless       - true to run without a visible browser window.
-#   destructive    - true to run tests that change data (7, 12, 16, 18).  Each
+#   destructive    - true to run tests that change data (7, 12, 16, 18, 28, 29).  Each
 #                    one undoes its change through the UI.  If one stops
 #                    partway, stop the server, run
 #                    centrallix-os/tests/ui/table_large/gen_table_large_csv.py,
@@ -1208,6 +1208,107 @@ class Suite:
         self.check_new_set(s, 27, "after ChangeSource", "Row 0001")
         self.check(s, 27, "after ChangeSource: current record is 1", s.js("t.osrc.CurrentRecord") == 1, "CurrentRecord=%s" % s.js("t.osrc.CurrentRecord"))
 
+    def insert_sorting_last(self, s, rid, name):
+        """At the top, with newrow_position start: create a record that sorts after all others."""
+        s.js("(t.newrow_pos = 'start', 0)")
+        s.click_button("new_btn")
+        s.settle()
+        for eb, text in (("id_eb", str(rid)), ("name_eb", name), ("amount_eb", "5")):
+            self.type_into(s, eb, text)
+        s.click_button("save_btn")
+        s.settle(30)
+        return s.js("__tl.replicaValue(t.osrc, 1, 'Name')") == name
+
+    def delete_by_last(self, s, name):
+        """Go to the last record (where a record sorting last ends up) and delete it if it is ours."""
+        s.click_button("last_btn")
+        s.settle(60)
+        self.delete_created(s, name)
+
+    def check_walk(self, s, test_no, label, rid):
+        s.click_button("first_btn")
+        s.settle(60)
+        counts = self.collect_ids(s)
+        dupes = sorted([k for k, c in counts.items() if c > 1])
+        missing = [i for i in range(1, TOTAL_ROWS + 1) if str(i) not in counts]
+        self.check(s, test_no, label + ": no repeated records", not dupes, "repeated: %s" % dupes[:20])
+        self.check(s, test_no, label + ": no skipped records", not missing, "missing Ids: %s" % missing[:20])
+        self.check(s, test_no, label + ": created record shown once", counts.get(str(rid)) == 1, "count=%s" % counts.get(str(rid)))
+
+    def test28(self):
+        reporter.add_test(28, "Jumps after a local insert keep the rows consistent")
+        if not self.destructive_ok(28):
+            return
+        cases = (
+            ("MoveToRecord", 2001, lambda s: s.js("(setTimeout(function(){ t.osrc.MoveToRecord(500, t); }, 0), 0)")),
+            ("thumb jump", 2002, lambda s: s.js("(t.ThumbScroll(0.5), 0)")),
+            ("Last", 2003, lambda s: s.click_button("last_btn")),
+            )
+        for label, rid, jump in cases:
+            name = "Sorts Last %d" % rid
+            s = self.session()
+            try:
+                self.check(s, 28, label + ": record inserted at slot 1", self.insert_sorting_last(s, rid, name))
+                jump(s)
+                self.check_settled(s, 28, "after " + label, timeout=60)
+                self.check_invariants(s, 28, "invariants after " + label)
+                if label == "thumb jump":
+                    cur = s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')")
+                    self.check(s, 28, label + ": current record unchanged", cur == name, "current record is %s" % cur)
+                self.check_walk(s, 28, label, rid)
+            finally:
+                s.settle()
+                self.delete_by_last(s, name)
+
+    def test29(self):
+        reporter.add_test(29, "A retried save keeps the new row's position")
+        if not self.destructive_ok(29):
+            return
+        s = self.session(DETAIL_APP)
+        self.check(s, 29, "wheel to record ~100", s.scroll_to_record(100))
+        sel = s.middle_visible_row()
+        s.click_row(sel)
+        s.settle()
+        s.click_button("new_btn")
+        s.settle()
+        slot = s.js("t.newrow_slot")
+        ph = self.placeholder(s)
+        self.check(s, 29, "placeholder shown after the selected row", ph is not None and slot == sel + 1, "slot=%s selected=%s" % (slot, sel))
+        self.type_into(s, "name_eb", "Retry Row")
+        self.type_into(s, "amount_eb", "5")
+
+        # Make the first create fail through the osrc's own failure path.
+        s.d.execute_script("""var o = wgtrFind('osrc'), od = o.DoRequest; window.__failed_once = false;
+            o.DoRequest = function(cmd, url, params, cb) {
+                if (cmd == 'create' && !window.__failed_once) {
+                    window.__failed_once = true;
+                    var pl = window.pg_links; window.pg_links = function() { return [{target:'ERR'}]; };
+                    try { cb.call(this); } finally { window.pg_links = pl; }
+                    return;
+                }
+                return od.apply(this, arguments);
+            };""")
+        s.click_button("save_btn")
+        s.settle(30)
+        self.check(s, 29, "first save failed", s.d.execute_script("return window.__failed_once"))
+        self.check(s, 29, "placeholder still shown after the failure", s.js("t.newrow_slot") == slot and self.placeholder(s) is not None)
+        try:
+            s.click_button("save_btn")
+            self.check_settled(s, 29, "after the retried Save", timeout=30)
+            vp = s.viewport()
+            created = [r for r in vp if r["name"] == "Retry Row"]
+            self.check(s, 29, "created record visible", len(created) == 1, [r["name"] for r in vp])
+            if created and ph:
+                self.check(s, 29, "created record is where the placeholder was", created[0]["rownum"] == slot and abs(created[0]["page_y"] - ph["page_y"]) <= 2,
+                           "placeholder slot %s y %s, record row %s y %s" % (slot, ph["page_y"], created[0]["rownum"], created[0]["page_y"]))
+        finally:
+            s.settle()
+            if s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')") == "Retry Row":
+                s.click_button("delete_btn")
+                s.settle(30)
+            else:
+                self.delete_by_last(s, "Retry Row")
+
     def stress_step(self, s, rng):
         kinds = ["wheel", "wheel", "wheel", "bigwheel", "drag", "click", "first", "last", "prev", "next", "refresh", "newcancel"]
         exclude = self.config.get("stress_exclude") or []
@@ -1245,7 +1346,7 @@ class Suite:
 
     def run(self):
         only = self.config.get("only")
-        tests = [getattr(self, "test%d" % i) for i in range(1, 28) if not only or i in only]
+        tests = [getattr(self, "test%d" % i) for i in range(1, 30) if not only or i in only]
         try:
             if not self.data_is_clean(self.session()):
                 print("Test data is not in its generated state.  Stop the server, run")
