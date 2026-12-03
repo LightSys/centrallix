@@ -3185,6 +3185,7 @@ rptRead(void* inf_v, char* buffer, int maxcnt, int offset, int flags, pObjTrxTre
 	rcnt = fdRead(inf->MasterFD, buffer, maxcnt, offset, flags);
 	if (rcnt <= 0 && (inf->Flags & RPT_F_ERROR))
 	    {
+	    mssError(1, "RPT", "Failed to generate report '%s'.", inf->Obj->Pathname->Pathbuf);
 	    return -1;
 	    }
 

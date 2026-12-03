@@ -275,8 +275,6 @@ mssAuthenticate(char* username, char* password, int bypass_crypt)
     int found_user;
     gid_t grps[16];
     int n_grps;
-    pXArray err_list = NULL;
-    pXRingQueue warn_list = NULL;
     pXHashTable params = NULL;
 
 	/** Allocate a new session structure. **/
@@ -380,22 +378,7 @@ mssAuthenticate(char* username, char* password, int bypass_crypt)
 	    goto end;
 	    }
 
-	/** Initialize the error info **/
-	if (xaInit(&(s->ErrList), 16) < 0)
-	    {
-	    mssError(1, "MSS", "Failed to allocate error list for user '%s'.", username);
-	    goto end;
-	    }
-	err_list = &(s->ErrList);
-	if (xrqInit(&s->WarnList, MSS.WarnHistory + 1) < 0)
-	    {
-	    mssError(1, "MSS",
-		"Failed to allocate warning history of size %d for user '%s'.",
-		MSS.WarnHistory, username
-	    );
-	    goto end;
-	    }
-	warn_list = &(s->WarnList);
+	/** Initialize the params. **/
 	if (xhInit(&s->Params, 17, 0) < 0)
 	    {
 	    mssError(1, "MSS", "Failed to allocate session params for user '%s'.", username);
@@ -435,8 +418,6 @@ mssAuthenticate(char* username, char* password, int bypass_crypt)
 	if (rval != 0)
 	    {
 	    if (params != NULL) xhDeInit(params);
-	    if (warn_list != NULL) xrqDeInit(warn_list);
-	    if (err_list != NULL) xaDeInit(err_list);
 	    if (s != NULL)
 		{
 		cxsecShred(s, sizeof(MtSession));
@@ -453,7 +434,6 @@ mssAuthenticate(char* username, char* password, int bypass_crypt)
 int 
 mssEndSession(pMtSession s)
     {
-    int i;
     pMtSession cur_s;
 
 	/** Get session info. **/
@@ -471,13 +451,9 @@ mssEndSession(pMtSession s)
 	    thSetUserID(NULL,0);
 	    }
 
-	/** Free the session info, error list, and warning list **/
-	for(i=0;i<s->ErrList.nItems;i++) nmSysFree(s->ErrList.Items[i]);
-	while (xrqCount(&s->WarnList) > 0) nmSysFree(xrqDequeue(&s->WarnList));
-	xrqDeInit(&s->WarnList);
+	/** Free the session info **/
 	xhClear(&s->Params, NULL, NULL);
 	xhDeInit(&s->Params);
-	xaDeInit(&(s->ErrList));
 	xaRemoveItem(&(MSS.Sessions),xaFindItem(&(MSS.Sessions),(void*)s));
 	cxsecShred(s, sizeof(MtSession));
 	nmFree(s,sizeof(MtSession));
@@ -542,9 +518,23 @@ mss_i_warn(char* module, char* file, int line, char* message, ...)
 	    }
 	va_end(args);
 
-	/** Only sessions store recent warnings, if history is enabled. **/
-	pMtSession s = (thCurrent() != NULL) ? thGetParam(NULL, "mss") : NULL;
+	/** Only threads with sessions store recent warnings, if history is enabled. **/
+	pThread thr = thCurrent();
+	pMtSession s = (thr != NULL) ? thGetParam(thr, "mss") : NULL;
 	if (s == NULL || MSS.WarnHistory == 0) goto end;
+
+	/** Allocate the thread's warning history on its first warning. **/
+	if (thr->WarnList == NULL)
+	    {
+	    pXRingQueue warn_list = warnNull(nmSysMalloc(sizeof(XRingQueue)));
+	    if (UNLIKELY(warn_list == NULL)) goto end;
+	    if (UNLIKELY(warnNeg(xrqInit(warn_list, MSS.WarnHistory + 1)) < 0))
+		{
+		nmSysFree(warn_list);
+		goto end;
+		}
+	    thr->WarnList = warn_list;
+	    }
 
 	/** Format the warning using an XString. **/
 	if (warnFail(xsInit(&warn_msg_xstring)) != 0) goto end;
@@ -559,11 +549,11 @@ mss_i_warn(char* module, char* file, int line, char* message, ...)
 	if (UNLIKELY(allocated_warn_msg == NULL)) goto end;
 
 	/** Drop the oldest warning when the list is full. **/
-	if (xrqCount(&s->WarnList) >= MSS.WarnHistory)
-	    nmSysFree(xrqDequeue(&s->WarnList));
+	if (xrqCount(thr->WarnList) >= MSS.WarnHistory)
+	    nmSysFree(xrqDequeue(thr->WarnList));
 
 	/** Store the warning. **/
-	if (warnNeg(xrqEnqueue(&s->WarnList, (void*)allocated_warn_msg)) < 0)
+	if (warnNeg(xrqEnqueue(thr->WarnList, (void*)allocated_warn_msg)) < 0)
 	    {
 	    nmSysFree(allocated_warn_msg);
 	    goto end;
@@ -664,7 +654,8 @@ mss_i_error(int clr, char* module, char* file, int line, char* message, ...)
 	    }
 
 	/** Get current session (returns NULL if running outside session context). **/
-	pMtSession s = thGetParam(NULL, "mss");
+	pThread thr = thCurrent();
+	pMtSession s = (thr != NULL) ? thGetParam(thr, "mss") : NULL;
 	const bool log_error = (s == NULL || MSS.LogAllErrors);
 
 	/** Use standard logging without a session context, if needed. **/
@@ -685,7 +676,7 @@ mss_i_error(int clr, char* module, char* file, int line, char* message, ...)
 		}
 	    }
 
-	/** If a session is available, try to add the error to the error list. **/
+	/** If a session is available, try to add the error to the thread's error list. **/
 	if (s != NULL)
 	    {
 	    /** Clear the error context, if requested. **/
@@ -700,9 +691,9 @@ mss_i_error(int clr, char* module, char* file, int line, char* message, ...)
 		}
 
 	    /** Store the error. **/
-	    if (warnNeg(xaAddItem(&(s->ErrList), (void*)allocated_err_msg)) < 0)
+	    if (warnNeg(xaAddItem(&thr->ErrList, (void*)allocated_err_msg)) < 0)
 		{
-		fprintf(stderr, "Warning: Failed to add error message to session error list: %s\n", err_msg);
+		fprintf(stderr, "Warning: Failed to add error message to thread error list: %s\n", err_msg);
 		nmSysFree(allocated_err_msg);
 		goto end; /* Give up. */
 		}
@@ -720,18 +711,18 @@ mss_i_error(int clr, char* module, char* file, int line, char* message, ...)
     }
 
 
-/*** mssClearError - removes all error messages from the current error
- *** stack.
+/*** mssClearError - removes all error messages from the current thread's
+ *** error stack.
  ***/
 void
 mssClearError()
     {
-	/** Get session pointer. **/
-	pMtSession s = thGetParam(NULL, "mss");
-	if (s == NULL) return; /* No errors to clear. */
+	/** Get the thread's error list. **/
+	pThread thr = thCurrent();
+	if (thr == NULL) return; /* No thread, so no error stack. */
 
 	/** Free all error strings in the error list/error stack. **/
-	warnFail(xaClear(&s->ErrList, (void*)nmSysFree, NULL));
+	warnFail(xaClear(&thr->ErrList, (void*)nmSysFree, NULL));
     }
 
 
@@ -772,8 +763,8 @@ mssPrintError(pFile fd)
     }
 
 
-/*** mssStringError - copies the current error information into a newly
- *** allocated string.
+/*** mssStringError - copies the current thread's error information into
+ *** a newly allocated string.
  ***/
 int
 mssStringError(pXString str)
@@ -781,26 +772,33 @@ mssStringError(pXString str)
     int i;
     int n_warnings;
     pMtSession s;
+    pThread thr;
+    pXArray errs;
+    int n_errors;
 
 	/** Get session. **/
-	s = (pMtSession)thGetParam(NULL,"mss");
+	thr = thCurrent();
+	if (!thr) return -1;
+	s = (pMtSession)thGetParam(thr,"mss");
 	if (!s) return -1;
 
 	/** Print the error stack. **/
+	errs = &thr->ErrList;
+	n_errors = errs->nItems;
 	xsConcatPrintf(str, "ERROR - Session By Username [%s]\r\n", s->UserName);
-	for(i=s->ErrList.nItems-1;i>=0;i--)
+	for(i=n_errors-1;i>=0;i--)
 	    {
-	    xsConcatPrintf(str, "--- %s\r\n", (char*)(s->ErrList.Items[i]));
+	    xsConcatPrintf(str, "--- %s\r\n", (char*)(errs->Items[i]));
 	    }
 
 	/** Print recent warnings, newest first to match the error stack. **/
-	n_warnings = xrqCount(&s->WarnList);
+	n_warnings = (thr->WarnList == NULL) ? 0 : xrqCount(thr->WarnList);
 	if (n_warnings > 0)
 	    {
 	    xsConcatenate(str, "Recent warnings:\r\n", -1);
 	    for(i=n_warnings-1;i>=0;i--)
 		{
-		xsConcatPrintf(str, "--- %s\r\n", (char*)xrqGetItem(&s->WarnList, i));
+		xsConcatPrintf(str, "--- %s\r\n", (char*)xrqGetItem(thr->WarnList, i));
 		}
 	    }
 
@@ -808,29 +806,36 @@ mssStringError(pXString str)
     }
 
 
-/*** mssUserError() - returns a user-friendly version of the error message
- *** stack (i.e., without the module codes).
+/*** mssUserError() - returns a user-friendly version of the current
+ *** thread's error message stack (i.e., without the module codes).
  ***/
 int
 mssUserError(pXString str)
     {
     int i;
     pMtSession s;
+    pThread thr;
+    pXArray errs;
+    int n_errors;
     char* item;
     char* sep;
 
 	/** Get session. **/
-	s = (pMtSession)thGetParam(NULL,"mss");
+	thr = thCurrent();
+	if (!thr) return -1;
+	s = (pMtSession)thGetParam(thr,"mss");
 	if (!s) return -1;
+	errs = &thr->ErrList;
+	n_errors = errs->nItems;
 
 	/*** Create a space-separated string of the messages, without the source
 	 *** location and module code that mss_i_error() writes in front
 	 *** of each one.  Both end in ": ", which the message itself may also
 	 *** contain, so only the first two are skipped.
 	 ***/
-	for(i=s->ErrList.nItems-1;i>=0;i--)
+	for(i=n_errors-1;i>=0;i--)
 	    {
-	    item = (char*)(s->ErrList.Items[i]);
+	    item = (char*)(errs->Items[i]);
 	    if (item)
 		{
 		sep = strstr(item, ": ");
