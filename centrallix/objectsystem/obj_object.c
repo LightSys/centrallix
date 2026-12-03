@@ -788,9 +788,11 @@ obj_internal_ProcessOpen(pObjSession s, char* path, int mode, int mask, char* us
 	    /** If our type is only application/octet-stream, try to determine
 	     ** a more specific type by testing to see if the object is a
 	     ** structure file (looking for $Version=2$) and pulling the type
-	     ** out of the structure file toplevel group.
+	     ** out of the structure file toplevel group.  An object being
+	     ** autonamed has no name or content yet, so it is skipped.
 	     **/
-	    if (!strcmp(ck_type->Name, "application/octet-stream"))
+	    if (!strcmp(ck_type->Name, "application/octet-stream") &&
+		    !((mode & OBJ_O_AUTONAME) && this->SubPtr + this->SubCnt - 1 == this->Pathname->nElements))
 		{
 		sf_type = obj_internal_TypeFromSfHeader(this);
 		if (sf_type)
