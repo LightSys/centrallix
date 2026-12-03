@@ -343,9 +343,15 @@ function tbld_redraw_all(dataobj, force_datafetch)
 
     // Target rows not in the replica at all (e.g. after a refresh)?  Show the
     // rows starting at the record to restore, or else the current record.
-    if (this.datamode != 1 && max >= min && (this.target_range.end < min || this.target_range.start > max))
+    var anchor = this.scroll_to_rec;
+    if (this.datamode != 1 && anchor && !this.osrc.replica[anchor] && (this.rows.lastosrc === null || anchor <= this.rows.lastosrc) && this.target_range.start <= anchor && anchor <= this.target_range.end)
 	{
-	var anchor = this.scroll_to_rec;
+	// The record to come back to is not loaded: fetch it (the rows shown
+	// stay until it arrives).
+	this.OsrcRequest('ScrollTo', {start:this.target_range.start, end:this.target_range.end});
+	}
+    else if (this.datamode != 1 && max >= min && (this.target_range.end < min || this.target_range.start > max))
+	{
 	if (!(anchor >= min && anchor <= max && this.osrc.replica[anchor]))
 	    anchor = this.osrc.CurrentRecord;
 	if (!(anchor >= min && anchor <= max && this.osrc.replica[anchor]))
@@ -482,7 +488,9 @@ function tbld_redraw_all(dataobj, force_datafetch)
 //	this.osrc.MoveToRecord(selected_position_changed);
 //	}
 
-    // Waiting to show the end of the results, which is now known?
+    // Waiting to show the end of the results?  Ask again if it got lost.
+    if (this.scroll_to_end && this.rows.lastosrc === null && !this.osrc_busy && !this.osrc_request_queue.length)
+	this.OsrcRequest('ScrollTo', {start:Number.MAX_VALUE, end:Number.MAX_VALUE});
     if (this.scroll_to_end && this.rows.lastosrc !== null)
 	{
 	this.scroll_to_end = false;
@@ -1308,9 +1316,12 @@ function tbld_replica_changed(dataobj, force_datafetch, why)
     //this.log.push("ReplicaMoved / ObjectAvailable from osrc, stat=" + (this.osrc.pending?'pending':'not-pending'));
     this.osrc_busy = false;
 
-    // A move to a record (even the current one) brings it into view.
+    // A move to a record (even the current one) brings it into view; a
+    // resync only renumbers it.
     if (why == 'change')
 	this.followed_cr = null;
+    else if (why == 'resync')
+	this.followed_cr = this.osrc.CurrentRecord;
 
     // A new object is being created: show the placeholder row.
     if (why == 'begincreate' && this.row_bgndnew && this.datamode != 1)
@@ -1336,7 +1347,12 @@ function tbld_clear_rows(fromobj, why)
     if (why == 'refresh')
 	{
 	this.crname = (this.cr && this.rows[this.cr])?this.rows[this.cr].name:null;
-	anchor = (this.rows.firstvis !== null)?this.rows.firstvis:this.rows.first;
+	if (this.scroll_to_rec)
+	    anchor = this.scroll_to_rec;
+	else if (this.bring_into_view)
+	    anchor = this.bring_into_view;
+	else
+	    anchor = (this.rows.firstvis !== null)?this.rows.firstvis:this.rows.first;
 	}
     else
 	{
@@ -1357,7 +1373,8 @@ function tbld_clear_rows(fromobj, why)
 	this.scroll_timeout = null;
 	}
     this.osrc_request_queue = [];
-    this.scroll_to_end = false;
+    if (why != 'refresh')
+	this.scroll_to_end = false;
     setRelativeY(this.scrolldiv,0);
     this.scroll_y = 0;
     this.rows.lastosrc = null;
@@ -2395,6 +2412,13 @@ function tbld_instantiate_row(parentDiv, x, y)
     }
 
 
+function tbld_osrc_dispatch_retry()
+    {
+    this.dispatch_retry = null;
+    this.OsrcDispatch();
+    }
+
+
 function tbld_osrc_request(request, param)
     {
     if (request == 'ScrollTo' && this.rows.lastosrc !== null && param.end > this.rows.lastosrc)
@@ -2415,6 +2439,15 @@ function tbld_osrc_dispatch()
     {
     if (this.osrc_busy)
 	return;
+
+    // The osrc is in the middle of something (a query, a move, a resync):
+    // try again shortly.
+    if (this.osrc.pending && this.osrc_request_queue.length)
+	{
+	if (!this.dispatch_retry)
+	    this.dispatch_retry = pg_addsched_fn(this, "OsrcDispatchRetry", [], 100);
+	return;
+	}
     
     // Scan through requests
     do  {
@@ -2643,6 +2676,8 @@ function tbld_init(param)
     t.InitBH = tbld_init_bh;
     t.OsrcDispatch = tbld_osrc_dispatch;
     t.OsrcRequest = tbld_osrc_request;
+    t.OsrcDispatchRetry = tbld_osrc_dispatch_retry;
+    t.dispatch_retry = null;
     t.EndTTF = tbld_end_ttf;
     t.CheckHighlight = tbld_check_highlight;
     t.UpdateGeom = tbld_update_geom;

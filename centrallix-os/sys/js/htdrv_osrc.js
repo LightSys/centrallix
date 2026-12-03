@@ -1117,7 +1117,6 @@ function osrc_action_create_cb()
 	if (this.initiating_client) this.initiating_client.OperationComplete(false, this);
 	}
     this.initiating_client=null;
-    this.create_position = null;
     delete this.createddata;
     }
 
@@ -1915,7 +1914,23 @@ function osrc_found_record()
 	this.CurrentRecord=this.LastRecord;
     if(this.doublesync)
 	this.DoubleSyncCB();
-    if(this.moveop)
+    if (this.resyncing)
+	{
+	// Record numbers match the server again.  Finish an interrupted MoveTo,
+	// or else show the (renumbered) current record.
+	this.resyncing = false;
+	this.doing_refresh = false;
+	this.resync_name = null;
+	var redo = this.resync_redo;
+	this.resync_redo = null;
+	if (redo !== null)
+	    {
+	    this.MoveToRecordCB(redo);
+	    return;
+	    }
+	this.GiveAllCurrentRecord(this.resync_found?'resync':'change');
+	}
+    else if(this.moveop)
 	this.GiveAllCurrentRecord('change');
     else
 	this.TellAllReplicaMoved();
@@ -2007,6 +2022,7 @@ function osrc_fetch_next()
 	    if (this.doing_refresh && this.refresh_objname && row[j].oid == 'name' && this.refresh_objname == row[j].value)
 		{
 		found = true;
+		this.resync_found = true;
 		this.CurrentRecord = this.OSMLRecord;
 		}
 	    }
@@ -2051,7 +2067,12 @@ function osrc_fetch_next()
     else
 	{
 	// we've got the one we need 
-	if((this.LastRecord-this.FirstRecord+1)<this.replicasize && rowcnt >= this.querysize)
+	if (this.resyncing && this.resync_name !== null && !this.resync_found && rowcnt >= this.querysize)
+	    {
+	    // resync: keep reading until the current record turns up again
+	    this.DoFetch(this.readahead, false);
+	    }
+	else if((this.LastRecord-this.FirstRecord+1)<this.replicasize && rowcnt >= this.querysize)
 	    {
 	    // make sure we have a full replica if possible
 	    this.DoFetch(this.replicasize - (this.LastRecord - this.FirstRecord + 1), false);
@@ -2472,7 +2493,10 @@ function osrc_move_to_record_cb(recnum)
 		if(this.CurrentRecord == Number.MAX_VALUE)
 		    {
 		    /* rowcount defaults to a really high number if not set */
-		    this.DoFetch(this.replicasize, true);
+		    if (this.local_changes > 0)
+			this.Resync();
+		    else
+			this.DoFetch(this.replicasize, true);
 		    }
 		else if (recnum == 1)
 		    {
@@ -2511,6 +2535,12 @@ function osrc_move_to_record_cb(recnum)
 
 function osrc_open_query_tail()
     {
+    if (this.local_changes > 0)
+	{
+	this.Resync();
+	return;
+	}
+
     /*if(this.FirstRecord > this.startat && this.FirstRecord - this.startat < this.replicasize)
 	this.querysize = this.FirstRecord - this.startat;
     else*/
@@ -2523,6 +2553,14 @@ function osrc_open_query_tail()
 
 function osrc_open_query_startat()
     {
+    // Local creates/deletes shifted our record numbers: realign before
+    // fetching by record number anywhere but just past the loaded rows.
+    if (this.local_changes > 0 && this.startat != this.LastRecord + 1)
+	{
+	this.Resync();
+	return;
+	}
+
     // After local creates/deletes, the server's positions past the replica
     // may be shifted.  Start a little earlier and skip records we have.
     this.fetch_append = false;
@@ -2556,6 +2594,44 @@ function osrc_open_query_at()
 	this.osrc_open_query_startat();
 	}
     }
+
+// osrc_resync (Resync) - local creates or deletes have shifted our record
+// numbers away from the server's, and a fetch by record number is needed.
+// Re-run the query from the start so they match again, keeping the current
+// record (found again by name), then finish an interrupted MoveTo.
+function osrc_resync()
+    {
+    this.resyncing = true;
+    this.resync_found = false;
+    this.resync_redo = this.moveop?this.TargetRecord[0]:null;
+    this.resync_name = this.moveop?null:osrc_row_name(this.replica[this.CurrentRecord]);
+    this.startat = null;
+    this.SetPending(true);
+    if (this.qid)
+	{
+	this.DoRequest('queryclose', '/', {ls__qid:this.qid}, osrc_resync_query);
+	this.qid = null;
+	}
+    else
+	{
+	osrc_resync_query.call(this);
+	}
+    }
+
+function osrc_resync_query()
+    {
+    this.ClearReplica();
+    for(var i in this.child)
+	this.child[i].DataAvailable(this, 'refresh');
+    this.doing_refresh = (this.resync_name !== null);
+    this.refresh_objname = this.resync_name;
+    this.moveop = false;
+    this.TargetRecord = [1, this.replicasize];
+    this.CurrentRecord = 1;
+    this.startat = 1;
+    this.osrc_open_query_startat();
+    }
+
 
 // osrc_find_last_page (FindLastPage) - a query started past the loaded rows
 // found nothing there, so the result set ends somewhere before it.  Fetch
@@ -4431,6 +4507,10 @@ function osrc_init(param)
     loader.osrc_open_query_startat = osrc_open_query_startat;
     loader.OpenQueryAt = osrc_open_query_at;
     loader.FindLastPage = osrc_find_last_page;
+    loader.Resync = osrc_resync;
+    loader.resyncing = false;
+    loader.resync_redo = null;
+    loader.resync_name = null;
     loader.osrc_open_query_tail = osrc_open_query_tail;
     loader.osrc_action_modify_cb_2 = osrc_action_modify_cb_2;
     loader.ImportModifiedData = osrc_import_modified_data;
