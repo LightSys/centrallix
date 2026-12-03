@@ -1317,10 +1317,13 @@ function tbld_replica_changed(dataobj, force_datafetch, why)
     this.osrc_busy = false;
 
     // A move to a record (even the current one) brings it into view; a
-    // resync only renumbers it.
+    // realign only renumbers it.
     if (why == 'change')
+	{
 	this.followed_cr = null;
-    else if (why == 'resync')
+	this.scroll_to_rec = null;
+	}
+    else if (why == 'realign')
 	this.followed_cr = this.osrc.CurrentRecord;
 
     // A new object is being created: show the placeholder row.
@@ -2440,7 +2443,7 @@ function tbld_osrc_dispatch()
     if (this.osrc_busy)
 	return;
 
-    // The osrc is in the middle of something (a query, a move, a resync):
+    // The osrc is in the middle of something (a query, a move, a realign):
     // try again shortly.
     if (this.osrc.pending && this.osrc_request_queue.length)
 	{

@@ -1914,21 +1914,21 @@ function osrc_found_record()
 	this.CurrentRecord=this.LastRecord;
     if(this.doublesync)
 	this.DoubleSyncCB();
-    if (this.resyncing)
+    if (this.realigning)
 	{
 	// Record numbers match the server again.  Finish an interrupted MoveTo,
 	// or else show the (renumbered) current record.
-	this.resyncing = false;
+	this.realigning = false;
 	this.doing_refresh = false;
-	this.resync_name = null;
-	var redo = this.resync_redo;
-	this.resync_redo = null;
+	this.realign_name = null;
+	var redo = this.realign_redo;
+	this.realign_redo = null;
 	if (redo !== null)
 	    {
 	    this.MoveToRecordCB(redo);
 	    return;
 	    }
-	this.GiveAllCurrentRecord(this.resync_found?'resync':'change');
+	this.GiveAllCurrentRecord(this.realign_found?'realign':'change');
 	}
     else if(this.moveop)
 	this.GiveAllCurrentRecord('change');
@@ -2022,7 +2022,7 @@ function osrc_fetch_next()
 	    if (this.doing_refresh && this.refresh_objname && row[j].oid == 'name' && this.refresh_objname == row[j].value)
 		{
 		found = true;
-		this.resync_found = true;
+		this.realign_found = true;
 		this.CurrentRecord = this.OSMLRecord;
 		}
 	    }
@@ -2067,9 +2067,9 @@ function osrc_fetch_next()
     else
 	{
 	// we've got the one we need 
-	if (this.resyncing && this.resync_name !== null && !this.resync_found && rowcnt >= this.querysize)
+	if (this.realigning && this.realign_name !== null && !this.realign_found && rowcnt >= this.querysize)
 	    {
-	    // resync: keep reading until the current record turns up again
+	    // realign: keep reading until the current record turns up again
 	    this.DoFetch(this.readahead, false);
 	    }
 	else if((this.LastRecord-this.FirstRecord+1)<this.replicasize && rowcnt >= this.querysize)
@@ -2494,7 +2494,7 @@ function osrc_move_to_record_cb(recnum)
 		    {
 		    /* rowcount defaults to a really high number if not set */
 		    if (this.local_changes > 0)
-			this.Resync();
+			this.Realign();
 		    else
 			this.DoFetch(this.replicasize, true);
 		    }
@@ -2537,7 +2537,7 @@ function osrc_open_query_tail()
     {
     if (this.local_changes > 0)
 	{
-	this.Resync();
+	this.Realign();
 	return;
 	}
 
@@ -2557,7 +2557,7 @@ function osrc_open_query_startat()
     // fetching by record number anywhere but just past the loaded rows.
     if (this.local_changes > 0 && this.startat != this.LastRecord + 1)
 	{
-	this.Resync();
+	this.Realign();
 	return;
 	}
 
@@ -2595,36 +2595,36 @@ function osrc_open_query_at()
 	}
     }
 
-// osrc_resync (Resync) - local creates or deletes have shifted our record
+// osrc_realign (Realign) - local creates or deletes have shifted our record
 // numbers away from the server's, and a fetch by record number is needed.
 // Re-run the query from the start so they match again, keeping the current
 // record (found again by name), then finish an interrupted MoveTo.
-function osrc_resync()
+function osrc_realign()
     {
-    this.resyncing = true;
-    this.resync_found = false;
-    this.resync_redo = this.moveop?this.TargetRecord[0]:null;
-    this.resync_name = this.moveop?null:osrc_row_name(this.replica[this.CurrentRecord]);
+    this.realigning = true;
+    this.realign_found = false;
+    this.realign_redo = this.moveop?this.TargetRecord[0]:null;
+    this.realign_name = this.moveop?null:osrc_row_name(this.replica[this.CurrentRecord]);
     this.startat = null;
     this.SetPending(true);
     if (this.qid)
 	{
-	this.DoRequest('queryclose', '/', {ls__qid:this.qid}, osrc_resync_query);
+	this.DoRequest('queryclose', '/', {ls__qid:this.qid}, osrc_realign_query);
 	this.qid = null;
 	}
     else
 	{
-	osrc_resync_query.call(this);
+	osrc_realign_query.call(this);
 	}
     }
 
-function osrc_resync_query()
+function osrc_realign_query()
     {
     this.ClearReplica();
     for(var i in this.child)
 	this.child[i].DataAvailable(this, 'refresh');
-    this.doing_refresh = (this.resync_name !== null);
-    this.refresh_objname = this.resync_name;
+    this.doing_refresh = (this.realign_name !== null);
+    this.refresh_objname = this.realign_name;
     this.moveop = false;
     this.TargetRecord = [1, this.replicasize];
     this.CurrentRecord = 1;
@@ -4507,10 +4507,10 @@ function osrc_init(param)
     loader.osrc_open_query_startat = osrc_open_query_startat;
     loader.OpenQueryAt = osrc_open_query_at;
     loader.FindLastPage = osrc_find_last_page;
-    loader.Resync = osrc_resync;
-    loader.resyncing = false;
-    loader.resync_redo = null;
-    loader.resync_name = null;
+    loader.Realign = osrc_realign;
+    loader.realigning = false;
+    loader.realign_redo = null;
+    loader.realign_name = null;
     loader.osrc_open_query_tail = osrc_open_query_tail;
     loader.osrc_action_modify_cb_2 = osrc_action_modify_cb_2;
     loader.ImportModifiedData = osrc_import_modified_data;
