@@ -323,7 +323,7 @@ objInitialize()
 	        if (!ct->TypeNameExpression)
 	            {
 		    mssWarn("OSML", "Could not compile expression for type '%s'.",ct->Name);
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Warn and stop reading types. */
 		    break;
 		    }
 		}

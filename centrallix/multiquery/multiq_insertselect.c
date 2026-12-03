@@ -358,7 +358,7 @@ mqisStart(pQueryElement qe, pQueryStatement stmt, pExpression additional_expr)
 			}
 		    else
 			{
-			mssClearErrorsTo(err_mark);
+			mssClearErrorsTo(err_mark); /* Fallback: Keep the original new object. */
 			}
 		    }
 

@@ -113,7 +113,7 @@ xhq_internal_DiscardOne(pXHashQueue this)
 		    }
 		else if (this->DiscardFn || !xe->Locked)
 		    {
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Discard this element instead. */
 		    xe->Prev->Next = xe->Next;
 		    xe->Next->Prev = xe->Prev;
 		    this->NumElements -= xe->Weight;
@@ -181,7 +181,7 @@ xhqAdd(pXHashQueue this, void* key, void* data, int weight)
 		    syPostSem(this->ControlLock, 1, 0);
 		    return NULL;
 		    }
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Retry now that FullFn made room. */
 		}
 	    }
 

@@ -478,7 +478,7 @@ mqusFinish(pQueryElement qe, pQueryStatement stmt)
 				}
 			    else
 				{
-				mssClearErrorsTo(err_mark);
+				mssClearErrorsTo(err_mark); /* Fallback: Keep the unrefreshed object. */
 				}
 			    }
 			}
@@ -537,7 +537,7 @@ mqusFinish(pQueryElement qe, pQueryStatement stmt)
 			}
 		    else
 			{
-			mssClearErrorsTo(err_mark);
+			mssClearErrorsTo(err_mark); /* Fallback: Update the value anyway. */
 			}
 
 		    /** Set the attribute on the object **/

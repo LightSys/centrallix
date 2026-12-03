@@ -1495,7 +1495,7 @@ expEvalProperty(pExpression tree, pParamObjects objlist)
 		     ** since the 'current' context will be different on the
 		     ** client.
 		     **/
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Late-bind the property as NULL. */
 		    tree->Flags |= (EXPR_F_NULL | EXPR_F_INDETERMINATE);
 		    tree->DataType = DATA_T_INTEGER;
 		    return 0;

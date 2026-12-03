@@ -260,7 +260,7 @@ tmp_internal_RecordTypes(pObjTempIndex idx, pStructInf tuple)
 	    err_mark = mssErrorMark();
 	    if (expEvalTree(exp, idx->OneObjList) < 0)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Mark the field type as mixed. */
 		idx->Types[i] = TMP_TYPE_MIXED;
 		}
 	    else if (exp->Flags & EXPR_F_NULL)
@@ -530,7 +530,7 @@ tmp_internal_CreateIndex(pObjTemp tmp, pXArray fields)
 	    }
 	if (idx->Types != NULL)
 	    nmSysFree(idx->Types);
-	mssClearErrorsTo(err_mark);
+	mssClearErrorsTo(err_mark); /* Fallback: Return no index. */
 	nmFree(idx, sizeof(ObjTempIndex));
 	return NULL;
     }
@@ -614,7 +614,7 @@ tmp_internal_IsKeyUsable(pObjTempIndex idx, int field, pExpression value)
 	err_mark = mssErrorMark();
 	if (expEvalTree(value, idx->OneObjList) < 0)
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Treat the key as unusable. */
 	    return 0;
 	    }
 
@@ -1029,7 +1029,7 @@ tmpOpenQuery(void* inf_v, pObjQuery query, pObjTrxTree* oxt)
 			err_mark = mssErrorMark();
 			if (tmp_internal_AddAllToIndex(qy->TempObj, qy->UsingIndex) < 0)
 			    {
-			    mssClearErrorsTo(err_mark);
+			    mssClearErrorsTo(err_mark); /* Fallback: Scan without the index. */
 			    qy->UsingIndex = NULL;
 			    }
 			}

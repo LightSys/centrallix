@@ -270,7 +270,7 @@ hntObjToHints(pObject obj)
 	    if (t == DATA_T_STRING || i >= od.StringVec->nStrings-1) break;
 	    i++;
 	    }
-	mssClearErrorsTo(err_mark);
+	mssClearErrorsTo(err_mark); /* Fallback: Omit the missing hints. */
 
     return ph;
     }

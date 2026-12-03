@@ -280,7 +280,7 @@ mqp_internal_Recurse(pQueryElement qe, pQueryStatement stmt, pObject obj)
 		    );
 	if (!newqy)
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Treat the object as having no children. */
 	    return NULL;
 	    }
 	objUnmanageQuery(stmt->Query->SessionID, newqy);
@@ -551,7 +551,7 @@ mqpAnalyze(pQueryStatement stmt)
 			new_exp = exp_internal_CopyTree(item->Expr);
 			if (!new_exp)
 			    {
-			    mssClearErrorsTo(err_mark);
+			    mssClearErrorsTo(err_mark); /* Fallback: Leave this ORDER BY item unhandled. */
 			    has_unhandled_orderby = 1;
 			    continue;
 			    }
@@ -585,7 +585,7 @@ mqpAnalyze(pQueryStatement stmt)
 			err_mark = mssErrorMark();
 			if (mq_internal_AddOrderBy(qe, new_exp) < 0)
 			    {
-			    mssClearErrorsTo(err_mark);
+			    mssClearErrorsTo(err_mark); /* Fallback: Leave this ORDER BY item unhandled. */
 			    has_unhandled_orderby = 1;
 			    break;
 			    }
@@ -977,7 +977,7 @@ mqp_internal_SetupWildcard_r(pQueryElement qe, pQueryStatement stmt, char* orig_
 	    obj = objOpenWithScope(stmt->Query->SessionID, pathbuf, mi->ObjMode, 0600, "system/directory", (((pQueryStructure)qe->QSLinkage)->Flags & MQ_SF_SCOPEDOPEN)?stmt->Query->Scope:NULL);
 	    if (!obj)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this wildcard path. */
 		goto finished;
 		}
 	    info = objInfo(obj);
@@ -987,7 +987,7 @@ mqp_internal_SetupWildcard_r(pQueryElement qe, pQueryStatement stmt, char* orig_
 	    qy = objOpenQuery(obj, NULL, ":name", NULL, NULL, OBJ_QY_F_NOREOPEN);
 	    if (!qy)
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this wildcard path. */
 		goto finished;
 		}
 	    while ((subobj = objQueryFetch(qy, O_RDONLY)) != NULL)
@@ -1396,7 +1396,7 @@ mqp_internal_OpenNextSource(pQueryElement qe, pQueryStatement stmt)
 		if ((qe->Flags & MQ_EF_WILDCARD) || (((pQueryStructure)qe->QSLinkage)->Flags & MQ_SF_EXPRESSION))
 		    {
 		    /** with wildcarding and/or expressions, it is ok for a source to not exist, we just ignore it. **/
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Skip this source. */
 		    continue;
 		    }
 		else

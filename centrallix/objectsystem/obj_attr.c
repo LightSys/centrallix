@@ -452,7 +452,7 @@ objGetAttrValue(pObject this, char* attrname, int data_type, pObjData val)
 	/** Ensure annotation is valid **/
 	if (rval != 0 && !strcmp(attrname, "annotation"))
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Use an empty annotation. */
 	    rval = 0;
 	    val->String = "";
 	    }
@@ -460,7 +460,7 @@ objGetAttrValue(pObject this, char* attrname, int data_type, pObjData val)
 	/** Avoid any errors from drivers that do not suport content_charset **/
 	if(rval < 0 && !strcmp(attrname, "content_charset"))
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Return a NULL charset. */
 	    rval = 0;
 	    val->String = NULL;
 	    }
@@ -603,7 +603,7 @@ objSetAttrValue(pObject this, char* attrname, int data_type, pObjData val)
 	/** Avoid any errors from drivers that do not suport content_charset **/
 	if(rval < 0 && !strcmp(attrname, "content_charset"))
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Ignore the unsupported charset. */
 	    rval = 0;
 	    }
 

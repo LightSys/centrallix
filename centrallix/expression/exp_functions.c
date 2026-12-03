@@ -1703,7 +1703,7 @@ int exp_fn_substitute(pExpression tree, pParamObjects objlist, pExpression i0, p
 				    }
 				else
 				    {
-				    mssClearErrorsTo(err_mark);
+				    mssClearErrorsTo(err_mark); /* Fallback: Try the next remapped object. */
 				    }
 				}
 			    }
@@ -1730,7 +1730,7 @@ int exp_fn_substitute(pExpression tree, pParamObjects objlist, pExpression i0, p
 				}
 			    else
 				{
-				mssClearErrorsTo(err_mark);
+				mssClearErrorsTo(err_mark); /* Fallback: Try the next object. */
 				}
 			    }
 			}
@@ -4624,7 +4624,7 @@ int exp_fn_linksign(pExpression tree, pParamObjects objlist, pExpression i0, pEx
 	    }
 	else
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Return NULL instead of a signed link. */
 	    tree->Flags |= EXPR_F_NULL;
 	    }
 

@@ -4049,7 +4049,7 @@ mqStartQuery(pObjSession session, char* query_text, pParamObjects objlist, int f
 	    this->nProvidedObjects++;
 	else
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Run without the __inserted object. */
 	    this->Flags |= MQ_F_NOINSERTED;
 	    }
 
@@ -4820,7 +4820,7 @@ mqGetAttrType(void* inf_v, char* attrname, pObjTrxTree* oxt)
 		    dt = objGetAttrType(p->ObjList->Objects[i], attrname);
 		    if (dt > 0)
 			return dt;
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Try the next source. */
 
 		    /** source doesn't know the attribute, but might accept
 		     ** a setattr on it?
@@ -4921,7 +4921,7 @@ mqGetAttrValue(void* inf_v, char* attrname, int datatype, void* value, pObjTrxTr
 		    rval = objGetAttrValue(p->ObjList->Objects[i], attrname, datatype, value);
 		    if (rval >= 0)
 			return rval;
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Try the next source. */
 		    }
 		}
 	    }
@@ -5154,7 +5154,7 @@ mqSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData value, pObjTr
 			rval = objSetAttrValue(p->ObjList->Objects[i], attrname, datatype, value);
 			return rval;
 			}
-		    mssClearErrorsTo(err_mark);
+		    mssClearErrorsTo(err_mark); /* Fallback: Try the next source. */
 		    }
 		}
 	    }

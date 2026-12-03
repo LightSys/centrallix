@@ -98,7 +98,7 @@ snReadNode(pObject obj)
 		}
 	    else
 		{
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Keep the cached node. */
 		}
 	    }
 	if (node) return node;
@@ -133,7 +133,7 @@ snReadNode(pObject obj)
 	    }
 	else
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Warn and leave the timestamp unset. */
 	    printf("SN:  Warning - driver '%s' does not support last_modification.\n",obj->Driver->Name);
 	    }
 	node->RevisionCnt = (SN_INF.MasterRevCnt++);
@@ -141,7 +141,7 @@ snReadNode(pObject obj)
 	err_mark = mssErrorMark();
 	if (objGetAttrValue(obj,"outer_type",DATA_T_STRING,&pod) != 0)
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Use the content type. */
 	    objGetAttrValue(obj,"content_type",DATA_T_STRING,&pod);
 	    }
 	memccpy(node->OpenType, pod.String, 0, 63);
@@ -202,7 +202,7 @@ snWriteNode(pObject obj, pSnNode node)
 	    }
 	else
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Write without the modification check. */
 	    }
 
 	/** Node not 'dirty'?  Return success now if so. **/
@@ -240,7 +240,7 @@ snWriteNode(pObject obj, pSnNode node)
 	    } 
 	else
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Keep the old timestamp. */
 	    }
 	obj_internal_PathPart(obj->Pathname,0,0);
 

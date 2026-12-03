@@ -497,7 +497,7 @@ obj_internal_TypeFromSfHeader(pObject obj)
 	err_mark = mssErrorMark();
 	if ((cnt=objRead(obj, read_buf, sizeof(read_buf)-1, 0, OBJ_U_SEEK)) <= 0)
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Treat the object as not a structure file. */
 	    return NULL;
 	    }
 	read_buf[cnt] = '\0';
@@ -517,7 +517,7 @@ obj_internal_TypeFromSfHeader(pObject obj)
 	objRead(obj, read_buf, 0, 0, OBJ_U_SEEK);
 	if (rval < 0)
 	    {
-	    mssClearErrorsTo(err_mark);
+	    mssClearErrorsTo(err_mark); /* Fallback: Treat the object as not a structure file. */
 	    return NULL;
 	    }
 
@@ -572,7 +572,7 @@ objTypeFromName(char* name)
 			}
 		    else
 			{
-			mssClearErrorsTo(err_mark);
+			mssClearErrorsTo(err_mark); /* Fallback: Try the next type. */
 			}
 		    }
 		}

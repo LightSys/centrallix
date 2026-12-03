@@ -101,7 +101,7 @@ int ifc_internal_ObjToJS(pXString str, pObject obj)
 	    if (objGetAttrValue(obj, name, type, &val) < 0)
 		{
 		mssWarn("IFC", "ifc_internal_ObjToJS - couldn't get value for property %s.", name);
-		mssClearErrorsTo(err_mark);
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this property. */
 		name = objGetNextAttr(obj);
 		continue;
 		}
