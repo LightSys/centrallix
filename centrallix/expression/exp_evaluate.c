@@ -1332,6 +1332,7 @@ expEvalProperty(pExpression tree, pParamObjects objlist)
     void* vptr;
     int (*getfn)();
     Binary b;
+    int err_mark;
 
 	/** If no object list, set result to NULL. **/
 	if (!objlist)
@@ -1426,6 +1427,7 @@ expEvalProperty(pExpression tree, pParamObjects objlist)
 	tree->Alloc=0; 
 
 	/** Figure out the property's type **/
+	err_mark = mssErrorMark();
 	if (tree->ObjID == -1)
 	    t = objGetAttrType(obj,tree->Name);
 	else
@@ -1493,6 +1495,7 @@ expEvalProperty(pExpression tree, pParamObjects objlist)
 		     ** since the 'current' context will be different on the
 		     ** client.
 		     **/
+		    mssClearErrorsTo(err_mark); /* Fallback: Late-bind the property as NULL. */
 		    tree->Flags |= (EXPR_F_NULL | EXPR_F_INDETERMINATE);
 		    tree->DataType = DATA_T_INTEGER;
 		    return 0;

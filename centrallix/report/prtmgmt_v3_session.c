@@ -59,6 +59,7 @@ prtOpenSession(char* output_type, int (*write_fn)(), void* write_arg, int page_f
     pPrtFormatter f;
     pPrtObjStream page_os;
     int i;
+    int err_mark;
 
 	/** Allocate and init the session structure **/
 	this = (pPrtSession)nmMalloc(sizeof(PrtSession));
@@ -85,11 +86,13 @@ prtOpenSession(char* output_type, int (*write_fn)(), void* write_arg, int page_f
 	for(i=0;i<PRTMGMT.FormatterList.nItems;i++)
 	    {
 	    f = (pPrtFormatter)(PRTMGMT.FormatterList.Items[i]);
+	    err_mark = mssErrorMark();
 	    if ((this->FormatterData = f->Probe(this,output_type)) != NULL)
 	        {
 		this->Formatter = f;
 		break;
 		}
+	    mssClearErrorsTo(err_mark); /* Fallback: Probe the next formatter. */
 	    }
 
 	/** Error if no formatter liked the requested content type **/

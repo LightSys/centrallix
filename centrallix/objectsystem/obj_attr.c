@@ -233,6 +233,7 @@ objGetAttrValue(pObject this, char* attrname, int data_type, pObjData val)
     unsigned long n;
     char* endptr;
     int is_system_attr = 0;
+    int err_mark;
 
 	ASSERTMAGIC(this, MGK_OBJECT);
 
@@ -385,6 +386,7 @@ objGetAttrValue(pObject this, char* attrname, int data_type, pObjData val)
 	    }
 
 	/** Expression to evaluate?  If so cache it in AttrExp / AttrExpName **/
+	err_mark = mssErrorMark();
 	if (this->EvalContext && osmltype == DATA_T_CODE && (!this->AttrExpName || strcmp(attrname, this->AttrExpName)))
 	    {
 	    if (this->Driver->GetAttrValue(this->Data, attrname, osmltype, POD(&exp), &(this->Session->Trx)) == 0)
@@ -450,6 +452,7 @@ objGetAttrValue(pObject this, char* attrname, int data_type, pObjData val)
 	/** Ensure annotation is valid **/
 	if (rval != 0 && !strcmp(attrname, "annotation"))
 	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Use an empty annotation. */
 	    rval = 0;
 	    val->String = "";
 	    }
@@ -457,6 +460,7 @@ objGetAttrValue(pObject this, char* attrname, int data_type, pObjData val)
 	/** Avoid any errors from drivers that do not suport content_charset **/
 	if(rval < 0 && !strcmp(attrname, "content_charset"))
 	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Return a NULL charset. */
 	    rval = 0;
 	    val->String = NULL;
 	    }
@@ -510,6 +514,7 @@ objSetAttrValue(pObject this, char* attrname, int data_type, pObjData val)
     int rval;
     TObjData tod;
     pObjVirtualAttr va;
+    int err_mark;
     
 	ASSERTMAGIC(this, MGK_OBJECT);
 
@@ -579,6 +584,7 @@ objSetAttrValue(pObject this, char* attrname, int data_type, pObjData val)
 		}
 	    }
 
+	err_mark = mssErrorMark();
 	rval = this->Driver->SetAttrValue(this->Data, attrname, data_type, val, &(this->Session->Trx));
 	if (rval >= 0)
 	    {
@@ -596,7 +602,10 @@ objSetAttrValue(pObject this, char* attrname, int data_type, pObjData val)
 
 	/** Avoid any errors from drivers that do not suport content_charset **/
 	if(rval < 0 && !strcmp(attrname, "content_charset"))
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Ignore the unsupported charset. */
 	    rval = 0;
+	    }
 
     return rval;
     }
