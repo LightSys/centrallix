@@ -7,6 +7,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <errno.h>
+#include <limits.h>
 #include "obj.h"
 #include "cxlib/mtask.h"
 #include "cxlib/xarray.h"
@@ -968,6 +969,11 @@ int exp_fn_replicate(pExpression tree, pParamObjects objlist, pExpression i0, pE
 	n = i1->Types.Double + 0.0001;
 	n = (n > 255)?255:n;
 	}
+    if ((long long)strlen(i0->String)*n >= (long long)INT_MAX)
+	{
+	mssError(1,"EXP","Failed to replicate a %zu-character string %d times: result too long", strlen(i0->String), n);
+	return -1;
+	}
     nl = strlen(i0->String)*n;
     if (nl <= 63)
         {
@@ -1031,7 +1037,7 @@ int exp_fn_replace(pExpression tree, pParamObjects objlist, pExpression i0, pExp
     if (replen > searchlen)
 	newsize = (newsize * replen) / searchlen;
     newsize += 1;
-    if (newsize >= 0x7FFFFFFFLL)
+    if (newsize >= (long long)INT_MAX)
 	{
 	mssError(1,"EXP","replace(): out of memory");
 	return -1;
