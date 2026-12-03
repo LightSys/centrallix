@@ -3965,6 +3965,7 @@ mqStartQuery(pObjSession session, char* query_text, pParamObjects objlist, int f
     pObjDataScope scope;
     pObjDataItem item;
     int i;
+    int err_mark;
 
     	/** Allocate the multiquery structure itself. **/
 	this = (pMultiQuery)nmMalloc(sizeof(MultiQuery));
@@ -4043,10 +4044,14 @@ mqStartQuery(pObjSession session, char* query_text, pParamObjects objlist, int f
 	    }
 
 	/** Add the __inserted object **/
+	err_mark = mssErrorMark();
 	if (expLookupParam(this->ObjList, "__inserted", 0) < 0 && expAddParamToList(this->ObjList, "__inserted", NULL, 0) >= 0)
 	    this->nProvidedObjects++;
 	else
+	    {
+	    mssClearErrorsTo(err_mark);
 	    this->Flags |= MQ_F_NOINSERTED;
+	    }
 
 	this->ProvidedObjMask = (1<<(this->nProvidedObjects)) - 1;
 
@@ -4783,6 +4788,7 @@ mqGetAttrType(void* inf_v, char* attrname, pObjTrxTree* oxt)
     pPseudoObject p = (pPseudoObject)inf_v;
     int id=-1,i,dt;
     int any_dt;
+    int err_mark;
 
     	/** Request for ls__rowid? **/
 	if (!strcmp(attrname,"ls__rowid") || !strcmp(attrname,"cx__rowid") ||
@@ -4810,9 +4816,11 @@ mqGetAttrType(void* inf_v, char* attrname, pObjTrxTree* oxt)
 		{
 		if (p->ObjList->Objects[i])
 		    {
+		    err_mark = mssErrorMark();
 		    dt = objGetAttrType(p->ObjList->Objects[i], attrname);
 		    if (dt > 0)
 			return dt;
+		    mssClearErrorsTo(err_mark);
 
 		    /** source doesn't know the attribute, but might accept
 		     ** a setattr on it?
@@ -4864,6 +4872,7 @@ mqGetAttrValue(void* inf_v, char* attrname, int datatype, void* value, pObjTrxTr
     pExpression exp;
     pQueryStructure from_qs;
     pTObjData ptod;
+    int err_mark;
 
     	/** Request for row id? **/
 	if (!strcmp(attrname,"ls__rowid") || !strcmp(attrname,"cx__rowid") ||
@@ -4908,9 +4917,11 @@ mqGetAttrValue(void* inf_v, char* attrname, int datatype, void* value, pObjTrxTr
 		{
 		if (p->ObjList->Objects[i])
 		    {
+		    err_mark = mssErrorMark();
 		    rval = objGetAttrValue(p->ObjList->Objects[i], attrname, datatype, value);
 		    if (rval >= 0)
 			return rval;
+		    mssClearErrorsTo(err_mark);
 		    }
 		}
 	    }
@@ -5106,6 +5117,7 @@ mqSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData value, pObjTr
     pPseudoObject p = (pPseudoObject)inf_v;
     int i, id, rval, dt;
     pExpression exp;
+    int err_mark;
 
     	/** Check to see whether we're on current object. **/
 	/*mq_internal_CkSetObjList(p->Stmt->Query, p);*/
@@ -5135,12 +5147,14 @@ mqSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData value, pObjTr
 		{
 		if (p->ObjList->Objects[i])
 		    {
+		    err_mark = mssErrorMark();
 		    dt = objGetAttrType(p->ObjList->Objects[i], attrname);
 		    if (dt >= 0)
 			{
 			rval = objSetAttrValue(p->ObjList->Objects[i], attrname, datatype, value);
 			return rval;
 			}
+		    mssClearErrorsTo(err_mark);
 		    }
 		}
 	    }

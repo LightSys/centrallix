@@ -97,8 +97,10 @@ int
 xhq_internal_DiscardOne(pXHashQueue this)
     {
     pXHQElement xe;
+    int err_mark;
 
     	/** Point to the queue tail and check one by one. **/
+	err_mark = mssErrorMark();
 	xe = this->Queue.Prev;
 	while(xe != &(this->Queue))
 	    {
@@ -111,6 +113,7 @@ xhq_internal_DiscardOne(pXHashQueue this)
 		    }
 		else if (this->DiscardFn || !xe->Locked)
 		    {
+		    mssClearErrorsTo(err_mark);
 		    xe->Prev->Next = xe->Next;
 		    xe->Next->Prev = xe->Prev;
 		    this->NumElements -= xe->Weight;
@@ -159,6 +162,7 @@ pXHQElement
 xhqAdd(pXHashQueue this, void* key, void* data, int weight)
     {
     pXHQElement xe;
+    int err_mark;
 
 	if (!weight) weight = 1;
 
@@ -168,6 +172,7 @@ xhqAdd(pXHashQueue this, void* key, void* data, int weight)
     	/** Need to make room? **/
 	while (this->NumElements + weight > this->MaxElements)
 	    {
+	    err_mark = mssErrorMark();
 	    if (xhq_internal_DiscardOne(this) < 0)
 	        {
 		if (!this->FullFn || this->FullFn(this) < 0)
@@ -176,6 +181,7 @@ xhqAdd(pXHashQueue this, void* key, void* data, int weight)
 		    syPostSem(this->ControlLock, 1, 0);
 		    return NULL;
 		    }
+		mssClearErrorsTo(err_mark);
 		}
 	    }
 

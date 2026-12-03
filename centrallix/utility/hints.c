@@ -148,6 +148,7 @@ hntObjToHints(pObject obj)
     char* ptr;
     int n;
     ObjData od;
+    int err_mark;
 
     	/** Allocate a new ph structure **/
 	ph = (pObjPresentationHints)nmMalloc(sizeof(ObjPresentationHints));
@@ -156,6 +157,7 @@ hntObjToHints(pObject obj)
 	xaInit(&(ph->EnumList),16);
 
 	/** expressions **/
+	err_mark = mssErrorMark();
 	ph->Constraint = hnt_internal_GetExpr(obj,"constraint");
 	ph->DefaultExpr = hnt_internal_GetExpr(obj,"default");
 	ph->MinValue = hnt_internal_GetExpr(obj,"min");
@@ -268,6 +270,7 @@ hntObjToHints(pObject obj)
 	    if (t == DATA_T_STRING || i >= od.StringVec->nStrings-1) break;
 	    i++;
 	    }
+	mssClearErrorsTo(err_mark);
 
     return ph;
     }

@@ -486,6 +486,7 @@ obj_internal_TypeFromSfHeader(pObject obj)
     char type_buf[64];
     pContentType type;
     pObjectInfo obj_info;
+    int err_mark;
 
 	/** Don't try this if we can't seek **/
 	obj_info = objInfo(obj);
@@ -493,8 +494,12 @@ obj_internal_TypeFromSfHeader(pObject obj)
 	    return NULL;
 
 	/** Read in the first bit of the object. **/
+	err_mark = mssErrorMark();
 	if ((cnt=objRead(obj, read_buf, sizeof(read_buf)-1, 0, OBJ_U_SEEK)) <= 0)
+	    {
+	    mssClearErrorsTo(err_mark);
 	    return NULL;
+	    }
 	read_buf[cnt] = '\0';
 
 	/** Reset file seek pointer **/
@@ -507,10 +512,14 @@ obj_internal_TypeFromSfHeader(pObject obj)
 	/** Ok, looks like a structure file.  Try to parse it enough to find
 	 ** the toplevel group type.
 	 **/
+	err_mark = mssErrorMark();
 	rval = stProbeTypeGeneric(obj, objRead, type_buf, sizeof(type_buf));
 	objRead(obj, read_buf, 0, 0, OBJ_U_SEEK);
 	if (rval < 0)
+	    {
+	    mssClearErrorsTo(err_mark);
 	    return NULL;
+	    }
 
 	/** Do we have a valid type? **/
 	type = (pContentType)xhLookup(&OSYS.Types, (void*)type_buf);
@@ -535,6 +544,7 @@ objTypeFromName(char* name)
     pContentType apparent_type = NULL, ck_type;
     char* dot_ptr;
     int i;
+    int err_mark;
 
         /** First step is to check the extension against the types-by-extension hash table **/
         dot_ptr = strrchr(name,'.');
@@ -549,6 +559,7 @@ objTypeFromName(char* name)
 	        if (ck_type->TypeNameExpression)
 	            {
 		    expModifyParam(ck_type->TypeNameObjList, "this", (pObject)name);
+		    err_mark = mssErrorMark();
 		    if (expEvalTree((pExpression)(ck_type->TypeNameExpression), (pParamObjects)(ck_type->TypeNameObjList)) >= 0)
 		        {
 		        if (((pExpression)(ck_type->TypeNameExpression))->DataType == DATA_T_INTEGER &&
@@ -558,6 +569,10 @@ objTypeFromName(char* name)
 			    apparent_type = ck_type;
 			    break;
 			    }
+			}
+		    else
+			{
+			mssClearErrorsTo(err_mark);
 			}
 		    }
 		}

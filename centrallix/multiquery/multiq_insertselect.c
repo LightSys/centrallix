@@ -136,6 +136,7 @@ mqisStart(pQueryElement qe, pQueryStatement stmt, pExpression additional_expr)
     char* sourcetype;
     pExpression source_exp;
     int sprval;
+    int err_mark;
 
 	/** Expression? **/
 	if (((pQueryStructure)qe->QSLinkage)->Flags & MQ_SF_EXPRESSION)
@@ -346,6 +347,7 @@ mqisStart(pQueryElement qe, pQueryStatement stmt, pExpression additional_expr)
 		/** Don't reopen for inserts into collections (won't find it) **/
 		if (!is_tempcoll)
 		    {
+		    err_mark = mssErrorMark();
 		    reopen_obj = objOpenWithScope(stmt->Query->SessionID, new_pathname, OBJ_O_RDONLY, 0600, "system/object", scope);
 		    if (reopen_obj)
 			{
@@ -353,6 +355,10 @@ mqisStart(pQueryElement qe, pQueryStatement stmt, pExpression additional_expr)
 			objClose(new_obj);
 			new_obj = reopen_obj;
 			ASSERTMAGIC(new_obj, MGK_OBJECT);
+			}
+		    else
+			{
+			mssClearErrorsTo(err_mark);
 			}
 		    }
 

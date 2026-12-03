@@ -198,6 +198,7 @@ objInitialize()
     {
     pFile fd;
     int t,i,a;
+    int err_mark;
     pLxSession s;
     pContentType ct,parent_ct;
     char* ptr;
@@ -316,12 +317,13 @@ objInitialize()
 	    ptr = mlxStringVal(s,NULL);
 	    if (ptr && *ptr)
 	        {
+		err_mark = mssErrorMark();
 	        ct->TypeNameExpression = (void*)expCompileExpression(ptr, (pParamObjects)(ct->TypeNameObjList),
 	    	    MLX_F_ICASE | MLX_F_FILENAMES, 0);
 	        if (!ct->TypeNameExpression)
 	            {
 		    mssWarn("OSML", "Could not compile expression for type '%s'.",ct->Name);
-		    mssClearError();
+		    mssClearErrorsTo(err_mark);
 		    break;
 		    }
 		}
