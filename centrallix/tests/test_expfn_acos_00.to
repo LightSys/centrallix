@@ -61,3 +61,5 @@ query select 'acos(cos(-6))' = acos(cos(-6))
 query select 'acos(cos(-7))' = acos(cos(-7))
 
 
+
+query select 'acos(null)' = acos(null)
