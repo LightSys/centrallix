@@ -736,9 +736,8 @@ mssClearError()
 
 
 /*** mssErrorMark - returns a mark for the current error stack.  A caller
- *** that handles the errors an attempt raises takes a mark before the
- *** attempt and passes it to mssClearErrorsTo() afterward, removing only
- *** those errors.
+ *** that handles errors itself be called on an error path, so they should
+ *** pass this to mssClearErrorsTo() to remove only their errors.
  ***/
 int
 mssErrorMark()
