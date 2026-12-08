@@ -95,9 +95,18 @@ strtcatf_va(char* dst, size_t dstlen, size_t* pos, const char* fmt, va_list ap)
 
     start = *pos;
 
-    /** No room for even one character. **/
-    if (UNLIKELY((dstlen == 0 || start >= dstlen - 1))) 
+    /** start is at or past dstlen, so there is no room at all. **/
+    if (UNLIKELY((start >= dstlen))) 
 	return 0;
+
+    /** No room for even one character, so only empty output fits. **/
+    if (UNLIKELY((start == dstlen - 1))) 
+	{
+	ret = vsnprintf(NULL, 0, fmt, ap);
+	if (UNLIKELY((ret < 0))) 
+	    return -1;
+	return (ret == 0) ? 1 : 0;
+	}
 
     ret = vsnprintf(dst + start, dstlen - start, fmt, ap);
 
@@ -128,8 +137,9 @@ strtcatf_va(char* dst, size_t dstlen, size_t* pos, const char* fmt, va_list ap)
  *** between.  A full dst, or a *pos outside it, appends nothing.
  *** Returns number of bytes actually appended, including null terminator.
  *** If truncated, returns -(bytes appended), which is always -2 or less.
- *** Returns 0 if dst was already full, and -1 if the arguments were bad or
- *** the conversion itself failed, in which case nothing is appended.
+ *** Returns 0 if dst was already full and the output is not empty, and -1
+ *** if the arguments were bad or the conversion itself failed, in which
+ *** case nothing is appended.
  ***/
 int
 strtcatf(char* dst, size_t dstlen, size_t* pos, const char* fmt, ...)

@@ -53,6 +53,9 @@ static Case cases[] =
     /** Buffer already full: no room for anything, not even one char. **/
 	{ "1234567",	"x",		AREA,	 0,	"1234567",	7 },
 
+    /** Buffer already full: empty output still fits. **/
+	{ "1234567",	"",		AREA,	 1,	"1234567",	7 },
+
     /** Degenerate sizes must not write at all. **/
 	{ "",		"abc",		0,	 0,	"",		0 },
 	{ "",		"abc",		1,	 0,	"",		0 },
