@@ -1673,6 +1673,13 @@ function osrc_new_replica_object(id, oid)
     return obj;
     }
 
+// A realign still looking for the current record: its record-number pins
+// are placeholders, so the read window may move past them.
+function osrc_realign_searching(osrc)
+    {
+    return osrc.realigning && osrc.realign_name !== null && !osrc.realign_found;
+    }
+
 function osrc_prune_replica(most_recent_id)
     {
     if(this.LastRecord < most_recent_id)
@@ -1680,15 +1687,18 @@ function osrc_prune_replica(most_recent_id)
 	this.LastRecord = most_recent_id;
 	while(this.LastRecord-this.FirstRecord >= this.replicasize)
 	    {
-	    // don't go past current record
-	    if (this.FirstRecord == this.CurrentRecord || this.FirstRecord == this.TargetRecord[0]) break;
+	    // don't go past current record or the records a client shows
 	    var found = false;
-	    for(var c in this.child)
+	    if (!osrc_realign_searching(this))
 		{
-		if (this.child[c].__osrc_viewrange && this.FirstRecord == this.child[c].__osrc_viewrange[0])
+		if (this.FirstRecord == this.CurrentRecord || this.FirstRecord == this.TargetRecord[0]) break;
+		for(var c in this.child)
 		    {
-		    found = true;
-		    break;
+		    if (this.child[c].__osrc_viewrange && this.FirstRecord == this.child[c].__osrc_viewrange[0])
+			{
+			found = true;
+			break;
+			}
 		    }
 		}
 	    if (found) break;
@@ -1918,17 +1928,39 @@ function osrc_found_record()
 	{
 	// Record numbers match the server again.  Finish an interrupted MoveTo,
 	// or else show the (renumbered) current record.
+	if (this.realign_name !== null && !this.realign_found)
+	    {
+	    // The current record is gone: go to record 1, as a refresh does.
+	    this.realign_name = null;
+	    this.refresh_objname = null;
+	    this.realign_lost = true;
+	    if (!this.replica[1])
+		{
+		if (this.qid)
+		    {
+		    this.DoRequest('queryclose', '/', {ls__qid:this.qid}, osrc_realign_query);
+		    this.qid = null;
+		    }
+		else
+		    {
+		    osrc_realign_query.call(this);
+		    }
+		return;
+		}
+	    this.CurrentRecord = 1;
+	    }
 	this.realigning = false;
-	this.doing_refresh = false;
-	this.realign_name = null;
 	var redo = this.realign_redo;
 	this.realign_redo = null;
 	if (redo !== null)
 	    {
+	    this.doing_refresh = false;
 	    this.MoveToRecordCB(redo);
 	    return;
 	    }
-	this.GiveAllCurrentRecord(this.realign_found?'realign':'change');
+	this.doing_refresh = this.realign_lost;
+	this.GiveAllCurrentRecord(this.realign_lost?'change':'realign');
+	this.realign_lost = false;
 	}
     else if(this.moveop)
 	this.GiveAllCurrentRecord('change');
@@ -2051,7 +2083,7 @@ function osrc_fetch_next()
 	// Wow - how many records does the user want?
 	var prev_count = this.fetch_count;
 	this.fetch_count += rowcnt;
-	if (Math.floor(this.fetch_count / 500) > Math.floor(prev_count / 500))
+	if (!this.realigning && Math.floor(this.fetch_count / 500) > Math.floor(prev_count / 500))
 	    {
 	    if (!confirm("You have already retrieved " + this.fetch_count + " records.  Do you want to continue?"))
 		{
@@ -2598,15 +2630,42 @@ function osrc_open_query_at()
 // osrc_realign (Realign) - local creates or deletes have shifted our record
 // numbers away from the server's, and a fetch by record number is needed.
 // Re-run the query from the start so they match again, keeping the current
-// record (found again by name), then finish an interrupted MoveTo.
+// record (found again by name), then finish an interrupted MoveTo.  A MoveTo
+// has already asked clients about unsaved data; anything else asks here.
 function osrc_realign()
     {
     this.realigning = true;
-    this.realign_found = false;
-    this.realign_redo = this.moveop?this.TargetRecord[0]:null;
-    this.realign_name = this.moveop?null:osrc_row_name(this.replica[this.CurrentRecord]);
     this.startat = null;
     this.SetPending(true);
+    if (this.moveop)
+	{
+	osrc_realign_go.call(this);
+	return;
+	}
+    this.doing_refresh = true;
+    this.GoNogo(osrc_realign_go, osrc_realign_nogo, null);
+    }
+
+// A client declined to drop its unsaved data: leave the rows as they are.
+function osrc_realign_nogo()
+    {
+    this.realigning = false;
+    this.doing_refresh = false;
+    this.startat = null;
+    this.TargetRecord = [this.FirstRecord, this.LastRecord];
+    this.SetPending(false);
+    for(var i in this.child)
+	if (this.child[i].ScrollCanceled)
+	    this.child[i].ScrollCanceled(this);
+    }
+
+function osrc_realign_go()
+    {
+    // Taken after GoNogo: saving there can change the current record.
+    this.realign_found = false;
+    this.realign_lost = false;
+    this.realign_redo = this.moveop?this.TargetRecord[0]:null;
+    this.realign_name = this.moveop?null:osrc_row_name(this.replica[this.CurrentRecord]);
     if (this.qid)
 	{
 	this.DoRequest('queryclose', '/', {ls__qid:this.qid}, osrc_realign_query);
@@ -2622,7 +2681,10 @@ function osrc_realign_query()
     {
     this.ClearReplica();
     for(var i in this.child)
+	{
+	this.child[i].__osrc_viewrange = null;
 	this.child[i].DataAvailable(this, 'refresh');
+	}
     this.doing_refresh = (this.realign_name !== null);
     this.refresh_objname = this.realign_name;
     this.moveop = false;
@@ -4010,6 +4072,9 @@ function osrc_oc_is_discard_ready_no(master_osrc)
 
 function osrc_oc_object_available(o, master_osrc, why)
     {
+    // A realign only renumbered the master's current object.
+    if (why == 'realign')
+	return;
     if (why == 'begincreate' && master_osrc.in_create)
 	this.Clear();
     else if (why != 'create' || !this.in_create) //if (why != 'create' || this.replica.length != 0)
@@ -4511,6 +4576,7 @@ function osrc_init(param)
     loader.realigning = false;
     loader.realign_redo = null;
     loader.realign_name = null;
+    loader.realign_lost = false;
     loader.osrc_open_query_tail = osrc_open_query_tail;
     loader.osrc_action_modify_cb_2 = osrc_action_modify_cb_2;
     loader.ImportModifiedData = osrc_import_modified_data;
