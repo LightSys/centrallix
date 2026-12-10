@@ -627,7 +627,7 @@ Tab Test PASS
 - `tests/ui/table_large/table_large_rowdetail_test.app`: the main app's fixed-height rows plus a 200px row detail.
 - `tests/ui/table_large/gen_table_large_csv.py`: generates `table_large.csv`, where `Id` equals the row's position in the result set.
 - `centrallix-ui-test/tests/table_large_test.py`: the tests. Optional `config.toml` keys are listed at the top of the file.
-- Destructive tests (7, 12, 16, 28, 29, and the `Save` parts of 18, 19 and 22) run only with `destructive = true`, and undo their changes through the UI. The data ends up the same, but the datafile driver pads deleted rows in place, so the CSV still shows as modified in git. Regenerate it before committing.
+- Destructive tests (7, 12, 16, 28 to 31, and the `Save` parts of 18, 19 and 22) run only with `destructive = true`, and undo their changes through the UI. The data ends up the same, but the datafile driver pads deleted rows in place, so the CSV still shows as modified in git. Regenerate it before committing.
 - The suite refuses to run if the data is not in its generated state. To reset it, stop the server, run the generator, and restart (the datafile driver caches the CSV, so rewriting it under a running server does not work).
 
 ### Invariants
@@ -671,6 +671,8 @@ A failing check prints the table/osrc state and a trace of recent table and osrc
 27. Loading a different data set (`QueryParam` for one group) starts at its first record with the thumb at the top: after scrolling down, after a `RefreshObject` (with a query made by `Query`), during a wheel scroll's animation, with a `Refresh` queued right behind the new query, and after `ChangeSource` (which loads the new source as a new query, current record 1).
 28. After saving a record at slot 1 with `newrow_position` `start` (it sorts last on the server), a jump re-runs the query so local rows match the server's again: `MoveToRecord(500)`, a thumb jump to the middle, and `Last` each show record 500, the middle or the end, and a walk from the top then shows every record, the new one included, exactly once.
 29. When the first `Save` of a new row fails (the server returns an error), the placeholder stays where it was, and the retried `Save` puts the record in that slot instead of appending it.
+30. After a local insert, a thumb jump that needs the query re-run first asks the form about its unsaved edit. With no 3-button window, the form cancels: the edit, the rows and the current record stay as they were. With `allow_merge`, the jump goes ahead without asking, keeps the edit, and a `Save` then writes it to the same record. With neither (and `confirm_discard` off), the edit is discarded and the jump completes.
+31. While that re-run reads forward to find the current record (one that sorts last), the osrc keeps no more than `replicasize + readahead` rows loaded, and the jump still shows the middle rows with the same current record.
 
 ### Note
 - The osrc "You have already retrieved N records" `confirm()` is auto-accepted and reported. A `Refresh` while the current record is past record 500 still shows it once, because the refresh re-reads the result set up to the current record.
