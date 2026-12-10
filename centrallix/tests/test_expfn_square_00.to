@@ -16,3 +16,5 @@ query select 'square(-2.2)' = square(-2.2)
 
 
 
+
+query select 'square(null)' = square(null)

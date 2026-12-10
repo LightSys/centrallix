@@ -59,3 +59,5 @@ query select 'asin(sin(-5))' = asin(sin(-5))
 query select 'asin(sin(-6))' = asin(sin(-6))
 
 query select 'asin(sin(-7))' = asin(sin(-7))
+
+query select 'asin(null)' = asin(null)

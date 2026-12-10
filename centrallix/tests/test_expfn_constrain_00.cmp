@@ -7,3 +7,6 @@ Attribute [constrain(0.0,-2.0,-1.0)]:   double  -1.0
 Attribute [constrain($0.0,$-1.0,$1.0)]:    money   $0.00 
 Attribute [constrain($0.0,$1.0,$2.0)]:    money   $1.00 
 Attribute [constrain($0.0,$-2.0,$-1.0)]:    money   -$1.00 
+Attribute [constrain(null,-1,1)]:   string  NULL
+Attribute [constrain(-2,null,1)]:  integer  -2
+Attribute [constrain(2,-1,null)]:  integer  2
