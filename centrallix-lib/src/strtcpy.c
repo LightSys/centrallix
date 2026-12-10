@@ -54,7 +54,7 @@ strtcat(char* dst, const char* src, size_t dstlen)
  *** if truncated, returns -(bytes copied), which is the same as -(dstlen).
  ***/
 int
-strtcpy(char* dst, const char* src, size_t dstlen)
+(strtcpy)(char* dst, const char* src, size_t dstlen)
     {
     size_t cnt = 0;
     if (UNLIKELY((!dstlen))) 
@@ -78,6 +78,17 @@ strtcpy(char* dst, const char* src, size_t dstlen)
             return -origlen;
     return origlen - dstlen;
 #endif
+    }
+
+
+/*** strtcpy_literal_too_long() - same as strtcpy(). The strtcpy() macro
+ *** calls this when the source is a constant string that never fits, so
+ *** the compiler warns about the call.
+ ***/
+int
+strtcpy_literal_too_long(char* dst, const char* src, size_t dstlen)
+    {
+    return (strtcpy)(dst, src, dstlen);
     }
 
 
