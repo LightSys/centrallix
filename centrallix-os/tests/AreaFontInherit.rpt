@@ -1,0 +1,23 @@
+$Version=2$
+AreaFontInherit "system/report"
+    {
+    title = "Test of a Child Area Inheriting Its Parent's Font Size";
+
+    document_format="text/html";
+
+    // All text is 20px, including the child area's and the text after it.
+    outer "report/area"
+	{
+	width=80;
+	height=0;
+	fontsize=20;
+	before "report/data" { value = "before\n"; }
+	inner "report/area"
+	    {
+	    width=80;
+	    height=0;
+	    inner_data "report/data" { value = "inner\n"; }
+	    }
+	after "report/data" { value = "after\n"; }
+	}
+    }
