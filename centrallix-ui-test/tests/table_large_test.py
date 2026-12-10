@@ -1219,6 +1219,13 @@ class Suite:
         s.settle(30)
         return s.js("__tl.replicaValue(t.osrc, 1, 'Name')") == name
 
+    def learn_end(self, s):
+        """Go to the end and back, so the thumb maps to real record numbers."""
+        s.click_button("last_btn")
+        s.settle(60)
+        s.click_button("first_btn")
+        s.settle(60)
+
     def delete_by_last(self, s, name):
         """Go to the last record (where a record sorting last ends up) and delete it if it is ours."""
         s.click_button("last_btn")
@@ -1248,6 +1255,8 @@ class Suite:
             name = "Sorts Last %d" % rid
             s = self.session()
             try:
+                if label == "thumb jump":
+                    self.learn_end(s)
                 self.check(s, 28, label + ": record inserted at slot 1", self.insert_sorting_last(s, rid, name))
                 jump(s)
                 self.check_settled(s, 28, "after " + label, timeout=60)
@@ -1309,6 +1318,122 @@ class Suite:
             else:
                 self.delete_by_last(s, "Retry Row")
 
+    def form_state(self, s):
+        return s.js("(function(f){ return {mode:f.mode, unsaved:!!f.IsUnsaved, notes:wgtrFind('notes_eb').getvalue()}; })(wgtrFind('form'))")
+
+    def test30(self):
+        reporter.add_test(30, "A jump after a local insert keeps unsaved edits")
+        if not self.destructive_ok(30):
+            return
+        name = "Sorts Last 2004"
+        s = self.session()
+        edited = None
+        orig_notes = None
+        try:
+            self.learn_end(s)
+            self.check(s, 30, "record inserted at slot 1", self.insert_sorting_last(s, 2004, name))
+            s.click_row(5)
+            s.settle()
+            cur = s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')")
+            orig_notes = s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Notes')")
+            self.type_into(s, "notes_eb", "Edited Note", clear=True)
+            fs = self.form_state(s)
+            self.check(s, 30, "form has an unsaved edit", fs["mode"] == "Modify" and fs["unsaved"] and fs["notes"] == "Edited Note", fs)
+            edited = cur
+
+            # (a) No merge: the form asks first.  Without a 3-button window
+            # it shows an alert and cancels, so the jump is dropped.
+            s.js("(__tl.alerts.splice(0), t.ThumbScroll(0.5), 0)")
+            self.check_settled(s, 30, "after the canceled jump", timeout=60)
+            fs = self.form_state(s)
+            self.check(s, 30, "canceled jump: form asked about the edit", len(s.js("__tl.alerts")) >= 1, s.js("__tl.alerts"))
+            self.check(s, 30, "canceled jump: edit kept", fs["mode"] == "Modify" and fs["unsaved"] and fs["notes"] == "Edited Note", fs)
+            self.check(s, 30, "canceled jump: current record unchanged and shown",
+                       s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')") == cur and any(r["name"] == cur for r in s.viewport()),
+                       [r["name"] for r in s.viewport()])
+            self.check(s, 30, "canceled jump: rows not realigned", s.js("t.osrc.local_changes") > 0)
+            self.check_invariants(s, 30, "invariants after the canceled jump")
+
+            # (b) Merge allowed: the jump goes ahead and keeps the edit.
+            s.js("(__tl.alerts.splice(0), wgtrFind('form').allowmerge = true, t.ThumbScroll(0.5), 0)")
+            self.check_settled(s, 30, "after the merged jump", timeout=60)
+            fs = self.form_state(s)
+            self.check(s, 30, "merged jump: no prompt", not s.js("__tl.alerts"), s.js("__tl.alerts"))
+            self.check(s, 30, "merged jump: edit kept", fs["mode"] == "Modify" and fs["unsaved"] and fs["notes"] == "Edited Note", fs)
+            self.check(s, 30, "merged jump: current record unchanged", s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')") == cur)
+            self.check(s, 30, "merged jump: rows realigned and middle shown", s.js("t.osrc.local_changes") == 0 and s.js("t.rows.firstvis") > 100,
+                       "local_changes=%s firstvis=%s" % (s.js("t.osrc.local_changes"), s.js("t.rows.firstvis")))
+            self.check_invariants(s, 30, "invariants after the merged jump")
+            s.click_button("save_btn")
+            s.settle(30)
+            self.check(s, 30, "merged jump: Save writes the edited record",
+                       s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')") == cur and s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Notes')") == "Edited Note")
+
+            # (c) No merge, no confirm: the edit is discarded and the jump goes
+            # ahead.  Use an unsaved row: the datafile driver renames a saved one.
+            s.click_row(s.middle_visible_row())
+            s.settle()
+            cur2 = s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')")
+            notes2 = s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Notes')")
+            self.type_into(s, "notes_eb", "Discarded Note", clear=True)
+            s.js("(__tl.alerts.splice(0), wgtrFind('form').allowmerge = false, wgtrFind('form').confirm_discard = false, t.osrc.local_changes = 1, t.ThumbScroll(0.2), 0)")
+            self.check_settled(s, 30, "after the discarding jump", timeout=60)
+            fs = self.form_state(s)
+            self.check(s, 30, "discarding jump: edit discarded", fs["mode"] != "Modify" and not fs["unsaved"] and fs["notes"] == notes2, fs)
+            self.check(s, 30, "discarding jump: current record unchanged", s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')") == cur2)
+            fv = s.js("t.rows.firstvis")
+            self.check(s, 30, "discarding jump: jump completed", s.js("t.osrc.local_changes") == 0 and 100 < fv < 400, "firstvis=%s" % fv)
+            self.check_invariants(s, 30, "invariants after the discarding jump")
+        finally:
+            s.settle()
+            s.js("(wgtrFind('form').allowmerge = false, wgtrFind('form').confirm_discard = false, 0)")
+            if edited is not None and orig_notes is not None:
+                # The edited record is at 4 once the rows are realigned, else at 5.
+                for rec in (4, 5):
+                    s.js("(function(n){ setTimeout(function(){ t.osrc.MoveToRecord(n, t); }, 0); return 0; })(arguments[0])", rec)
+                    s.settle(60)
+                    if s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')") == edited:
+                        if s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Notes')") != orig_notes:
+                            self.type_into(s, "notes_eb", orig_notes, clear=True)
+                            s.click_button("save_btn")
+                            s.settle(30)
+                        break
+            self.delete_by_last(s, name)
+
+    def test31(self):
+        reporter.add_test(31, "Realign keeps the replica bounded")
+        if not self.destructive_ok(31):
+            return
+        name = "Sorts Last 2005"
+        s = self.session()
+        try:
+            self.learn_end(s)
+            self.check(s, 31, "record inserted at slot 1", self.insert_sorting_last(s, 2005, name))
+            s.js("""(function(o){ window.__maxrep = 0; window.__realigned = false; var p = o.PruneReplica;
+                o.PruneReplica = function() {
+                    var r = p.apply(this, arguments), n = 0;
+                    if (!this.realigning) return r;
+                    window.__realigned = true;
+                    for (var k in this.replica) if (/^[0-9]+$/.test(k) && this.replica[k]) n++;
+                    if (n > window.__maxrep) window.__maxrep = n;
+                    return r;
+                    };
+                })(t.osrc), 0""")
+            s.js("(t.ThumbScroll(0.5), 0)")
+            self.check_settled(s, 31, "after the thumb jump", timeout=60)
+            limit = s.js("t.osrc.replicasize + t.osrc.readahead")
+            mx = s.js("window.__maxrep")
+            self.check(s, 31, "the jump realigned the rows", s.js("window.__realigned"))
+            self.check(s, 31, "loaded rows stay within the replica while realigning", mx <= limit, "max loaded rows %s, limit %s" % (mx, limit))
+            cur = s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')")
+            self.check(s, 31, "current record unchanged", cur == name, "current record is %s" % cur)
+            fv = s.js("t.rows.firstvis")
+            self.check(s, 31, "middle rows shown", fv is not None and 300 < fv < 700, "firstvis=%s" % fv)
+            self.check_invariants(s, 31, "invariants after the thumb jump")
+        finally:
+            s.settle()
+            self.delete_by_last(s, name)
+
     def stress_step(self, s, rng):
         kinds = ["wheel", "wheel", "wheel", "bigwheel", "drag", "click", "first", "last", "prev", "next", "refresh", "newcancel"]
         exclude = self.config.get("stress_exclude") or []
@@ -1346,7 +1471,7 @@ class Suite:
 
     def run(self):
         only = self.config.get("only")
-        tests = [getattr(self, "test%d" % i) for i in range(1, 30) if not only or i in only]
+        tests = [getattr(self, "test%d" % i) for i in range(1, 32) if not only or i in only]
         try:
             if not self.data_is_clean(self.session()):
                 print("Test data is not in its generated state.  Stop the server, run")

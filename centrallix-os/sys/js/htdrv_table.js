@@ -1337,6 +1337,30 @@ function tbld_replica_changed(dataobj, force_datafetch, why)
     this.RedrawAll(dataobj, force_datafetch);
     }
 
+// The osrc dropped a scroll request (a client kept its unsaved data): go back
+// to the rows already loaded, without asking for more.
+function tbld_scroll_canceled(osrc)
+    {
+    this.osrc_busy = false;
+    this.osrc_request_queue = [];
+    if (this.dispatch_retry)
+	{
+	pg_delsched(this.dispatch_retry);
+	this.dispatch_retry = null;
+	}
+    this.scroll_to_rec = null;
+    this.scroll_to_end = false;
+    this.target_y = null;
+    this.bring_into_view = null;
+    if (this.rows.first !== null)
+	this.target_range = {start:this.rows.first, end:this.rows.last};
+    $(this.scrollbar.b).stop(true, false);
+    this.RedrawAll(null, false);
+    if (this.cr && this.rows.first !== null && this.cr >= this.rows.first && this.cr <= this.rows.last && this.rows[this.cr])
+	this.BringIntoView(this.cr);
+    this.UpdateThumb(false);
+    }
+
 function tbld_operation_complete(stat, osrc)
     {
     // If the operation (move, etc.) failed...
@@ -2697,6 +2721,7 @@ function tbld_init(param)
     t.ObjectAvailable = tbld_replica_changed;
     t.ReplicaMoved = tbld_replica_moved;
     t.OperationComplete = tbld_operation_complete;
+    t.ScrollCanceled = tbld_scroll_canceled;
     t.ObjectDeleted = tbld_object_deleted;
     t.ObjectCreated = tbld_object_created;
     t.ObjectModified = tbld_object_modified;

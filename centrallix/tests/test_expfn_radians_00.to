@@ -30,3 +30,5 @@ query select 'radians(-360)' = radians(-360)
 
 query select 'radians(-720)' = radians(-720)
 
+
+query select 'radians(null)' = radians(null)
