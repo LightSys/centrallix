@@ -1082,10 +1082,15 @@ qyInfo(void* inf_v, pObjectInfo info)
 		}
 	    }
 
-	/** A volatile .qy reports so even when it returns no rows **/
-	if (inf->Flags & QY_F_VOLATILE)
+	/** The query file has rows as subobjects but no content **/
+	if (inf->Type == QY_T_LIST)
 	    {
-	    info->Flags |= OBJ_INFO_F_VOLATILE;
+	    info->Flags |= (OBJ_INFO_F_CAN_HAVE_SUBOBJ | OBJ_INFO_F_CANT_ADD_ATTR | OBJ_INFO_F_CANT_SEEK |
+		OBJ_INFO_F_CANT_HAVE_CONTENT | OBJ_INFO_F_NO_CONTENT);
+
+	    /** A volatile .qy reports so even when it returns no rows **/
+	    if (inf->Flags & QY_F_VOLATILE)
+		info->Flags |= OBJ_INFO_F_VOLATILE;
 	    return 0;
 	    }
 
