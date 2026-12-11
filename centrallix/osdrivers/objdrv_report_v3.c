@@ -5571,7 +5571,7 @@ rpt_internal_Run(pRptData inf, pFile out_fd, pPrtSession ps)
 	rpt_internal_CheckFormats(inf, req);
 
 	/** Now do the 'normal' report stuff **/
-	for(i=0;i<req->nSubInf;i++)
+	for(i=0;!err && i<req->nSubInf;i++)
 	    {
 	    if (stStructType(req->SubInf[i]) == ST_T_SUBGROUP)
 		{
