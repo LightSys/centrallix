@@ -1773,6 +1773,7 @@ function osrc_clear_replica()
     this.FirstRecord=1;
     this.local_changes = 0;
     this.deleted_names = Object.create(null);
+    this.created_names = Object.create(null);
     this.fetch_append = false;
     }
 
@@ -1812,12 +1813,13 @@ function osrc_replica_names(osrc)
 
 
 // osrc_skip_fetched_name - true if a fetched row with this name is already
-// in the replica (known) or was deleted here.
+// in the replica (known), or was created or deleted here.
 function osrc_skip_fetched_name(osrc, known, name)
     {
     if (name === null)
 	return false;
-    return Object.prototype.hasOwnProperty.call(known, name) || Object.prototype.hasOwnProperty.call(osrc.deleted_names, name);
+    var has = Object.prototype.hasOwnProperty;
+    return has.call(known, name) || has.call(osrc.deleted_names, name) || has.call(osrc.created_names, name);
     }
 
 
@@ -1828,8 +1830,13 @@ function osrc_note_local_change(row, is_delete)
     {
     this.local_changes++;
     var name = osrc_row_name(row);
-    if (is_delete && name !== null)
-	this.deleted_names[name] = true;
+    if (name !== null)
+	{
+	if (is_delete)
+	    this.deleted_names[name] = true;
+	else
+	    this.created_names[name] = true;
+	}
     }
 
 function osrc_parse_one_row(lnk, i)
@@ -1928,7 +1935,15 @@ function osrc_found_record()
 	{
 	// Record numbers match the server again.  Finish an interrupted MoveTo,
 	// or else show the (renumbered) current record.
-	if (this.realign_name !== null && !this.realign_found)
+	if (this.realign_name !== null && !this.realign_found && this.realign_row && osrc_has_unsaved_client(this))
+	    {
+	    // The current record is gone, but a client is editing it: keep it,
+	    // after the last record, so the edit still goes to that object.
+	    this.realign_name = null;
+	    this.refresh_objname = null;
+	    osrc_keep_realign_row(this);
+	    }
+	else if (this.realign_name !== null && !this.realign_found)
 	    {
 	    // The current record is gone: go to record 1, as a refresh does.
 	    this.realign_name = null;
@@ -1950,6 +1965,7 @@ function osrc_found_record()
 	    this.CurrentRecord = 1;
 	    }
 	this.realigning = false;
+	this.realign_row = null;
 	var redo = this.realign_redo;
 	this.realign_redo = null;
 	if (redo !== null)
@@ -2627,6 +2643,37 @@ function osrc_open_query_at()
 	}
     }
 
+// osrc_has_unsaved_client - true if a client has data it has not saved.
+function osrc_has_unsaved_client(osrc)
+    {
+    for(var i in osrc.child)
+	if (osrc.child[i].IsUnsaved)
+	    return true;
+    return false;
+    }
+
+// osrc_keep_realign_row - a realign did not find the current record, which
+// a client is still editing.  Put the original row object (and its oid)
+// back after the last record, where it does not renumber any other record,
+// and make it current again.
+function osrc_keep_realign_row(osrc)
+    {
+    var row = osrc.realign_row;
+    for(var i = osrc.oldoids.length - 1; i >= 0; i--)
+	if (osrc.oldoids[i] == row.oid)
+	    osrc.oldoids.splice(i, 1);
+    if (osrc.replica[osrc.LastRecord])
+	delete osrc.replica[osrc.LastRecord].__osrc_is_last;
+    var n = osrc.LastRecord + 1;
+    row.id = n;
+    delete row.__osrc_last_record;
+    row.__osrc_is_last = true;
+    osrc.replica[n] = row;
+    osrc.LastRecord = n;
+    osrc.FinalRecord = n;
+    osrc.CurrentRecord = n;
+    }
+
 // osrc_realign (Realign) - local creates or deletes have shifted our record
 // numbers away from the server's, and a fetch by record number is needed.
 // Re-run the query from the start so they match again, keeping the current
@@ -2651,6 +2698,7 @@ function osrc_realign_nogo()
     {
     this.realigning = false;
     this.doing_refresh = false;
+    this.realign_row = null;
     this.startat = null;
     this.TargetRecord = [this.FirstRecord, this.LastRecord];
     this.SetPending(false);
@@ -2666,6 +2714,7 @@ function osrc_realign_go()
     this.realign_lost = false;
     this.realign_redo = this.moveop?this.TargetRecord[0]:null;
     this.realign_name = this.moveop?null:osrc_row_name(this.replica[this.CurrentRecord]);
+    this.realign_row = (this.realign_name !== null)?this.replica[this.CurrentRecord]:null;
     if (this.qid)
 	{
 	this.DoRequest('queryclose', '/', {ls__qid:this.qid}, osrc_realign_query);
@@ -4577,6 +4626,7 @@ function osrc_init(param)
     loader.realign_redo = null;
     loader.realign_name = null;
     loader.realign_lost = false;
+    loader.realign_row = null;
     loader.osrc_open_query_tail = osrc_open_query_tail;
     loader.osrc_action_modify_cb_2 = osrc_action_modify_cb_2;
     loader.ImportModifiedData = osrc_import_modified_data;

@@ -1232,9 +1232,10 @@ class Suite:
         s.settle(60)
         self.delete_created(s, name)
 
-    def check_walk(self, s, test_no, label, rid):
-        s.click_button("first_btn")
-        s.settle(60)
+    def check_walk(self, s, test_no, label, rid, first=True):
+        if first:
+            s.click_button("first_btn")
+            s.settle(60)
         counts = self.collect_ids(s)
         dupes = sorted([k for k, c in counts.items() if c > 1])
         missing = [i for i in range(1, TOTAL_ROWS + 1) if str(i) not in counts]
@@ -1434,6 +1435,80 @@ class Suite:
             s.settle()
             self.delete_by_last(s, name)
 
+    def test32(self):
+        reporter.add_test(32, "A created row is fetched once after it is pruned")
+        if not self.destructive_ok(32):
+            return
+        name = "Sorts Last 2006"
+        s = self.session()
+        try:
+            # No learn_end here: its replica hole would realign the walk.
+            self.check(s, 32, "record inserted at slot 1", self.insert_sorting_last(s, 2006, name))
+            s.click_row(3)
+            s.settle()
+            self.check(s, 32, "another row is current", s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')") != name)
+            # Walk from the top without First, which would make it current again.
+            self.check_walk(s, 32, "walk", 2006, first=False)
+            fr = s.js("t.osrc.FinalRecord")
+            self.check(s, 32, "record count includes the created record once", fr == TOTAL_ROWS + 1, "FinalRecord=%s" % fr)
+        finally:
+            # The created record stays at slot 1 until a new query sorts it last.
+            s.settle()
+            s.click_button("refresh_btn")
+            s.settle(60)
+            self.delete_by_last(s, name)
+
+    def test33(self):
+        reporter.add_test(33, "An edit to a record that left the results stays on it")
+        if not self.destructive_ok(33):
+            return
+        s = self.session()
+        orig_notes = None
+        try:
+            self.learn_end(s)
+            s.click_row(5)
+            s.settle()
+            cur = s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')")
+            orig_notes = s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Notes')")
+            oid = s.js("t.osrc.replica[t.osrc.CurrentRecord].oid")
+            s.js("(wgtrFind('form').allowmerge = true, 0)")
+            self.type_into(s, "notes_eb", "Kept Edit", clear=True)
+
+            # The record leaves the results: the realign can't find it by name.
+            s.js("""(function(row){ for (var j in row) if (row[j] && row[j].oid == 'name') row[j].value = '__gone__'; })(t.osrc.replica[t.osrc.CurrentRecord]), 0""")
+            s.js("(__tl.alerts.splice(0), t.osrc.local_changes = 1, t.ThumbScroll(0.5), 0)")
+            self.check_settled(s, 33, "after the jump", timeout=60)
+            fs = self.form_state(s)
+            self.check(s, 33, "no prompt", not s.js("__tl.alerts"), s.js("__tl.alerts"))
+            self.check(s, 33, "edit kept", fs["mode"] == "Modify" and fs["unsaved"] and fs["notes"] == "Kept Edit", fs)
+            now = s.js("[__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name'), t.osrc.replica[t.osrc.CurrentRecord].oid, wgtrFind('form').data === t.osrc.replica[t.osrc.CurrentRecord]]")
+            self.check(s, 33, "form still on the original object", now[0] == cur and now[1] == oid and now[2], now)
+            fv = s.js("t.rows.firstvis")
+            self.check(s, 33, "middle rows shown", fv is not None and 300 < fv < 700, "firstvis=%s" % fv)
+            self.check_invariants(s, 33, "invariants after the jump")
+
+            s.click_button("save_btn")
+            s.settle(30)
+            self.check(s, 33, "Save writes the original record",
+                       s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')") == cur and s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Notes')") == "Kept Edit")
+            s.js("(setTimeout(function(){ t.osrc.MoveToRecord(1, t); }, 0), 0)")
+            s.settle(60)
+            first = s.js("[__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name'), __tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Notes')]")
+            self.check(s, 33, "record 1 unchanged", first == ["Row 0001", "Note 1"], first)
+        finally:
+            s.settle()
+            s.js("(wgtrFind('form').allowmerge = false, 0)")
+            if orig_notes is not None:
+                s.click_button("refresh_btn")
+                s.settle(60)
+                s.js("(setTimeout(function(){ t.osrc.MoveToRecord(5, t); }, 0), 0)")
+                s.settle(60)
+                if s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Name')") == "Row 0005" and \
+                        s.js("__tl.replicaValue(t.osrc, t.osrc.CurrentRecord, 'Notes')") != orig_notes:
+                    self.type_into(s, "notes_eb", orig_notes, clear=True)
+                    s.click_button("save_btn")
+                    s.settle(30)
+
     def stress_step(self, s, rng):
         kinds = ["wheel", "wheel", "wheel", "bigwheel", "drag", "click", "first", "last", "prev", "next", "refresh", "newcancel"]
         exclude = self.config.get("stress_exclude") or []
@@ -1471,7 +1546,7 @@ class Suite:
 
     def run(self):
         only = self.config.get("only")
-        tests = [getattr(self, "test%d" % i) for i in range(1, 32) if not only or i in only]
+        tests = [getattr(self, "test%d" % i) for i in range(1, 34) if not only or i in only]
         try:
             if not self.data_is_clean(self.session()):
                 print("Test data is not in its generated state.  Stop the server, run")
