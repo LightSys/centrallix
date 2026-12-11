@@ -20,3 +20,9 @@ query select 'constrain($0.0,$-2.0,$-1.0)' = constrain($0.0,$-2.0,$-1.0)
 
 
 
+
+query select 'constrain(null,-1,1)' = constrain(null,-1,1)
+
+query select 'constrain(-2,null,1)' = constrain(-2,null,1)
+
+query select 'constrain(2,-1,null)' = constrain(2,-1,null)
