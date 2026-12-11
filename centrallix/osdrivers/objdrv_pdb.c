@@ -2487,10 +2487,13 @@ datQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	    }
 
 	/** Build the filename. **/
-	ptr = memchr(obj->Pathname->Elements[obj->Pathname->nElements-1],'\0',256);
-	*(ptr++) = '/';
-	strcpy(ptr,filename);
-	obj->Pathname->Elements[obj->Pathname->nElements++] = ptr;
+	if (obj_internal_AddToPath(obj->Pathname, filename) < 0)
+	    {
+	    if (inf->Pathname.OpenCtlBuf) nmSysFree(inf->Pathname.OpenCtlBuf);
+	    inf->Pathname.OpenCtlBuf = NULL;
+	    nmFree(inf,sizeof(DatData));
+	    return NULL;
+	    }
 	/*inf = datOpen(obj, mode & (~O_CREAT), NULL, "");*/
 
 	/** Fill out the remainder of the structure. **/

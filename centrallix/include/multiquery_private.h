@@ -49,9 +49,16 @@ int mq_internal_AddOrderBy(pQueryElement qe, pExpression exp);
 int mq_internal_ClearOrderBy(pQueryElement qe);
 int mq_internal_nOrderBy(pQueryElement qe);
 pPseudoObject mq_internal_CreatePseudoObject(pMultiQuery qy, pObject hl_obj);
+int mq_internal_SnapshotRow(pPseudoObject p);
+int mq_internal_FreeRowValues(pPseudoObject p);
 int mq_internal_FreePseudoObject(pPseudoObject p);
 int mq_internal_EvalHavingClause(pQueryStatement stmt, pPseudoObject p);
-handle_t mq_internal_FindCollection(pMultiQuery mq, char* collection);
+pObjDataItem mq_internal_FindCollection(pMultiQuery mq, char* collection);
+pObject mq_internal_OpenCollection(pMultiQuery mq, pObjDataItem item, int mode);
+int mq_internal_AppendOpenParams(char* source, int source_size, char* params);
+int mq_internal_CompileOpenParams(pQueryStatement stmt, pQueryStructure qs);
+int mq_internal_SetupOpenParams(pQueryStatement stmt, pQueryStructure qs, int self_id);
+int mq_internal_EvalOpenParams(pQueryStatement stmt, pQueryStructure qs, pXString params);
 void mq_internal_CheckYield(pMultiQuery mq);
 
 #endif  /* not defined _MULTIQUERY_PRIVATE_H */
