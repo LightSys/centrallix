@@ -79,12 +79,8 @@ unsigned int strtoui(const char *nptr, char **endptr, int base){
     //try to convert
     tmp = strtoll(nptr,endptr,base);
     
-    //check for errors in conversion to long
-    if(tmp == ULONG_MAX){
-        return UINT_MAX;
-    }
-    //now check for error in conversion to int
-    if(tmp>UINT_MAX){
+    //check for values outside the unsigned int range
+    if(tmp<0 || tmp>UINT_MAX){
         errno = ERANGE;
         return UINT_MAX;   
     }  

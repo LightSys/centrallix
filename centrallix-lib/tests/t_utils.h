@@ -54,7 +54,7 @@ bool t_i_assertStrEql(const char* str1, const char* str2, const char* expr1, con
 bool t_i_assertStrEqlN(const char* str1, const char* str2, size_t len, const char* expr1, const char* expr2, const char* file, int line);
 bool t_i_assertNotNull(const void* ptr, const char* expr, const char* file, int line);
 
-/*** Assert a value to be true.
+/*** Assert that a value is true.
  *** 
  *** @param v The value.
  *** @returns true if successful, false otherwise.
@@ -62,8 +62,7 @@ bool t_i_assertNotNull(const void* ptr, const char* expr, const char* file, int 
 #define ASSERT_TRUE(v) \
     t_i_assertTrue(!!(v), #v, __FILE__, __LINE__)
 
-/*** Assert that a value is NULL. While ASSERT_EQL(ptr, NULL) also does this,
- *** ASSERT_NOT_NULL() is clearer to read and gives a distinct error message.
+/*** Assert that a value is non-NULL.
  *** 
  *** @param ptr The pointer.
  *** @returns true if successful, false otherwise.
@@ -71,7 +70,7 @@ bool t_i_assertNotNull(const void* ptr, const char* expr, const char* file, int 
 #define ASSERT_NOT_NULL(ptr) \
     t_i_assertNotNull((ptr), #ptr, __FILE__, __LINE__)
 
-/*** Assert two values to be equal.
+/*** Assert that two values are equal.
  *** 
  *** @param v1 The first value.
  *** @param v2 The second value.
@@ -90,7 +89,7 @@ bool t_i_assertNotNull(const void* ptr, const char* expr, const char* file, int 
     ); \
     })
 
-/*** Assert two strings to be equal.
+/*** Assert that two strings are equal.
  *** 
  *** @param str1 The first string.
  *** @param str2 The second string.
@@ -99,7 +98,7 @@ bool t_i_assertNotNull(const void* ptr, const char* expr, const char* file, int 
 #define ASSERT_STR_EQL(str1, str2) \
     t_i_assertStrEql((str1), (str2), #str1, #str2, __FILE__, __LINE__)
 
-/*** Assert two strings to be equal, including null characters.
+/*** Assert that two fixed-length strings are equal (null safe).
  *** Warning: Can read off the end of strings.
  *** 
  *** @param str1 The first string.
@@ -110,7 +109,7 @@ bool t_i_assertNotNull(const void* ptr, const char* expr, const char* file, int 
 #define ASSERT_STR_EQL_N(str1, str2, len) \
     t_i_assertStrEqlN((str1), (str2), (size_t)(len), #str1, #str2, __FILE__, __LINE__)
 
-/*** Assert a value to fall within a range.
+/*** Assert that a value falls within a range.
  *** 
  *** @param v The value.
  *** @param min_v The minimum acceptable value.
