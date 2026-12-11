@@ -28,3 +28,4 @@ Attribute [acos(cos(-4))]:   double  2.28318530717959
 Attribute [acos(cos(-5))]:   double  1.28318530717959
 Attribute [acos(cos(-6))]:   double  0.283185307179587
 Attribute [acos(cos(-7))]:   double  0.716814692820414
+Attribute [acos(null)]:   double  NULL
