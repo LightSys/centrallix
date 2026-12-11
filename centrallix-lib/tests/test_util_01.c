@@ -14,8 +14,8 @@
 /* Description: Test strtoui                                            */
 /************************************************************************/
 
-#include <stdbool.h>
 #include <errno.h>
+#include <stdbool.h>
 #include <string.h>
 #include <stdlib.h>
 #include <assert.h>
