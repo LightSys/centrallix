@@ -14,3 +14,6 @@ query select 'replicate("",255)' = replicate("",255)
 
 query select 'replicate(Hi, 2.5)' = replicate(Hi, 2.5)
 
+# A result over 2 GB is an error
+query select 'replicate(132651000 chars, 255)' = char_length(replicate(replicate(replicate(replicate('abcdefgh',255),255),255),255))
+
