@@ -46,7 +46,7 @@ static bool doTest(void)
 	 *** and running this as root would have initgroups() change the
 	 *** groups of the whole process.
 	 ***/
-	mssInitialize("system", "", "", 0, "test_mtsession");
+	mssInitialize("system", "", "", 0, "test_mtsession", MSS_WARN_HISTORY_DEFAULT);
 	success &= ASSERT_EQL(mssAuthenticate(pw->pw_name, "unused", 1), 0, "%d");
 	s = (pMtSession)thGetParam(NULL, "mss");
 	success &= ASSERT_NOT_NULL(s);
@@ -74,13 +74,13 @@ static bool doTest(void)
 	success &= ASSERT_EQL(mssAuthenticate("bad:user", "unused", 1), -1, "%d");
 
 	/** An auth method the module does not implement lets nobody in. **/
-	mssInitialize("nosuchmethod", "", "", 0, "test_mtsession");
+	mssInitialize("nosuchmethod", "", "", 0, "test_mtsession", MSS_WARN_HISTORY_DEFAULT);
 	success &= ASSERT_EQL(mssAuthenticate(pw->pw_name, "unused", 1), -1, "%d");
 	success &= ASSERT_EQL(mssAuthenticate(pw->pw_name, "unused", 0), -1, "%d");
 	success &= ASSERT_EQL(thGetParam(NULL, "mss"), NULL, "%p");
 
 	/** Neither does an empty one. **/
-	mssInitialize("", "", "", 0, "test_mtsession");
+	mssInitialize("", "", "", 0, "test_mtsession", MSS_WARN_HISTORY_DEFAULT);
 	success &= ASSERT_EQL(mssAuthenticate(pw->pw_name, "unused", 1), -1, "%d");
 	success &= ASSERT_EQL(thGetParam(NULL, "mss"), NULL, "%p");
 
