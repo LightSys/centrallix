@@ -94,3 +94,7 @@ query select 'truncate($-123.123,4)' = truncate($-123.123,4)
 
 query select 'truncate($-123.123,-4)' = truncate($-123.123,-4)
 
+
+query select 'truncate(null)' = truncate(null)
+
+query select 'truncate(123.123,null)' = truncate(123.123,null)

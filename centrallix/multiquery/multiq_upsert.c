@@ -591,12 +591,23 @@ mqusFinish(pQueryElement qe, pQueryStatement stmt)
 		}
 	    }
 
-	for(i=stmt->Query->nProvidedObjects;i<stmt->Query->ObjList->nObjects;i++)
-	    expModifyParamByID(stmt->Query->ObjList, i, NULL);
-
 	rval = 0;
 
     error:
+	/** Release the object lists that an error left unprocessed **/
+	for(;i<pdata->ToBeUpdated.nItems;i++)
+	    {
+	    objlist = (pParamObjects)xaGetItem(&pdata->ToBeUpdated, i);
+	    if (objlist)
+		{
+		expUnlinkParams(objlist, stmt->Query->nProvidedObjects, -1);
+		expFreeParamList(objlist);
+		}
+	    }
+
+	for(i=stmt->Query->nProvidedObjects;i<stmt->Query->ObjList->nObjects;i++)
+	    expModifyParamByID(stmt->Query->ObjList, i, NULL);
+
 	xaDeInit(&pdata->ToBeUpdated);
 
 	if (cld->Driver->Finish(cld, stmt) < 0)
