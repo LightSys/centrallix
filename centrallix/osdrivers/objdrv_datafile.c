@@ -3041,14 +3041,8 @@ datQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	    }
 
 	/** Build the filename. **/
-	ptr = memchr(obj->Pathname->Elements[obj->Pathname->nElements-1],'\0',256);
-	*(ptr++) = '/';
-	if (strtcpy((char*)ptr, filename, sizeof(obj->Pathname->Pathbuf) - ((char*)ptr - obj->Pathname->Pathbuf)) < 0)
-	    {
-	    mssError(1, "DAT", "Failed to fetch '%s': path exceeds %d characters", filename, (int)sizeof(obj->Pathname->Pathbuf) - 1);
+	if (obj_internal_AddToPath(obj->Pathname, filename) < 0)
 	    goto done;
-	    }
-	obj->Pathname->Elements[obj->Pathname->nElements++] = (char*)ptr;
 	/*inf = datOpen(obj, mode & (~O_CREAT), NULL, "");*/
 
 	/** Fill out the remainder of the structure. **/
