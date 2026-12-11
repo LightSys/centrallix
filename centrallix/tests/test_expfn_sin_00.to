@@ -61,3 +61,5 @@ query select 'sin(-6)' = sin(-6)
 query select 'sin(-7)' = sin(-7)
 
 
+
+query select 'sin(null)' = sin(null)

@@ -14,6 +14,7 @@
 /* Description: Test strtoui                                            */
 /************************************************************************/
 
+#include <errno.h>
 #include <string.h>
 #include <stdlib.h>
 #include <assert.h>
@@ -32,7 +33,7 @@ test(char** tname){
          
     for(i=-RANGE; i<RANGE; i++){
         snprintf(text,TXT_SIZE,"%d",i);
-        assert(strtoui(text,NULL,0)==(unsigned int)i);
+        assert(strtoui(text,NULL,0)==(i<0 ? UINT_MAX : (unsigned int)i));
     }//end for all range
     
     //long too big for uint
@@ -42,6 +43,12 @@ test(char** tname){
     //too big for long?
     assert(strtoui("121340193481047193741092347298347291391741",NULL,0)==UINT_MAX);
     
+    //negative values are out of range
+    errno = 0;
+    assert(strtoui("-2",NULL,10)==UINT_MAX && errno==ERANGE);
+    errno = 0;
+    assert(strtoui("-4294967296",NULL,10)==UINT_MAX && errno==ERANGE);
+    
     //return what all we did
-    return 2*RANGE+2;
+    return 2*RANGE+4;
 }//end test
