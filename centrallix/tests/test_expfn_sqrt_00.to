@@ -17,3 +17,5 @@ query select 'sqrt(-2)' = sqrt(-2)
 query select 'sqrt(-5.5)' = sqrt(-5.5)   
 
 
+
+query select 'sqrt(null)' = sqrt(null)

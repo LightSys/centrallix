@@ -28,3 +28,4 @@ Attribute [cos(-4)]:   double  -0.653643620863612
 Attribute [cos(-5)]:   double  0.283662185463226
 Attribute [cos(-6)]:   double  0.960170286650366
 Attribute [cos(-7)]:   double  0.753902254343305
+Attribute [cos(null)]:   double  NULL

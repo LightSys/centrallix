@@ -18,7 +18,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -46,6 +46,10 @@
 /*		comments when generating a file.			*/
 /************************************************************************/
 
+
+
+/*** Structure file scripts ({{ ... }}) stay disabled until the feature is redesigned. ***/
+#define ST_SCRIPTS_ENABLED	0
 
 
 /*** Some function headers ***/
@@ -994,6 +998,12 @@ st_internal_ParseGroup(pLxSession s, pStructInf inf, pParamObjects objlist)
 		    }
 		else if (toktype == MLX_TOK_DBLOPENBRACE)
 		    {
+		    if (!ST_SCRIPTS_ENABLED)
+			{
+			mssError(1,"ST","Failed to parse script '%s': structure file scripts are disabled",subinf->Name);
+			mlxNotePosition(s);
+			return -1;
+			}
 		    if (!subinf->UsrType || subinf->UsrType[0] == 0 || strcmp(subinf->UsrType,"system/script"))
 			{
 			mssError(1,"ST","Script '%s' must have an object type of 'system/script'",subinf->Name);
@@ -1218,6 +1228,7 @@ st_internal_ParseStruct(pLxSession s, pStructInf *info)
 	toktype = mlxNextToken(s);
 	if (toktype == MLX_TOK_DBLOPENBRACE && !strcmp((*info)->UsrType,"system/script"))
 	    {
+	    if (!ST_SCRIPTS_ENABLED) msg="Failed to parse top-level script: structure file scripts are disabled",Throw(parse_err);
 	    if (st_internal_ParseScript(s,*info) < 0) msg="Error parsing top-level script",Throw(parse_err);
 	    }
 	else if (toktype == MLX_TOK_OPENBRACE)
