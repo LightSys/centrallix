@@ -15,6 +15,7 @@
 /************************************************************************/
 
 #include <stdbool.h>
+#include <errno.h>
 #include <string.h>
 #include <stdlib.h>
 #include <assert.h>
@@ -37,7 +38,7 @@ doTest(void)
 	for(i=-RANGE; i<RANGE; i++)
 	    {
 	    snprintf(text,TXT_SIZE,"%d",i);
-	    assert(strtoui(text,NULL,0)==(unsigned int)i);
+	    assert(strtoui(text,NULL,0)==(i<0 ? UINT_MAX : (unsigned int)i));
 	    }
 
 	/** Long too big for uint. **/
@@ -47,6 +48,12 @@ doTest(void)
 	/** Too big for long? **/
 	assert(strtoui("121340193481047193741092347298347291391741",NULL,0)==UINT_MAX);
 
+	/** Negative values are out of range. **/
+	errno = 0;
+	assert(strtoui("-2",NULL,10)==UINT_MAX && errno==ERANGE);
+	errno = 0;
+	assert(strtoui("-4294967296",NULL,10)==UINT_MAX && errno==ERANGE);
+
     return true;
     }
 
@@ -54,5 +61,5 @@ long long
 test(char** tname)
     {
     *tname = "util-01 convertion from strings to unsigned integers";
-    return loopTest(doTest) * (2*RANGE+2);
+    return loopTest(doTest) * (2*RANGE+4);
     }
