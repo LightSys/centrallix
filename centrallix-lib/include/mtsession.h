@@ -61,6 +61,8 @@ typedef struct
     XRingQueue	WarnList;
     XHashTable	Params;
     int		LinkCnt;
+    pXArray	CapturedErrors;		/* NULL unless capturing errors. */
+    pXArray	CapturedWarnings;	/* NULL unless capturing warnings. */
     }
     MtSession, *pMtSession;
 
@@ -100,6 +102,11 @@ void mss_i_warn(char* module, char* file, int line, char* message, ...)
     __attribute__ ((format(printf, 4, 5), cold))
     #endif
 ;
+void mss_i_warn_error(char* module, char* file, int line, char* message, ...)
+    #ifdef __GNUC__
+    __attribute__ ((format(printf, 4, 5)))
+    #endif
+;
 void mss_i_error(int clr, char* module, char* file, int line, char* message, ...)
     #ifdef __GNUC__
     __attribute__ ((format(printf, 5, 6), cold))
@@ -108,6 +115,8 @@ void mss_i_error(int clr, char* module, char* file, int line, char* message, ...
 
 #define mssWarn(module, message, ...) \
     mss_i_warn(module, __FILE__, __LINE__, message, ##__VA_ARGS__)
+#define mssWarnError(module, message, ...) \
+    mss_i_warn_error(module, __FILE__, __LINE__, message, ##__VA_ARGS__)
 #define mssError(clear, module, message, ...) \
     mss_i_error(clear, module, __FILE__, __LINE__, message, ##__VA_ARGS__)
 #define mssErrorErrno(clear, module, message, ...) \
@@ -116,5 +125,7 @@ void mssClearError();
 int mssPrintError(pFile fd);
 int mssStringError(pXString str);
 int mssUserError(pXString str);
+int mssStartCapture(pXArray errors, pXArray warnings);
+int mssStopCapture(void);
 
 #endif
