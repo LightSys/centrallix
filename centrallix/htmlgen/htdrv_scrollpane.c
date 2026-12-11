@@ -210,8 +210,8 @@ htspaneInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"HTML ScrollPane Widget Driver");
-	strcpy(drv->WidgetName,"scrollpane");
+	strtcpy(drv->Name, "HTML ScrollPane Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "scrollpane", sizeof(drv->WidgetName));
 	drv->Render = htspaneRender;
 
 	/** Events **/ 

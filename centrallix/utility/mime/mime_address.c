@@ -2,7 +2,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1999-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1999-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -36,6 +36,7 @@
 #include <stdlib.h>
 #include "cxlib/mtask.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "obj.h"
 #include "mime.h"
 
@@ -98,8 +99,7 @@ libmime_ParseAddressList(char *buf, pXArray xary)
 		    {
 		    e_ptr = &buf[count];
 		    t_str = (char*)nmMalloc(e_ptr - s_ptr + 1);
-		    strncpy(t_str, s_ptr, e_ptr-s_ptr);
-		    t_str[e_ptr-s_ptr] = 0;
+		    strtcpy(t_str, s_ptr, e_ptr-s_ptr+1);
 		    /**  If we have a valid email address, parse it and add it to the list **/
 		    if (strlen(t_str))
 			{
@@ -129,8 +129,7 @@ libmime_ParseAddressList(char *buf, pXArray xary)
 		    {
 		    e_ptr = &buf[count];
 		    t_str = (char*)nmMalloc(e_ptr - s_ptr + 1);
-		    strncpy(t_str, s_ptr, e_ptr-s_ptr);
-		    t_str[e_ptr-s_ptr] = 0;
+		    strtcpy(t_str, s_ptr, e_ptr-s_ptr+1);
 		    /**  If we have a valid group, parse it and add it to the list **/
 		    if (strlen(t_str))
 			{
@@ -210,8 +209,7 @@ libmime_HdrParseGroup(char *buf, pEmailAddr addr)
     addr->Mailbox[0] = 0;
     addr->Display[0] = 0;
     addr->Group = p_xary;
-    strncpy(addr->AddressLine, buf, 255);
-    addr->AddressLine[255] = 0;
+    strtcpy(addr->AddressLine, buf, sizeof(addr->AddressLine));
 
     /**  Parse out the displayable name of this group  
      **  A group should be in the following format or similar, according to
@@ -223,8 +221,7 @@ libmime_HdrParseGroup(char *buf, pEmailAddr addr)
     if (e_ptr - s_ptr > 0)
 	{
 	len = (e_ptr-s_ptr<127?e_ptr-s_ptr:127);
-	strncpy(addr->Display, s_ptr, len);
-	addr->Display[len] = 0;
+	strtcpy(addr->Display, s_ptr, len+1);
 	libmime_StringTrim(addr->Display);
 	}
     else
@@ -254,15 +251,13 @@ libmime_HdrParseGroup(char *buf, pEmailAddr addr)
 		}
 	    count++;
 	    }
-	strncpy(addr->Display, t_str, 127);
-	addr->Display[127] = 0;
+	strtcpy(addr->Display, t_str, sizeof(addr->Display));
 	nmFree(t_str, strlen(addr->Display)+1);
 	}
 
     /**  Parse out the individual addresses  **/
     t_str = (char*)nmMalloc(strlen(e_ptr+1)+1);
-    strncpy(t_str, e_ptr+1, strlen(e_ptr+1));
-    t_str[strlen(e_ptr+1)+1] = 0;
+    strtcpy(t_str, e_ptr+1, strlen(e_ptr+1)+1);
     err = libmime_ParseAddressList(t_str, addr->Group);
     nmFree(t_str, strlen(e_ptr+1)+1);
     return err;
@@ -296,8 +291,7 @@ libmime_ParseAddress(char *buf, pEmailAddr addr)
     addr->Mailbox[0] = 0;
     addr->Display[0] = 0;
     addr->Group = NULL;
-    strncpy(addr->AddressLine, buf, 255);
-    addr->AddressLine[255] = 0;
+    strtcpy(addr->AddressLine, buf, sizeof(addr->AddressLine));
 
     /*
     **  First, get the email address itself which can be displayed in two forms,
@@ -319,8 +313,7 @@ libmime_ParseAddress(char *buf, pEmailAddr addr)
 	    return -1;
 	    }
 	t_str = (char*)nmMalloc((e_ptr - s_ptr)+1);
-	strncpy(t_str, s_ptr, e_ptr-s_ptr);
-	t_str[e_ptr-s_ptr] = 0;
+	strtcpy(t_str, s_ptr, e_ptr-s_ptr+1);
 	libmime_ParseAddressElements(t_str, addr); /* set Host and Mailbox */
 	nmFree(t_str, (e_ptr-s_ptr)+1);
 
@@ -364,8 +357,8 @@ libmime_ParseAddress(char *buf, pEmailAddr addr)
 	    if (e_ptr < buf+strlen(buf))
 		e_ptr++;
 	    memcpy(t_str, buf, s_ptr-buf);
-	    strcpy(t_str+(s_ptr-buf), e_ptr);
-	    strncpy(addr->Display, t_str, strlen(t_str));
+	    strtcpy(t_str+(s_ptr-buf), e_ptr, strlen(buf)+1-(s_ptr-buf));
+	    strtcpy(addr->Display, t_str, sizeof(addr->Display));
 	    nmFree(t_str, strlen(buf)+1);
 	    }
 	}
@@ -395,8 +388,7 @@ libmime_ParseAddressElements(char *buf, pEmailAddr addr)
     libmime_StringTrim(buf);
     if (!(ptr = strchr(buf, '@')))
 	{
-	strncpy(addr->Mailbox, buf, 127);
-	addr->Mailbox[127] = 0;
+	strtcpy(addr->Mailbox, buf, sizeof(addr->Mailbox));
 	}
     else
 	{
@@ -404,8 +396,7 @@ libmime_ParseAddressElements(char *buf, pEmailAddr addr)
 	memcpy(addr->Mailbox, buf, len);
 	addr->Mailbox[len] = 0;
 	ptr++;
-	strncpy(addr->Host, ptr, 127);
-	addr->Host[127] = 0;
+	strtcpy(addr->Host, ptr, sizeof(addr->Host));
 	}
     return 0;
     }

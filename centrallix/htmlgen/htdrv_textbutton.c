@@ -14,7 +14,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2004 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -115,11 +115,11 @@ httbtnRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"border_radius",DATA_T_INTEGER,POD(&border_radius)) != 0)
 	    border_radius=0;
 	if (wgtrGetPropertyValue(tree,"border_color",DATA_T_STRING,POD(&ptr)) != 0)
-	    strcpy(border_color, "#c0c0c0");
+	    strtcpy(border_color, "#c0c0c0", sizeof(border_color));
 	else
 	    strtcpy(border_color, ptr, sizeof(border_color));
 	if (wgtrGetPropertyValue(tree,"border_style",DATA_T_STRING,POD(&ptr)) != 0 || (strcmp(ptr,"outset") && strcmp(ptr,"solid") && strcmp(ptr,"none")))
-	    strcpy(border_style, "outset");
+	    strtcpy(border_style, "outset", sizeof(border_style));
 	else
 	    strtcpy(border_style, ptr, sizeof(border_style));
 
@@ -127,17 +127,17 @@ httbtnRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"align",DATA_T_STRING,POD(&ptr)) == 0 && (!strcmp(ptr,"left") || !strcmp(ptr,"right") || !strcmp(ptr,"center")))
 	    strtcpy(h_align, ptr, sizeof(h_align));
 	else
-	    strcpy(h_align, "center");
+	    strtcpy(h_align, "center", sizeof(h_align));
 
 	/** Image location **/
 	if (wgtrGetPropertyValue(tree,"image_position",DATA_T_STRING,POD(&ptr)) != 0 || (strcmp(ptr,"top") && strcmp(ptr,"right") && strcmp(ptr,"bottom") && strcmp(ptr, "left")))
-	    strcpy(image_position, "top");
+	    strtcpy(image_position, "top", sizeof(image_position));
 	else
 	    strtcpy(image_position, ptr, sizeof(image_position));
 
 	/** Image source **/
 	if (wgtrGetPropertyValue(tree,"image",DATA_T_STRING,POD(&ptr)) != 0)
-	    strcpy(image, "");
+	    strtcpy(image, "", sizeof(image));
 	else
 	    strtcpy(image, ptr, sizeof(image));
 
@@ -186,15 +186,15 @@ httbtnRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"fgcolor1",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(fgcolor1,ptr,sizeof(fgcolor1));
 	else
-	    strcpy(fgcolor1,"white");
+	    strtcpy(fgcolor1, "white", sizeof(fgcolor1));
 	if (wgtrGetPropertyValue(tree,"fgcolor2",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(fgcolor2,ptr,sizeof(fgcolor2));
 	else
-	    strcpy(fgcolor2,"black");
+	    strtcpy(fgcolor2, "black", sizeof(fgcolor2));
 	if (wgtrGetPropertyValue(tree,"disable_color",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(disable_color,ptr,sizeof(disable_color));
 	else
-	    strcpy(disable_color,"#808080");
+	    strtcpy(disable_color, "#808080", sizeof(disable_color));
 
 	htrAddScriptGlobal(s, "tb_current", "null", 0);
 
@@ -295,8 +295,8 @@ httbtnInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"HTML Text Button Widget Driver");
-	strcpy(drv->WidgetName,"textbutton");
+	strtcpy(drv->Name, "HTML Text Button Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "textbutton", sizeof(drv->WidgetName));
 	drv->Render = httbtnRender;
 
 	/** Add the 'click' event **/

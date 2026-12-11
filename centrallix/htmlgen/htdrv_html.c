@@ -215,8 +215,8 @@ hthtmlInitialize()
         if (!drv) return -1;
 
         /** Fill in the structure. **/
-        strcpy(drv->Name,"HTML Textual Source Driver");
-        strcpy(drv->WidgetName,"html");
+        strtcpy(drv->Name, "HTML Textual Source Driver", sizeof(drv->Name));
+        strtcpy(drv->WidgetName, "html", sizeof(drv->WidgetName));
         drv->Render = hthtmlRender;
 
 	htrAddEvent(drv, "MouseUp");

@@ -234,8 +234,8 @@ htsbInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Scrollbar Widget Driver");
-	strcpy(drv->WidgetName,"scrollbar");
+	strtcpy(drv->Name, "DHTML Scrollbar Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "scrollbar", sizeof(drv->WidgetName));
 	drv->Render = htsbRender;
 
 	/** Events **/ 

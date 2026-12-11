@@ -196,8 +196,8 @@ htimgInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Image Widget");
-	strcpy(drv->WidgetName,"image");
+	strtcpy(drv->Name, "DHTML Image Widget", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "image", sizeof(drv->WidgetName));
 	drv->Setup = htimgSetup;
 	drv->Render = htimgRender;
 

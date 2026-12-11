@@ -11,6 +11,7 @@
 #include "cxlib/magic.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "stparse_ne.h"
 #include "cxss/cxss.h"
 
@@ -436,7 +437,12 @@ obj_internal_AllocDC(pObject obj, int cachemode, int pathcnt)
     pDirectoryCache dc;
 
 	dc = (pDirectoryCache)nmMalloc(sizeof(DirectoryCache));
-	strcpy(dc->Pathname, obj_internal_PathPart(obj->Pathname, 0, pathcnt));
+	if (strtcpy(dc->Pathname, obj_internal_PathPart(obj->Pathname, 0, pathcnt), sizeof(dc->Pathname)) < 0)
+	    {
+	    mssError(1, "OSML", "Failed to cache directory: path '%s' exceeds %d characters", obj_internal_PathPart(obj->Pathname, 0, pathcnt), (int)sizeof(dc->Pathname) - 1);
+	    nmFree(dc, sizeof(DirectoryCache));
+	    return NULL;
+	    }
 	if (obj_internal_GetDCHash(obj->Pathname, cachemode, dc->Hashname, sizeof(dc->Hashname), pathcnt) < 0)
 	    {
 	    nmFree(dc, sizeof(DirectoryCache));
@@ -634,7 +640,7 @@ obj_internal_ProcessOpen(pObjSession s, char* path, int mode, int mask, char* us
 	pathinfo->OpenCtlCnt = 0;
 
 	/** Add path segments for optional CWD, and then given path. **/
-	strcpy(pathinfo->Pathbuf,"./");
+	strtcpy(pathinfo->Pathbuf, "./", sizeof(pathinfo->Pathbuf));
 	pathinfo->Elements[0] = pathinfo->Pathbuf;
 	pathinfo->nElements = 1;
 	pathinfo->LinkCnt = 0;
@@ -773,7 +779,12 @@ obj_internal_ProcessOpen(pObjSession s, char* path, int mode, int mask, char* us
 		apparent_type = objTypeFromName(name);
 		}
 
-	    strcpy(prevname, name);
+	    if (strtcpy(prevname, name, sizeof(prevname)) < 0)
+		{
+		mssError(1, "OSML", "Failed to open object: name '%s' exceeds %d characters", name, (int)sizeof(prevname) - 1);
+		obj_internal_FreeObj(this);
+		return NULL;
+		}
 
 	    /** Still no apparent type?  If so, last step is to assume "system/object", the most generic type **/
 	    if (!apparent_type)
@@ -986,7 +997,7 @@ obj_internal_NormalizePath(char* cwd, char* name)
 
 	/** Initialize structure and incremental pointer **/
         bufptr = path->Pathbuf+1;
-        strcpy(path->Pathbuf,".");
+        strtcpy(path->Pathbuf, ".", sizeof(path->Pathbuf));
 	path->nElements = 1;
 	path->Elements[0] = path->Pathbuf;
 	path->LinkCnt = 1;
@@ -994,7 +1005,12 @@ obj_internal_NormalizePath(char* cwd, char* name)
     	/** Process through the CWD first if relative path. **/
 	if (name[0] != '/')
 	    {
-            strcpy(buf,cwd);
+            if (strtcpy(buf, cwd, sizeof(buf)) < 0)
+                {
+                nmFree(path,sizeof(Pathname));
+                mssError(1, "OSML", "Failed to normalize path: working directory '%s' exceeds %d characters", cwd, (int)sizeof(buf) - 1);
+                return NULL;
+                }
             ptr = strtok(buf,"/");
             while(ptr)
                 {
@@ -1035,7 +1051,12 @@ obj_internal_NormalizePath(char* cwd, char* name)
 	    }
 
 	/** Now add the normal filename requested. **/
-        strcpy(buf,name);
+        if (strtcpy(buf, name, sizeof(buf)) < 0)
+            {
+            nmFree(path,sizeof(Pathname));
+            mssError(1, "OSML", "Failed to normalize path: '%s' exceeds %d characters", name, (int)sizeof(buf) - 1);
+            return NULL;
+            }
         ptr = strtok(buf,"/");
         while(ptr)
             {
@@ -1168,7 +1189,7 @@ obj_internal_CopyPath(pPathname dest, pPathname src)
 	    if (dest->OpenCtl[i])
 	        {
 		dest->OpenCtl[i] = stAllocInf_ne();
-		strcpy(dest->OpenCtl[i]->Name, src->OpenCtl[i]->Name);
+		strtcpy(dest->OpenCtl[i]->Name, src->OpenCtl[i]->Name, sizeof(dest->OpenCtl[i]->Name));
 		for(j=0;j<src->OpenCtl[i]->nSubInf;j++)
 		    {
 		    new_inf = stAddAttr_ne(dest->OpenCtl[i], src->OpenCtl[i]->SubInf[j]->Name);
@@ -1217,7 +1238,7 @@ obj_internal_AddToPath(pPathname path, char* new_element)
 	if (pathend_ptr != path->Pathbuf) *(pathend_ptr++) = '/';
 	path->Elements[new_index] = pathend_ptr;
 	path->OpenCtl[new_index] = NULL;
-	strcpy(pathend_ptr, new_element);
+	strtcpy(pathend_ptr, new_element, sizeof(path->Pathbuf) - (pathend_ptr - path->Pathbuf));
 
     return new_index;
     }

@@ -355,7 +355,7 @@ mysd_internal_GetConn(pMysdNode node)
 	    if (!result || result == MYSD_RUNQUERY_ERROR)
 		{
 		/** just set to all NULLs **/
-		strcpy(node->DatabaseCollation, "");
+		strtcpy(node->DatabaseCollation, "", sizeof(node->DatabaseCollation));
 		}
 	    else
 		{
@@ -363,13 +363,13 @@ mysd_internal_GetConn(pMysdNode node)
 		MYSQL_ROW row = mysql_fetch_row(result);
 		if(row == 0)
 		    {
-		    strcpy(node->DatabaseCollation, "");
+		    strtcpy(node->DatabaseCollation, "", sizeof(node->DatabaseCollation));
 		    }
 		else
 		    {
 		    // check for exceptions. If none, then "<CHARACTER SET NAME>_bin" will work
 		    if(!strcmp(row[0], "binary")) strtcpy(node->DatabaseCollation, row[0], sizeof(node->DatabaseCollation));
-		    else if (row[0] == NULL || strlen(row[0]) == 0) strcpy(node->DatabaseCollation, "");
+		    else if (row[0] == NULL || strlen(row[0]) == 0) strtcpy(node->DatabaseCollation, "", sizeof(node->DatabaseCollation));
 		    else 
 			{
 			strtcpy(node->DatabaseCollation, row[0], sizeof(node->DatabaseCollation) - 4);
@@ -3175,6 +3175,7 @@ mysdSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
     pStructInf find_inf;
     const int max_money_length = 64;
     char* tmp;
+    char* ptr;
     int length;
     int i,j;
     int type;
@@ -3197,7 +3198,8 @@ mysdSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
                     return -1;
                     }
                 obj_internal_CopyPath(&(inf->Pathname), inf->Obj->Pathname);
-                strcpy(strrchr(inf->Pathname.Pathbuf,'/')+1,val->String);
+                ptr = strrchr(inf->Pathname.Pathbuf,'/')+1;
+                strtcpy(ptr, val->String, sizeof(inf->Pathname.Pathbuf) - (ptr - inf->Pathname.Pathbuf));
                 if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname.Pathbuf) < 0) 
                     {
                     mssError(1,"MYSQL","SetAttr 'name': could not rename structure file node object");
@@ -3599,7 +3601,7 @@ mysdInitialize()
             }
 
         /** Setup the structure **/
-        strcpy(drv->Name,"MySQL ObjectSystem Driver");
+        strtcpy(drv->Name, "MySQL ObjectSystem Driver", sizeof(drv->Name));
         drv->Capabilities = OBJDRV_C_TRANS | OBJDRV_C_FULLQUERY;
         xaInit(&(drv->RootContentTypes),16);
         xaAddItem(&(drv->RootContentTypes),"application/mysql");

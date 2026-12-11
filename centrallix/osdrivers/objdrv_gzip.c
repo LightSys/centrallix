@@ -10,6 +10,7 @@
 #include "stparse.h"
 #include "st_node.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include <zlib.h>
 #include <time.h>
 /** module definintions **/
@@ -19,7 +20,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -344,7 +345,13 @@ gzipOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 
 
 	/** Set object params. **/
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	ptr = obj_internal_PathPart(obj->Pathname,0,0);
+	if (strtcpy(inf->Pathname, ptr, sizeof(inf->Pathname)) < 0)
+	    {
+	    mssError(1,"GZIP","Failed to open object: path '%s' exceeds %d characters", ptr, (int)sizeof(inf->Pathname) - 1);
+	    nmFree(inf,sizeof(GzipData));
+	    return NULL;
+	    }
 
 	/** we want only one level **/
 	obj->SubCnt=1;
@@ -726,7 +733,7 @@ gzipInitialize()
 	memset(drv, 0, sizeof(ObjDriver));
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"GZIP - Gzip objectsystem driver");
+	strtcpy(drv->Name, "GZIP - Gzip objectsystem driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"application/gzip");

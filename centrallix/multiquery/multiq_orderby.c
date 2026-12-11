@@ -9,6 +9,7 @@
 #include "cxlib/xstring.h"
 #include "multiquery.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "mergesort.h"
 
 
@@ -587,7 +588,7 @@ mqobInitialize()
 	memset(drv,0,sizeof(QueryDriver));
 
 	/** Fill in the structure elements **/
-	strcpy(drv->Name, "MQOB - MultiQuery ORDER BY Module - Before Grouping");
+	strtcpy(drv->Name, "MQOB - MultiQuery ORDER BY Module - Before Grouping", sizeof(drv->Name));
 	drv->Precedence = 3500;
 	drv->Flags = 0;
 	drv->Analyze = mqobAnalyzeBeforeGroup;
@@ -609,7 +610,7 @@ mqobInitialize()
 	memset(drv,0,sizeof(QueryDriver));
 
 	/** Fill in the structure elements **/
-	strcpy(drv->Name, "MQOB - MultiQuery ORDER BY Module - After Grouping");
+	strtcpy(drv->Name, "MQOB - MultiQuery ORDER BY Module - After Grouping", sizeof(drv->Name));
 	drv->Precedence = 4500;
 	drv->Flags = 0;
 	drv->Analyze = mqobAnalyzeAfterGroup;

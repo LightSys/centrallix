@@ -14,7 +14,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2007 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -159,8 +159,8 @@ htalInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Autolayout Driver");
-	strcpy(drv->WidgetName,"autolayout");
+	strtcpy(drv->Name, "DHTML Autolayout Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "autolayout", sizeof(drv->WidgetName));
 	drv->Render = htalRender;
 
 	/** Register. **/
@@ -173,8 +173,8 @@ htalInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Autolayout Driver - VBox");
-	strcpy(drv->WidgetName,"vbox");
+	strtcpy(drv->Name, "DHTML Autolayout Driver - VBox", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "vbox", sizeof(drv->WidgetName));
 	drv->Render = htalRender;
 
 	/** Register. **/
@@ -187,8 +187,8 @@ htalInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Autolayout Driver - HBox");
-	strcpy(drv->WidgetName,"hbox");
+	strtcpy(drv->Name, "DHTML Autolayout Driver - HBox", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "hbox", sizeof(drv->WidgetName));
 	drv->Render = htalRender;
 
 	/** Register. **/
@@ -201,8 +201,8 @@ htalInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Autolayout Driver - Spacer");
-	strcpy(drv->WidgetName,"autolayoutspacer");
+	strtcpy(drv->Name, "DHTML Autolayout Driver - Spacer", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "autolayoutspacer", sizeof(drv->WidgetName));
 	drv->Render = htalRenderSpacer;
 
 	/** Register. **/

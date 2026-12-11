@@ -12,6 +12,7 @@
 #include "prtmgmt_v3/prtmgmt_v3.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "prtmgmt_v3/hp_font_metrics.h"
 
 /************************************************************************/
@@ -686,8 +687,8 @@ prt_pclod_Initialize()
 
 	/** Register the driver **/
 	drv = prt_strictfm_AllocDriver();
-	strcpy(drv->Name,"pcl");
-	strcpy(drv->ContentType,"text/x-hp-pcl");
+	strtcpy(drv->Name, "pcl", sizeof(drv->Name));
+	strtcpy(drv->ContentType, "text/x-hp-pcl", sizeof(drv->ContentType));
 	drv->Open = prt_pclod_Open;
 	drv->Close = prt_pclod_Close;
 	drv->GetResolutions = prt_pclod_GetResolutions;

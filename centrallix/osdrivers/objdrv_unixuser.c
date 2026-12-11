@@ -11,12 +11,13 @@
 #include "stparse.h"
 #include "st_node.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -217,7 +218,7 @@ uxuOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 
 	/** Set object params. **/
 	inf->Node = node;
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	strtcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0), sizeof(inf->Pathname));
 	inf->Node->OpenCnt++;
 
 	/** Determine type of object **/
@@ -445,13 +446,13 @@ uxuQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	obj->SubPtr = qy->Data->Obj->SubPtr;
 	ptr = memchr(obj->Pathname->Elements[obj->Pathname->nElements-1],'\0',256);
         *(ptr++) = '/';
-        strcpy(ptr,new_obj_name);
+        strtcpy(ptr, new_obj_name, sizeof(obj->Pathname->Pathbuf) - (ptr - obj->Pathname->Pathbuf));
         obj->Pathname->Elements[obj->Pathname->nElements++] = ptr;
 
 	/** Alloc the structure **/
 	inf = (pUxuData)nmMalloc(sizeof(UxuData));
 	if (!inf) return NULL;
-	strcpy(inf->Pathname, obj->Pathname->Pathbuf);
+	strtcpy(inf->Pathname, obj->Pathname->Pathbuf, sizeof(inf->Pathname));
 	inf->Node = qy->Data->Node;
 	inf->Node->OpenCnt++;
 	inf->Obj = obj;
@@ -660,6 +661,7 @@ uxuSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
     {
     pUxuData inf = UXU(inf_v);
     int t;
+    char* ptr;
 
 	/** Check the type **/
 	t = uxuGetAttrType(inf_v, attrname, oxt);
@@ -684,14 +686,15 @@ uxuSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 		    mssError(1,"UXU","SetAttr 'name': name too large for internal representation");
 		    return -1;
 		    }
-	        strcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf);
-	        strcpy(strrchr(inf->Pathname,'/')+1,val->String);
+	        strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
+	        ptr = strrchr(inf->Pathname,'/')+1;
+	        strtcpy(ptr, val->String, sizeof(inf->Pathname) - (ptr - inf->Pathname));
 	        if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname) < 0) 
 		    {
 		    mssError(1,"UXU","SetAttr 'name': could not rename structure file node object");
 		    return -1;
 		    }
-	        strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	        strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 		}
 	    return 0;
 	    }
@@ -797,7 +800,7 @@ uxuInitialize()
 	UXU_INF.dmy_global_variable = 0;
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"UXU - UNIX Users Driver");		/** <--- PUT YOUR DESCRIPTION HERE **/
+	strtcpy(drv->Name, "UXU - UNIX Users Driver", sizeof(drv->Name));		/** <--- PUT YOUR DESCRIPTION HERE **/
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/uxuserlist");	/** <--- PUT YOUR OBJECT/TYPE HERE **/

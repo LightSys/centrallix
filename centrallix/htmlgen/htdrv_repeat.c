@@ -72,8 +72,8 @@ htrptInitialize()
     memset(&HTRPT, 0, sizeof(HTRPT));
     
     /** Fill in structure **/
-    strcpy(drv->Name,"Repeat Object Driver");
-    strcpy(drv->WidgetName,"repeat");
+    strtcpy(drv->Name, "Repeat Object Driver", sizeof(drv->Name));
+    strtcpy(drv->WidgetName, "repeat", sizeof(drv->WidgetName));
     drv->Render = htrptRender;
 
     /** Register **/

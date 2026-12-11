@@ -9,6 +9,7 @@
 #include "cxlib/xarray.h"
 #include "cxlib/xhash.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -1017,7 +1018,7 @@ oxtInitialize()
 	memset(drv,0,sizeof(ObjDriver));
 
 	/** Fill in the function members and capabilities, etc **/
-	strcpy(drv->Name,"OXT - ObjectSystem Transaction Layer");
+	strtcpy(drv->Name, "OXT - ObjectSystem Transaction Layer", sizeof(drv->Name));
 	drv->Capabilities = OBJDRV_C_LLQUERY | OBJDRV_C_ISTRANS;
 	xaInit(&(drv->RootContentTypes),16);
 	drv->Open = oxtOpen;

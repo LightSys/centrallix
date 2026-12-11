@@ -203,7 +203,7 @@ main(int argc, char* argv[])
 	/** Default global values **/
 	cxSetupGlobals(argc, argv);
 	memset(&CXPASSWD,0,sizeof(CXPASSWD));
-	strcpy(CXPASSWD.PasswdFile, "");
+	strtcpy(CXPASSWD.PasswdFile, "", sizeof(CXPASSWD.PasswdFile));
 	CXPASSWD.ReadStdin = 0;
     
 	/** Check for config file options on the command line **/
