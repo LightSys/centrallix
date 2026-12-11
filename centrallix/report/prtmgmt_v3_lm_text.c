@@ -4,8 +4,11 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <assert.h>
+#include <stdbool.h>
+
 #include "barcode.h"
 #include "report.h"
+#include "cxlib/expect.h"
 #include "cxlib/mtask.h"
 #include "cxlib/magic.h"
 #include "cxlib/xarray.h"
@@ -172,12 +175,13 @@ prt_textlm_Resize(pPrtObjStream this, double new_width, double new_height)
 
 
 /*** prt_textlm_ChildBreakReq() - a child object is requesting a page break
- *** operation.  Right now, we ain't gonna support such thangs in this lm.
+ *** operation, which breaks this area so the child can continue in the
+ *** area's continuation.
  ***/
 int
 prt_textlm_ChildBreakReq(pPrtObjStream this, pPrtObjStream child, pPrtObjStream *new_this)
     {
-    return -1;
+    return this->LayoutMgr->Break(this, new_this);
     }
 
 
@@ -408,6 +412,27 @@ prt_textlm_JustifyLine(pPrtObjStream starting_point, int jtype)
 	    }
 
     return 0;
+    }
+
+
+/*** prt_textlm_LineJustification() - returns the justification for the line
+ *** ending at line_tail.  We use the justification of the last non-empty
+ *** object, or the justification of line_tail if the line is empty (aka. it's
+ *** only style changes).
+ ***/
+int
+prt_textlm_LineJustification(pPrtObjStream line_tail)
+    {
+    pPrtObjStream scan;
+
+	for(scan=line_tail; scan; scan=scan->Prev)
+	    {
+	    if (scan->ObjType->TypeID != PRT_OBJ_T_STRING || scan->Content[0] != '\0') return scan->Justification;
+	    if (scan->Flags & PRT_OBJ_F_XSET) break;
+	    if (scan->Prev && scan->Prev->Flags & (PRT_OBJ_F_NEWLINE | PRT_OBJ_F_SOFTNEWLINE)) break;
+	    }
+
+    return line_tail->Justification;
     }
 
 
@@ -966,6 +991,10 @@ prt_textlm_Rescale(pPrtObjStream container, pPrtObjStream newobj)
  *** the object.
  ***
  *** Currently, FLOWAROUND and NOLINESEQ are not fully implemented.
+ ***
+ *** Returns 0 on success.  On failure, returns -1 if no part of new_child_obj
+ *** was placed, so the caller still owns it, or -2 if part of it was placed,
+ *** so the container owns it and may already have freed it.
  ***/
 int
 prt_textlm_AddObject(pPrtObjStream this, pPrtObjStream new_child_obj)
@@ -977,13 +1006,11 @@ prt_textlm_AddObject(pPrtObjStream this, pPrtObjStream new_child_obj)
     pPrtObjStream new_parent;
     pPrtObjStream search;
     double x,y;
+    double unwrapped_width;
     int handle_id;
-
-	/** Need to adjust the height/width if unspecified? **/
-	if (new_child_obj->Width < 0)
-	    new_child_obj->Width = prtInnerWidth(this);
-	if (new_child_obj->Height < 0)
-	    new_child_obj->Height = prtInnerHeight(this);
+    bool is_marker;
+    bool at_line_start;
+    bool original_placed = false;
 
 	/** Space removed from object previously (e.g., linewrap)? **/
 	prt_textlm_UndoWrap(new_child_obj);
@@ -1012,7 +1039,7 @@ prt_textlm_AddObject(pPrtObjStream this, pPrtObjStream new_child_obj)
 		/** New line needed.
 		 ** Justify previous line?
 		 **/
-		prt_textlm_JustifyLine(this->ContentTail, this->ContentTail->Justification);
+		prt_textlm_JustifyLine(this->ContentTail, prt_textlm_LineJustification(this->ContentTail));
 
 		/** Start a new line at the left edge **/
 		objptr->X = 0.0;
@@ -1068,6 +1095,16 @@ prt_textlm_AddObject(pPrtObjStream this, pPrtObjStream new_child_obj)
 		    }
 		}
 
+	    /** Fill the width if unspecified; start the height at 0 and let it grow **/
+	    if (objptr->Width < 0)
+		objptr->Width = prtInnerWidth(this);
+	    if (objptr->Height < 0)
+		objptr->Height = 0;
+
+	    /** Note the pre-wrap state, to detect a wrap that makes no progress **/
+	    at_line_start = (objptr->X == 0.0);
+	    unwrapped_width = objptr->Width;
+
 	    /** Need to break this into two parts to wrap it? **/
 	    if (objptr->X + objptr->Width - PRT_FP_FUDGE > prtInnerWidth(this))
 	        {
@@ -1112,6 +1149,16 @@ prt_textlm_AddObject(pPrtObjStream this, pPrtObjStream new_child_obj)
 	    if (objptr->ObjType->TypeID == PRT_OBJ_T_STRING && !split_obj && 
 	        objptr->X == 0.0 && objptr->Width - PRT_FP_FUDGE > prtInnerWidth(this))
 	        {
+		/** Already on its own line with nothing wrapped off: it can never fit. **/
+		if (UNLIKELY(at_line_start && objptr->Width >= unwrapped_width))
+		    {
+		    mssError(1, "PRT",
+			"Failed to fit text '%s' into a layout area %.2f wide (in tenths of an inch)",
+			(char*)objptr->Content, prtInnerWidth(this)
+		    );
+		    goto error;
+		    }
+
 		/** It's on its own line now, so we can try splitting it again. **/
 		continue;
 		}
@@ -1119,44 +1166,33 @@ prt_textlm_AddObject(pPrtObjStream this, pPrtObjStream new_child_obj)
 	    /** Ok, done any initial splitting or moving that was needed. **/
 	    /** Add the objptr, and then see about adding split_obj if needed. **/
 	    /** First, do we need to request more room in the 'area'? **/
+	    /** Empty strings that do not end a line (style changes) need no room. **/
 	    new_parent = NULL;
-	    if (objptr->Y + objptr->Height - PRT_FP_FUDGE > prtInnerHeight(this))
+	    is_marker = (objptr->ObjType->TypeID == PRT_OBJ_T_STRING && objptr->Content[0] == '\0'
+		&& !(objptr->Flags & PRT_OBJ_F_NEWLINE));
+	    if (!is_marker && objptr->Y + objptr->Height - PRT_FP_FUDGE > prtInnerHeight(this))
 	        {
 		/** Request the additional space, if allowed **/
 		if (this->LayoutMgr->Resize(this, this->Width, objptr->Y + objptr->Height + this->MarginTop + this->MarginBottom + this->BorderTop + this->BorderBottom) < 0)
 		    {
-		    /** Resize denied.  If container is empty, we can't do a Break. **/
-		    if (!this->ContentHead || (this->ContentHead->X + this->ContentHead->Width == 0.0 && !this->ContentHead->Next))
+		    /** Resize denied.  Shrink the text to fit if min_fontsize is set. **/
+		    if (objptr->TextStyle.MinFontSize > 0.0 && prt_textlm_Rescale(this, objptr) == 0)
+			continue;
+
+		    /*** If container is empty, a Break can't give it more room when it is
+		     *** at the top of its parent, fixed in size, or fixed in position.
+		     ***/
+		    if ((this->Y < PRT_FP_FUDGE || (this->Flags & (PRT_OBJ_F_FIXEDSIZE | PRT_OBJ_F_YSET))) && (!this->ContentHead || (this->ContentHead->X + this->ContentHead->Width == 0.0 && !this->ContentHead->Next)))
 			{
-			/** Try rescale if possible. **/
-			if (prt_textlm_Rescale(this, objptr) < 0)
-			    {
-			    /** Resize and Rescale denied?  Fail if so. **/
-			    mssError(1,"PRT","Could not fit new object into layout area");
-			    goto error;
-			    }
-			else
-			    {
-			    /** Reposition wrapped item **/
-			    continue;
-			    }
+			mssError(1,"PRT","Could not fit new object into layout area");
+			goto error;
 			}
 
 		    /** Try a break operation. **/
 		    if (!(this->Flags & PRT_OBJ_F_ALLOWSOFTBREAK) || this->LayoutMgr->Break(this, &new_parent) < 0)
 			{
-			/** Unable to break.  Try rescale if possible. **/
-			if (prt_textlm_Rescale(this, objptr) < 0)
-			    {
-			    /** Resize, Break and Rescale all denied?  Fail if so. **/
-			    mssError(1,"PRT","Could not fit new object into layout area, and automatic page break failed");
-			    goto error;
-			    }
-			else
-			    {
-			    /** Reposition wrapped item **/
-			    continue;
-			    }
+			mssError(1,"PRT","Could not fit new object into layout area, and automatic page break failed");
+			goto error;
 			}
 		    }
 
@@ -1174,6 +1210,8 @@ prt_textlm_AddObject(pPrtObjStream this, pPrtObjStream new_child_obj)
 
 	    /** Now add the object to the container **/
 	    prt_internal_Add(this, objptr);
+	    if (objptr == new_child_obj)
+		original_placed = true;
 
 	    /** Repeat the procedure for the split-off part of the object **/
 	    objptr = prt_textlm_GetSplitObj(&split_obj_list);
@@ -1182,8 +1220,16 @@ prt_textlm_AddObject(pPrtObjStream this, pPrtObjStream new_child_obj)
 	return 0;
 
     error:
-	prt_textlm_FreeObjects(split_obj_list);
-	return -1;
+	/** Free the unplaced pieces, but leave an unplaced new_child_obj for the caller **/
+	while (objptr)
+	    {
+	    if (!original_placed && objptr == new_child_obj)
+		objptr->Parent = NULL;
+	    else
+		prt_textlm_FreeObjects(objptr);
+	    objptr = prt_textlm_GetSplitObj(&split_obj_list);
+	    }
+	return original_placed ? -2 : -1;
     }
 
 
@@ -1264,7 +1310,7 @@ prt_textlm_Finalize(pPrtObjStream this)
     pPrtTextLMData lm_inf = (pPrtTextLMData)(this->LMData);
 
 	/** Finish off justification? **/
-	if (this->ContentTail) prt_textlm_JustifyLine(this->ContentTail, this->ContentTail->Justification);
+	if (this->ContentTail) prt_textlm_JustifyLine(this->ContentTail, prt_textlm_LineJustification(this->ContentTail));
 
 	/** Border? **/
 	if (lm_inf->AreaBorder.nLines > 0)

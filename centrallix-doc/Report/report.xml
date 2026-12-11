@@ -8,31 +8,33 @@
 			<p>Formatting settings such as style, font, fontsize, fontcolor, align, and lineheight are shared by nearly all objects except for images and queries.</p>
 			<p>Data output properties, including dateformat, moneyformat, and nullformat, are shared by all objects except for images and queries.</p>
 			<p>The 'condition' property is available on all objects except for system/report and report/table-cell.</p>
-			<p>Border properties are available on areas, tables, and table-rows.</p>
+			<p>Border properties are available on areas, tables, and table-rows.  Table-cells support only border_color and the side borders (topborder, bottomborder, leftborder, and rightborder).</p>
 		</overview>
 		<usage>
 		</usage>
 		<properties>
 			<property name="align" type="string">The text alignment to use - either "left" (default), "center", "right", or "full".  Available on all objects except image, query, and parameter.</property>
 			<property name="bgcolor" type="string">The background color of a table, table row, table cell, or area.</property>
-			<property name="bottomborder" type="double">Width of the outside border at the bottom of the table, table-row, or area.</property>
+			<property name="border_color" type="string">The color of the object's borders, as a color name such as "gray" or in HTML RGB format such as "#999" or "#999999".  Default black.</property>
+			<property name="bottomborder" type="double">Width of the outside border at the bottom of the table, table-row, table-cell, or area.</property>
 			<property name="condition" type="integer">Typically an expression that evaluates to an integer/boolean type.  If true, the area, table, table-row, image, or data element is displayed, otherwise the object (and any contents) are ignored.</property>
 			<property name="dateformat" type="string">If the field has a date/time data type, this allows the format to be specified.  See the introduction to the reporting system documentation for date/time format information.  Available on all objects except image, query, and parameter.</property>
 			<property name="font" type="string">The font to use.  Available fonts are "times", "helvetica", and "courier".  Available on all objects except image, query, and parameter.</property>
 			<property name="fontsize" type="integer">The font size in points.  Available on all objects except image, query, and parameter.</property>
 			<property name="fontcolor" type="string">The color to use for the font, in HTML RGB format such as "#FF0000" for Red.  Available on all objects except image, query, and parameter.</property>
 			<property name="height" type="double">The height of the area, image, or table.  If "fixedsize" is set to "no" (false), then the object is allowed to grow beyond this height.</property>
-			<property name="leftborder" type="double">Width of the outside border at the left side of the table, table-row, or area.</property>
+			<property name="leftborder" type="double">Width of the outside border at the left side of the table, table-row, table-cell, or area.</property>
 			<property name="lineheight" type="double">The line height (and thus line spacing) to use.  Normally this is set when "fontsize" is set, but can be manually set.  Units are standard "y" units, so setting this to 2.0 will not result in double-spaced lines.  Available on all objects except image, query, and parameter.</property>
 			<property name="margintop" type="double">The height of the top margin of the object.  Default 0.  Available on report, area, table, table-row, and table-cell.</property>
 			<property name="marginbottom" type="double">The height of the bottom margin.  Default 0.  Available on report, area, table, table-row, and table-cell.</property>
 			<property name="marginleft" type="double">The width of the left margin.  Default 0.  Available on report, area, table, table-row, and table-cell.</property>
 			<property name="marginright" type="double">The width of the right margin.  Default 0.  Available on report, area, table, table-row, and table-cell.</property>
+			<property name="min_fontsize" type="double">The smallest font size in points that text may shrink to when it does not fit in an area, table cell, or row that cannot grow.  If unset, text never shrinks.  Available on all objects except image, query, and parameter.</property>
 			<property name="moneyformat" type="string">If the field has a money data type, this allows the format to be specified.  See the introduction to the reporting system documentation for money format information.  Available on all objects except image, query, and parameter.</property>
 			<property name="nullformat" type="string">Sets the text to use if the data is NULL.  Normally "NULL" is displayed.  Available on all objects except image, query, and parameter.</property>
-			<property name="rightborder" type="double">Width of the outside border at the right side of the table, table-row, or area.</property>
+			<property name="rightborder" type="double">Width of the outside border at the right side of the table, table-row, table-cell, or area.</property>
 			<property name="style" type="stringvec">A list of styles, separated by commas.  Values include "bold", "italic", "underline", or "plain".  Available on all objects except image, query, and parameter.</property>
-			<property name="topborder" type="double">Width of the outside border at the top of the table, table-row, or area.</property>
+			<property name="topborder" type="double">Width of the outside border at the top of the table, table-row, table-cell, or area.</property>
 			<property name="width" type="double">The width of the table, area, or image.</property>
 			<property name="x" type="double">The X coordinate of the upper left corner of the table, area, or image, relative to the container.  Defaults to 0.0.</property>
 			<property name="y" type="double">The Y coordinate of the upper left corner of the table, area, or image, relative to the container.  Defaults to 0.0.</property>
@@ -286,7 +288,7 @@ outerForm "report/form"
 			<property name="mode" type="string">The mode of the table (see overview).  'normal' is the default.</property>
 			<property name="multimode" type="string">How the table handles multiple queries (see overview).  'nested' is the default.</property>
 			<property name="nodatamsg" type="yes/no">Whether to display the '(no data returned)' message below the table if no records were returned from the query source.  Default is 'yes' to display the no-data message.</property>
-			<property name="outerborder" type="double">Width of the outside border around the table.  This sets topborder, leftborder, bottomborder, and rightborder simultaneously (see Common Properties).</property>
+			<property name="outerborder" type="double">Width of the outside border around the table.  This sets topborder, leftborder, bottomborder, and rightborder simultaneously (see Common Properties).  Setting one of those to null or 0 removes that side.</property>
 			<property name="reclimit" type="integer">Sets a limit on the number of records the table is to print.</property>
 			<property name="shadow" type="double">Width of the drop-shadow to the right and bottom of the table.</property>
 			<property name="source" type="stringvec">A list of one or more query(ies) to run for this form.  If more than one is specified, use the 'multimode' to determine how they are combined.</property>
@@ -298,7 +300,7 @@ outerForm "report/form"
 				<childproperty name="fixedsize" type="yes/no">If set to 'yes', then the 'height' setting (see Common Properties) is followed strictly, otherwise the table row is allowed to grow vertically to fit its contents.</childproperty>
 				<childproperty name="header" type="yes/no">Whether the row is a header row (repeated on subsequent pages).</childproperty>
 				<childproperty name="innerborder" type="double">Width of the inside borders between cells in the row.</childproperty>
-				<childproperty name="outerborder" type="double">Width of the outside border around the row.  This sets topborder, leftborder, bottomborder, and rightborder simultaneously (see Common Properties).</childproperty>
+				<childproperty name="outerborder" type="double">Width of the outside border around the row.  This sets topborder, leftborder, bottomborder, and rightborder simultaneously (see Common Properties).  Setting one of those to null or 0 removes that side.</childproperty>
 				<childproperty name="summary" type="yes/no">Whether the row is a summary row, emitted at the end of the table (no summarize_for) or at the end of each group of rows (if summarize_for is set).</childproperty>
 				<childproperty name="summarize_for" type="expression">An expression whose value uniquely defines the desired group of rows.  The summary row is printed at the end of each group of consecutive rows having the same value for this expression.</childproperty>
 			</child>
@@ -336,12 +338,14 @@ myTable "report/table"
 			<p>Charts can have a dynamic number of series by specifying the "series_value" parameter on the "report/chart" object. The "x_value" and "y_value" parameters will also need to be specified directly inside the "report/chart" rather than inside of a "report/chart-series". "report/chart-series" objects are ignored by charts with dynamic series.</p>
 			<p>Charts, like forms and tables, can have more than one data mode.  Like tables, charts only support 'normal' and 'inner'; 'outer' is not supported since charts do not contain other components.  See the form documentation for more on the data mode.</p>
 			<p>Charts also can handle multiple queries using a 'multimode' - see the form for more information.</p>
+			<p>Chart text (titles, axis labels, legend names, category labels, and value labels) prints exactly as written.  To use the chart engine's text markup instead, such as "x^2" for a superscript or "a_1" for a subscript, set "auto_escaping" to "no".  Then put a backslash before any _ ^ \ { or } that should print as itself (\\_ inside a structure file string).</p>
 		</overview>
 		<usage>
 			<p>Charts can be used inside any visual container or inside forms.  Charts can contain "report/chart-axis" and "report/chart-series" objects, and must contain both an X and a Y axis and at least one data series.  Charts cannot contain any other report components.</p>
 			<p>All chart elements also typically support the common property "fontsize".</p>
 		</usage>
 		<properties>
+			<property name="auto_escaping" type="yes/no">Whether to escape the chart engine's markup in chart text, so that it prints as written (see overview).  Default "yes".</property>
 			<property name="box" type="yes/no">Whether to draw a box around the chart's data area (the box is drawn just around the graph or chart itself, not around the axis and tick labels and titles).  Default "no".</property>
 			<property name="chart_type" type="string">The type of chart:  bar, line, or pie.</property>
 			<property name="color" type="string">The default color to be used for the chart. If nothing is specified elsewhere, all series will be made this color. If a palette is also specified, this color will replace any invalid colors.</property>
@@ -367,7 +371,7 @@ myTable "report/table"
 			<child type="report/chart-series">
 				<childproperty name="color" type="string">The color to be used for the series.</childproperty>
 				<childproperty name="legend_name" type="string">The name to be displayed on the legend for the series.</childproperty>
-				<childproperty name="show_percent" type="yes/no">Whether to show the series value as a percentage above the bar or line point.  Default "no".</childproperty>
+				<childproperty name="show_percent" type="yes/no">Whether to show the series value's percentage of the series total above the bar or line point, after the value if show_value is also set.  Default "no".</childproperty>
 				<childproperty name="show_value" type="yes/no">Whether to show the series value above the bar or line point.  Default "yes".</childproperty>
 				<childproperty name="x_value" type="expression">The X value for the series.  This should normally be an expression referencing the data source(s) for the chart; for such an expression, use the runserver() domain-declaration function (see SQL Language / Functions and Operators for more details).</childproperty>
 				<childproperty name="y_value" type="expression">The Y value for the series.  This should normally be an expression referencing the data source(s) for the chart; for such an expression, use the runserver() domain-declaration function (see SQL Language / Functions and Operators for more details).</childproperty>

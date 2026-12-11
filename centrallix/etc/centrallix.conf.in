@@ -15,6 +15,7 @@ centrallix "system/config"
     credentials_db = "##SYSCONFDIR##/centrallix/cxss.db";
     debug_log_file = "/var/log/cx_debug_log";
     cache_dir = "/var/cache/centrallix";
+    spool_dir = "/var/spool/centrallix";
     iface_dir = "/sys/ifc";	    // this is an OSML path
     theme_dir = "/sys/themes";	    // OSML path
     transaction_log_file = "/var/log/cx_transaction_log";
@@ -49,6 +50,8 @@ centrallix "system/config"
 	ssl_session_cookie = "SCXID";
 	session_watchdog_timer = 180; //seconds
 	session_inactivity_timer = 1800; //seconds
+	app_watchdog_timer = 180; //seconds
+	api_watchdog_timer = 180; //seconds
 	enable_gzip = 0; // false - NS4 fails on this
 	condense_js = 1; // true
 	dir_index = "index.app","index.html","index.htm","index.rpt";
@@ -89,6 +92,9 @@ centrallix "system/config"
 
 	// The program name that shows up in the syslog.
 	log_progname = "centrallix";
+
+	// Number of recent warnings appended to error messages (0 to disable).
+	warn_history = 16;
 	}
 
     // Loadable Modules

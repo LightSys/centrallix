@@ -1,211 +1,108 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <fcntl.h>
-#include <string.h>
-#include "newmalloc.h"
-#include "mtsession.h"
-#include "mtlexer.h"
-#include "xarray.h"
 #include <assert.h>
+#include <string.h>
 
-#define OFFSET_JUMPS 10
+#include "mtsession.h"
+#include "newmalloc.h"
+
+#include "mtlexer.h"
+
+/** Short names for the lexer tokens used in the cases below. **/
+#define T_FILE		MLX_TOK_FILENAME
+#define T_SEMI		MLX_TOK_SEMICOLON
+#define T_KEYWORD	MLX_TOK_KEYWORD
+#define T_STR		MLX_TOK_STRING
+#define T_EOF		MLX_TOK_EOF
+
+#define NTOK	6
 
 typedef struct
     {
-    char*	Buffer;
-    int		Length;
-    int		Offset;
-    int		CurOffset;
+    const char*	    Input;	/* lexed with MLX_F_FILENAMES */
+    int		    Tok[NTOK];	/* expected token types, in order */
+    const char*	    Str[NTOK];	/* expected string value, or NULL to skip */
     }
-    OffsetData, *pOffsetData;
+    Case;
+
+static Case cases[] =
+    {
+    /**	  Input			Tok						Str **/
+
+    /** Semicolon after a path ends it. **/
+	{ "/tmp/x.smtp;",	{ T_FILE, T_SEMI, T_EOF },			{ "/tmp/x.smtp" } },
+	{ "./x/y;",		{ T_FILE, T_SEMI, T_EOF },			{ "./x/y" } },
+	{ "/;",			{ T_FILE, T_SEMI, T_EOF },			{ "/" } },
+
+    /** Semicolon inside a path splits it. **/
+	{ "/a;b",		{ T_FILE, T_SEMI, T_KEYWORD, T_EOF },		{ "/a", NULL, "b" } },
+
+    /** Quoted paths keep their semicolons. **/
+	{ "'/a;b';",		{ T_STR, T_SEMI, T_EOF },			{ "/a;b" } },
+
+    /** Each following semicolon is its own token. **/
+	{ "./a/b;;",		{ T_FILE, T_SEMI, T_SEMI, T_EOF },		{ "./a/b" } },
+	{ "/;;;",		{ T_FILE, T_SEMI, T_SEMI, T_SEMI, T_EOF },	{ "/" } },
+    };
 
 long long
 test(char** tname)
     {
-    pLxSession lex = NULL;
-    pFile fd = NULL;
-    int alloc = 1;
-    pOffsetData token;
-    XArray actualtokens; /* list of pOffsetData */
-    pXArray tokens = &actualtokens;
-    char* currentToken;
-    int jumps[OFFSET_JUMPS];
-    long long iter;
-    int j, i, k;
+    int i, c, j;
+    int iter;
+    int ncases = sizeof(cases) / sizeof(Case);
+    int alloc;
+    pLxSession lxs;
+    char* str;
+    char longpath[MLX_STRVAL * 2 + 2];
 
-	*tname = "mtlexer-22 OFFSET test (LINEONLY + NODISCARD)";
+	/*** This test verifies that a semicolon ends an unquoted path, both
+	 *** when the path fits in the token buffer and when it is read in
+	 *** pieces, and that a quoted path can still contain one.
+	 ***/
 
-	mssInitialize("system", "", "", 0, "test");
+	*tname = "mtlexer-22 semicolon ends a filename";
 
-	/** Open file for initial parsing. **/
-	fd = fdOpen("tests/test_mtlexer_22.txt", O_RDONLY, 0600);
-	assert(fd != NULL);
-	lex = mlxOpenSession(fd, MLX_F_LINEONLY | MLX_F_NODISCARD);
-	assert(lex != NULL);
+	mssInitialize("system", "", "", 0, "test", MSS_WARN_HISTORY_DEFAULT);
 
-	xaInit(tokens, 4);
+	/** Path longer than the token buffer, followed by a semicolon. **/
+	longpath[0] = '/';
+	memset(longpath + 1, 'a', sizeof(longpath) - 3);
+	longpath[sizeof(longpath) - 2] = ';';
+	longpath[sizeof(longpath) - 1] = '\0';
 
-	/** Calculate the correct offset values for each token in the input file. **/
-	while (mlxNextToken(lex) != MLX_TOK_ERROR)
+	iter = 20000;
+	for(i=0;i<iter;i++)
 	    {
-	    /** Allocate a token data structure. **/
-	    token = (pOffsetData)nmMalloc(sizeof(OffsetData));
-	    assert(token); /* Note if fail to allocate data structure. */
-	    memset(token, 0, sizeof(OffsetData));
-
-	    /** Store the token string data in the token data structure. **/
-	    token->Buffer = mlxStringVal(lex, &alloc);
-	    assert(token->Buffer); /* Note if fail to get string value. */
-	    token->Length = strlen(token->Buffer);
-
-	    /** Calculate the theoretical offset values for the token. **/
-	    if (xaCount(tokens) > 0)
+	    for(c=0;c<ncases;c++)
 		{
-		token->Offset = ((pOffsetData)xaGetItem(tokens, xaCount(tokens)-1))->CurOffset;
-		}
-	    else
-		{
-		token->Offset = 0;
-		}
-	    token->CurOffset = token->Offset + token->Length;
+		lxs = mlxStringSession((char*)cases[c].Input, MLX_F_EOF | MLX_F_FILENAMES);
+		assert(lxs != NULL);
+		for(j=0;j<NTOK;j++)
+		    {
+		    /** Token type matches, stopping at the end of input. **/
+		    assert(mlxNextToken(lxs) == cases[c].Tok[j]);
+		    if (cases[c].Tok[j] == T_EOF) break;
 
-	    /** Add token data to the token array. **/
-	    xaAddItem(tokens, token);
+		    /** String value matches where one is expected. **/
+		    if (cases[c].Str[j])
+			assert(!strcmp(mlxStringVal(lxs, NULL), cases[c].Str[j]));
+		    }
+		mlxCloseSession(lxs);
+		}
+
+	    /** Long path stops before the semicolon. **/
+	    lxs = mlxStringSession(longpath, MLX_F_EOF | MLX_F_FILENAMES);
+	    assert(lxs != NULL);
+	    assert(mlxNextToken(lxs) == T_FILE);
+	    alloc = 0;
+	    str = mlxStringVal(lxs, &alloc);
+	    assert(str != NULL);
+	    assert(strlen(str) == sizeof(longpath) - 2);  /* path without ';' */
+	    assert(!strncmp(str, longpath, sizeof(longpath) - 2));
+	    if (alloc) nmSysFree(str);
+	    assert(mlxNextToken(lxs) == T_SEMI);
+	    assert(mlxNextToken(lxs) == T_EOF);
+	    mlxCloseSession(lxs);
 	    }
 
-	mlxCloseSession(lex);
-	fdClose(fd, 0);
-
-
-	iter = 60000;
-
-	/** Run tests. **/
-	for(j=0;j<iter;j++)
-	    {
-	    /** Open a new lexer session on the file. **/
-	    fd = fdOpen("tests/test_mtlexer_22.txt", O_RDONLY, 0600);
-	    assert(fd != NULL);
-	    lex = mlxOpenSession(fd, MLX_F_LINEONLY | MLX_F_NODISCARD);
-	    assert(lex != NULL);
-
-	    /** Check that offset values are correct for regular iteration. **/
-	    for (i = 0; i < xaCount(tokens); i++)
-		{
-		/** Get the next token information. **/
-		token = xaGetItem(tokens, i);
-
-		/** Get next token from lexer. **/
-		mlxNextToken(lex);
-		currentToken = mlxStringVal(lex, &alloc);
-
-		/** Check that the current token and offsets are correct. **/
-		assert(currentToken);
-		assert(strlen(currentToken) == token->Length);
-		assert(!strcmp(currentToken, token->Buffer));
-		assert(mlxGetOffset(lex) == token->Offset);
-		assert(mlxGetCurOffset(lex) == token->CurOffset);
-		}
-
-	    /** Generate a list of token aligned jumps. **/
-	    /** The jumps[] array contains indices of tokens to which the test should jump. **/
-	    for (i = 0; i < OFFSET_JUMPS; i++)
-		{
-		jumps[i] = (29*j+i) % xaCount(tokens);
-		}
-
-	    /** Test token aligned jumping. **/
-	    for (i = OFFSET_JUMPS - 1; i >= 0; i--)
-		{
-		/** Offset to the beginning of the token. **/
-		token = xaGetItem(tokens, jumps[i]);
-		mlxSetOffset(lex, token->Offset);
-		
-		/** Check that offset values are still correct **/
-		for (k = jumps[i]; k < jumps[i]+3; k++)
-		    {
-		     /** Get the next token information. **/
-		    token = xaGetItem(tokens, k);
-
-		    /** Get next token from lexer. **/
-		    if (mlxNextToken(lex) == MLX_TOK_ERROR)
-			{
-			break;
-			}
-		    currentToken = mlxStringVal(lex, &alloc);
-
-		    /** Check that the current token and offsets are correct. **/
-		    assert(currentToken);
-		    assert(strlen(currentToken) == token->Length);
-		    assert(!strcmp(currentToken, token->Buffer));
-		    assert(mlxGetOffset(lex) == token->Offset);
-		    assert(mlxGetCurOffset(lex) == token->CurOffset);
-		    }
-		}
-
-	    /** Generate a list of unaligned jumps. **/
-	    /** The jumps[] array contains arbitrary offsets to which the test should jump. **/
-	    for (i = 0; i < OFFSET_JUMPS; i++)
-		{
-		jumps[i] = (29*j + 5*i) % ((pOffsetData)xaGetItem(tokens, xaCount(tokens)-1))->CurOffset;
-		}
-
-	    /** Test unaligned jumps. **/
-	    for (i = 0; i < OFFSET_JUMPS; i++)
-		{
-		/** Find the token that this jump falls inside. **/
-		k = 0;
-		token = (pOffsetData)xaGetItem(tokens, k++);
-		while (jumps[i] >= token->CurOffset)
-		    {
-		    token = (pOffsetData)xaGetItem(tokens, k++);
-		    }
-
-		/** Jump to the indicated position. **/
-		mlxSetOffset(lex, jumps[i]);
-
-		/** Get next token from lexer. **/
-		mlxNextToken(lex);
-		currentToken = mlxStringVal(lex, &alloc);
-
-		/** Check that the current token and offsets are correct. **/
-		assert(currentToken);
-		assert(strlen(currentToken) == token->Length - (jumps[i] - token->Offset));
-		assert(!strcmp(currentToken, token->Buffer + jumps[i] - token->Offset));
-		assert(mlxGetOffset(lex) == jumps[i]);
-		assert(mlxGetCurOffset(lex) == token->CurOffset);
-	    
-		/** Get the next token information. **/
-		/**(This line probably has too much magic in it) **/
-		token = xaGetItem(tokens, k);
-
-		/** Get next token from lexer. **/
-		if (mlxNextToken(lex) == MLX_TOK_ERROR)
-		    {
-		    continue;
-		    }
-		currentToken = mlxStringVal(lex, &alloc);
-
-		/** Check that the current token and offsets are correct. **/
-		assert(currentToken);
-		assert(strlen(currentToken) == token->Length);
-		assert(!strcmp(currentToken, token->Buffer));
-		assert(mlxGetOffset(lex) == token->Offset);
-		assert(mlxGetCurOffset(lex) == token->CurOffset);
-		}
-
-	    /** Close the lexer session. **/
-	    mlxCloseSession(lex);
-	    fdClose(fd, 0);
-	    }
-
-	/** Deallocate all token data structures. **/
-	for (i = 0; i < xaCount(tokens); i++)
-	    {
-	    token = (pOffsetData)xaGetItem(tokens, i);
-	    nmFree(token, sizeof(OffsetData));
-	    }
-
-	xaDeInit(tokens);
-
-    return iter;
+    return (long long)iter * (ncases + 1);
     }

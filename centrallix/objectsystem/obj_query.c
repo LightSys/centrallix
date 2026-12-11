@@ -10,13 +10,15 @@
 #include "expression.h"
 #include "cxlib/magic.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/expect.h"
+#include "cxlib/warn.h"
 #include "mergesort.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2025 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -156,7 +158,23 @@ obj_internal_ParseCriteria(pObjQuery this, char* query, pExpression tree)
     }
 
 
-/*** objOpenQuery - issue a query against just one object, with no joins.
+/*** Opens a query for fetching child objects with objQueryFetch().  Close it
+ *** with objQueryClose().  The caller may close obj while the query is open.
+ ***
+ *** @param obj The object to query for children.
+ *** @param query A WHERE expression to filter children, e.g. ":name = 'x'", or
+ *** 	NULL or "" to use tree.
+ *** @param order_by An ORDER BY list, e.g. ":last_name, :first_name desc", or
+ *** 	NULL or "" for no sorting.
+ *** @param tree A compiled WHERE expression (pExpression), or NULL for no
+ *** 	filter.  The caller keeps ownership, and it must stay valid until the
+ *** 	query is closed.
+ *** @param orderby_exp A NULL-terminated array of compiled ORDER BY
+ *** 	expressions (pExpression), or NULL to use order_by.  The caller keeps
+ *** 	ownership, and it must stay valid until the query is closed.
+ *** @param flags 0, or OBJ_QY_F_ONEROW if only the first result is needed.
+ *** @returns The open query, or NULL if the object does not support queries
+ *** 	or an error occurs.
  ***/
 pObjQuery 
 objOpenQuery(pObject obj, char* query, char* order_by, void* tree_v, void** orderby_exp_v, int flags)
@@ -376,15 +394,122 @@ objOpenQuery(pObject obj, char* query, char* order_by, void* tree_v, void** orde
     }
 
 
-/*** objQueryDelete - delete all rows in the current query result set.
- *** if driver doesn't understand queries, we'll have to delete the
- *** dumb things one at a time.
+/*** obj_internal_QueryDeleteEach - delete each object in a query's result
+ *** set, one at a time, for drivers that can't delete a whole query.
+ ***
+ *** @param this The query whose results to delete.
+ *** @returns 0 on success, or -1 on failure (some results may be deleted).
  ***/
-int 
+static int
+obj_internal_QueryDeleteEach(pObjQuery this)
+    {
+    int rval = -1;
+    pObject obj = NULL;
+    XArray paths = {0};
+    pXString path_xs = NULL;
+    pStruct last_ctl;
+    char* path = NULL;
+    pObjectInfo info;
+
+	/** Deleting by path requires results with valid paths. **/
+	info = objInfo(this->Obj);
+	if (info != NULL && (info->Flags & OBJ_INFO_F_TEMPORARY))
+	    {
+	    mssError(1, "OSML",
+		"Failed to delete query results: \"%s\" is a temporary object without valid paths.",
+		objGetPathname(this->Obj)
+	    );
+	    goto end_free;
+	    }
+
+	/** Collect paths first: deleting mid-query can shift the driver's cursor. **/
+	if (xaInit(&paths, 16) != 0)
+	    {
+	    mssError(1, "OSML", "Failed to allocate an XArray of %d paths.", 16);
+	    goto end_free;
+	    }
+	path_xs = xsNew();
+	if (UNLIKELY(path_xs == NULL))
+	    {
+	    mssError(1, "OSML", "Failed to allocate an XString for paths.");
+	    goto end_free;
+	    }
+	while ((obj = objQueryFetch(this, O_WRONLY)) != NULL)
+	    {
+	    /** Path with each element's open params. **/
+	    if (UNLIKELY(xsCopy(path_xs, "", 0) < 0 || obj_internal_PathToText(obj->Pathname, obj->Pathname->nElements, path_xs) < 0))
+		{
+		mssError(1, "OSML", "Failed to build path for \"%s\".", objGetPathname(obj));
+		goto end_free;
+		}
+
+	    /** Open as system/object to stop at the fetched object's driver. **/
+	    last_ctl = obj->Pathname->OpenCtl[obj->Pathname->nElements - 1];
+	    if (UNLIKELY(xsConcatPrintf(path_xs, "%sls__type=system%%2fobject", (last_ctl != NULL && last_ctl->nSubInf > 0) ? "&" : "?") < 0))
+		{
+		mssError(1, "OSML", "Failed to add type to path \"%s\".", xsString(path_xs));
+		goto end_free;
+		}
+	    path = nmSysStrdup(xsString(path_xs));
+	    if (UNLIKELY(path == NULL))
+		{
+		mssError(1, "OSML", "nmSysStrdup(\"%s\") failed.", xsString(path_xs));
+		goto end_free;
+		}
+	    if (UNLIKELY(xaAddItem(&paths, (void*)path) < 0))
+		{
+		mssError(1, "OSML", "Failed to add path \"%s\" to XArray.", path);
+		goto end_free;
+		}
+	    path = NULL;
+	    warnFail(objClose(obj));
+	    obj = NULL;
+	    }
+
+	/** Delete each result, stopping at the first failure. **/
+	for (int i = 0; i < paths.nItems; i++)
+	    {
+	    if (objDelete(this->Obj->Session, (char*)paths.Items[i]) < 0)
+		{
+		mssError(0, "OSML",
+		    "Failed to delete \"%s\", result #%d/%d.",
+		    (char*)paths.Items[i], i + 1, paths.nItems
+		);
+		goto end_free;
+		}
+	    }
+
+	/** Success. **/
+	rval = 0;
+
+    end_free:
+	if (UNLIKELY(rval != 0))
+	    mssError(0, "OSML", "Failed to delete query results in \"%s\".", objGetPathname(this->Obj));
+
+	/** Clean up owned memory and objects. **/
+	if (UNLIKELY(path != NULL)) nmSysFree(path);
+	if (LIKELY(path_xs != NULL)) xsFree(path_xs);
+	if (UNLIKELY(obj != NULL)) warnFail(objClose(obj));
+	if (LIKELY(paths.Items != NULL))
+	    {
+	    for (int i = 0; i < paths.nItems; i++) nmSysFree(paths.Items[i]);
+	    warnFail(xaDeInit(&paths));
+	    }
+
+    return rval;
+    }
+
+
+/*** Deletes every object in a query's results.  If the driver does not
+ *** support this, falls back to fetching each path and deleting it.
+ ***
+ *** @param this The query.
+ *** @returns 0 if successful, or -1 if an error occurs.
+ ***/
+int
 objQueryDelete(pObjQuery this)
     {
     int rval = 0;
-    pObject obj;
 
 	ASSERTMAGIC(this, MGK_OBJQUERY);
 
@@ -402,19 +527,21 @@ objQueryDelete(pObjQuery this)
 	    }
 	else
 	    {
-	    while((obj = objQueryFetch(this,O_WRONLY)))
-		{
-		objDelete(this->Obj->Session, this->Obj->Pathname->Pathbuf);
-		objClose(obj);
-		}
+	    rval = obj_internal_QueryDeleteEach(this);
 	    }
 
     return rval;
     }
 
 
-/*** objQueryFetch - open the next object in the result set (or first
- *** object, if the query was just issued).
+/*** Opens the next child object result from a query.  Close each result with
+ *** objClose().
+ ***
+ *** @param this The query.
+ *** @param mode The open mode for the result, usually OBJ_O_RDONLY.  See
+ *** 	objOpen().
+ *** @returns The next result, or NULL if there are no more results or an error
+ *** 	occurs.
  ***/
 pObject 
 objQueryFetch(pObjQuery this, int mode)
@@ -488,7 +615,7 @@ objQueryFetch(pObjQuery this, int mode)
 		    mssError(1, "OSML", "Filename in query result exceeded internal limits");
 		    goto error;
 		    }
-		obj = objOpen(this->Obj->Session, buf, mode, 0400, "");
+		obj = objOpenWithScope(this->Obj->Session, buf, mode, 0400, "", this->Obj->DataScope);
 		if (!obj)
 		    mssError(1, "OSML", "Could not re-open sorted query item '%s'", sort_item->Name);
 		nmSysFree(sort_item->Name);
@@ -583,8 +710,17 @@ objQueryFetch(pObjQuery this, int mode)
     }
 
 
-/*** objQueryCreate - creates a new object in the context of a running
- *** query.  Returns the newly open object.
+/*** Creates and opens a new object among a query's results, e.g. a new row in
+ *** a table.  Only some drivers support this.  Close it with objClose().
+ ***
+ *** @param this The query.
+ *** @param name The new object's name, or "*" with OBJ_O_AUTONAME to have the
+ *** 	driver name it.
+ *** @param mode The open mode.  See objOpen().  OBJ_O_CREAT is always added.
+ *** @param permission_mask The UNIX permissions for the new object, e.g. 0600.
+ *** @param type Ignored.
+ *** @returns The new object, or NULL if an error occurs or the driver does not
+ *** 	support this.
  ***/
 pObject
 objQueryCreate(pObjQuery this, char* name, int mode, int permission_mask, char* type)
@@ -676,8 +812,11 @@ objQueryCreate(pObjQuery this, char* name, int mode, int permission_mask, char* 
     }
 
 
-/*** objQueryClose - close an open query.  This does _not_ close any of
- *** the objects in the result set that may still be open.
+/*** Closes a query.  Results from objQueryFetch() stay open until each is
+ *** closed with objClose().
+ ***
+ *** @param this The query to close.
+ *** @returns 0, always.
  ***/
 int 
 objQueryClose(pObjQuery this)
@@ -740,27 +879,30 @@ objQueryClose(pObjQuery this)
     }
 
 
-/*** objGetQueryCoverageMask() - determine what external objects are in use
- *** by the given query.  This is only valid on multiqueries (query handles
- *** returned by objMultiQuery()), and only makes sense when an external
- *** ParamObject list is used with the multiquery.
+/*** Gets a bitmask of the objects that a multiquery uses from its external
+ *** object list.  No driver implements this.
+ ***
+ *** @param this The query.
+ *** @returns The bitmask, or -1 if the query's driver does not support this.
  ***/
 int
 objGetQueryCoverageMask(pObjQuery this)
     {
-    if (this->Obj->Driver->GetQueryCoverageMask)
-	return this->Obj->Driver->GetQueryCoverageMask(this->Data);
+    if (this->Drv && this->Drv->GetQueryCoverageMask)
+	return this->Drv->GetQueryCoverageMask(this->Data);
     else
 	return -1;
     }
 
 
-/*** objGetQueryIdentityPath() - get the pathname to the "identity" object
- *** underlying a given query.  If the query is a normal query (from the
- *** objOpenQuery() call), this returns the path to the object that was
- *** passed to objOpenQuery().  Otherwise, for a multiquery, this returns
- *** the path to the "identity" query source (or to the only source, if the
- *** query only has one source).
+/*** Gets the path of the source that objMultiQuery() returns objects from.
+ *** This is its IDENTITY FROM source, or its only FROM source.
+ ***
+ *** @param this The query.
+ *** @param pathbuf The buffer to store the path in.
+ *** @param maxlen The size of pathbuf.
+ *** @returns 0 if successful, or -1 if the query has no identity source or an
+ *** 	error occurs.
  ***/
 int
 objGetQueryIdentityPath(pObjQuery this, char* pathbuf, int maxlen)
@@ -768,7 +910,7 @@ objGetQueryIdentityPath(pObjQuery this, char* pathbuf, int maxlen)
     char* ptr;
 
 	/** Driver can handle this?  (i.e., MultiQuery module) **/
-	if (this->Drv->GetQueryIdentityPath)
+	if (this->Drv && this->Drv->GetQueryIdentityPath)
 	    return this->Drv->GetQueryIdentityPath(this->Data, pathbuf, maxlen);
 
 	/** Get the pathname **/
@@ -785,4 +927,3 @@ objGetQueryIdentityPath(pObjQuery this, char* pathbuf, int maxlen)
 
     return 0;
     }
-

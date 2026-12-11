@@ -44,7 +44,7 @@ file_add_base64(MsgFile* f, unsigned char* src, int len)
 	for(i=0;i<len;i+=57)
 	    {
 	    n = (len - i < 57) ? (len - i) : 57;
-	    f->Len += libmime_EncodeBase64(f->Data + f->Len, src + i, sizeof(f->Data) - f->Len, n);
+	    f->Len += libmime_EncodeBase64((unsigned char*)f->Data + f->Len, src + i, sizeof(f->Data) - f->Len, n);
 	    f->Data[f->Len++] = '\n';
 	    }
     }
@@ -74,7 +74,7 @@ test(char** tname)
 		plain[p][i] = (unsigned char)(p ? (255 - i % 251) : (i % 251));
 	    hdr[p] = libmime_AllocateHeader();
 	    assert(hdr[p] != NULL); /* header allocated */
-	    assert(libmime_CreateIntAttr(hdr[p], "Transfer-Encoding", NULL, MIME_ENC_BASE64) == 0); /* encoding set */
+	    assert(libmime_CreateIntAttr(hdr[p], "Content-Transfer-Encoding", NULL, MIME_ENC_BASE64) == 0); /* encoding set */
 	    hdr[p]->MsgSeekStart = file.Len;
 	    file_add_base64(&file, plain[p], PART_LEN);
 	    hdr[p]->MsgSeekEnd = file.Len;

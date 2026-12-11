@@ -35,7 +35,7 @@ test(char** tname)
 
 	*tname = "mtlexer-24 OFFSET test";
 
-	mssInitialize("system", "", "", 0, "test");
+	mssInitialize("system", "", "", 0, "test", MSS_WARN_HISTORY_DEFAULT);
 
 	/** Open file for initial parsing. **/
 	fd = fdOpen("tests/test_mtlexer_24.txt", O_RDONLY, 0600);
@@ -104,6 +104,7 @@ test(char** tname)
 		assert(!strcmp(currentToken, token->Buffer));
 		assert(mlxGetOffset(lex) == token->Offset);
 		assert(mlxGetCurOffset(lex) == token->CurOffset);
+		nmSysFree(currentToken);
 		}
 
 	    /** Generate a list of token aligned jumps. **/
@@ -139,6 +140,7 @@ test(char** tname)
 		    assert(!strcmp(currentToken, token->Buffer));
 		    assert(mlxGetOffset(lex) == token->Offset);
 		    assert(mlxGetCurOffset(lex) == token->CurOffset);
+		    nmSysFree(currentToken);
 		    }
 		}
 
@@ -173,6 +175,7 @@ test(char** tname)
 		assert(!strcmp(currentToken, token->Buffer + token->Length - strlen(currentToken)));
 		assert(mlxGetOffset(lex) == jumps[i] || mlxGetOffset(lex) == jumps[i] + 1);
 		assert(mlxGetCurOffset(lex) == token->CurOffset);
+		nmSysFree(currentToken);
 	    
 		/** Get the next token information. **/
 		/**(This line probably has too much magic in it) **/
@@ -191,6 +194,7 @@ test(char** tname)
 		assert(!strcmp(currentToken, token->Buffer));
 		assert(mlxGetOffset(lex) == token->Offset);
 		assert(mlxGetCurOffset(lex) == token->CurOffset);
+		nmSysFree(currentToken);
 		}
 
 	    /** Close the lexer session. **/
@@ -202,6 +206,7 @@ test(char** tname)
 	for (i = 0; i < xaCount(tokens); i++)
 	    {
 	    token = (pOffsetData)xaGetItem(tokens, i);
+	    nmSysFree(token->Buffer);
 	    nmFree(token, sizeof(OffsetData));
 	    }
 

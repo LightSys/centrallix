@@ -5,8 +5,10 @@
 #include <stdlib.h>
 #include <math.h>
 #include <stdarg.h>
+
 #include "barcode.h"
 #include "report.h"
+#include "cxlib/expect.h"
 #include "cxlib/mtask.h"
 #include "cxlib/magic.h"
 #include "cxlib/xarray.h"
@@ -20,7 +22,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 2001-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -275,11 +277,8 @@ prtGetTextStyle(int handle_id, pPrtTextStyle *style)
 	if (!obj) return -1;
 	ASSERTMAGIC(obj, MGK_PRTOBJSTRM);
 
-	/** Check for a child object **/
-	if (obj->ContentTail != NULL)
-	    get_obj = obj->ContentTail;
-	else
-	    get_obj = obj;
+	/** Find the object holding the style **/
+	get_obj = prt_internal_GetStyleObj(obj);
 
 	/** Get the style. **/
 	memcpy(*style, &(get_obj->TextStyle), sizeof(PrtTextStyle));
@@ -327,11 +326,8 @@ prtGetAttr(int handle_id)
 	if (!obj) return -1;
 	ASSERTMAGIC(obj, MGK_PRTOBJSTRM);
 
-	/** Check for a child object **/
-	if (obj->ContentTail != NULL)
-	    tgt_obj = obj->ContentTail;
-	else
-	    tgt_obj = obj;
+	/** Find the object holding the style **/
+	tgt_obj = prt_internal_GetStyleObj(obj);
 
     return tgt_obj->TextStyle.Attr;
     }
@@ -397,11 +393,8 @@ prtGetFont(int handle_id)
 	if (!obj) return NULL;
 	ASSERTMAGIC(obj, MGK_PRTOBJSTRM);
 
-	/** Check for a child object **/
-	if (obj->ContentTail != NULL)
-	    tgt_obj = obj->ContentTail;
-	else
-	    tgt_obj = obj;
+	/** Find the object holding the style **/
+	tgt_obj = prt_internal_GetStyleObj(obj);
 
     return prtLookupFontName(tgt_obj->TextStyle.FontID);
     }
@@ -462,11 +455,8 @@ prtGetFontSize(int handle_id)
 	if (!obj) return -1;
 	ASSERTMAGIC(obj, MGK_PRTOBJSTRM);
 
-	/** Check for a child object **/
-	if (obj->ContentTail != NULL)
-	    tgt_obj = obj->ContentTail;
-	else
-	    tgt_obj = obj;
+	/** Find the object holding the style **/
+	tgt_obj = prt_internal_GetStyleObj(obj);
 
     return tgt_obj->TextStyle.FontSize;
     }
@@ -500,6 +490,8 @@ prtSetMinFontSize(int handle_id, double fontsize)
 	    set_obj->TextStyle.MinFontSize = 0;
 	else
 	    set_obj->TextStyle.MinFontSize = s->Formatter->GetNearestFontSize(s->FormatterData, fontsize);
+	if (obj->ObjType->TypeID == PRT_OBJ_T_AREA)
+	    obj->LayoutMgr->AddObject(obj,set_obj);
 
 	prt_internal_DispatchEvents(s);
 
@@ -519,11 +511,8 @@ prtGetMinFontSize(int handle_id)
 	if (!obj) return -1;
 	ASSERTMAGIC(obj, MGK_PRTOBJSTRM);
 
-	/** Check for a child object **/
-	if (obj->ContentTail != NULL)
-	    tgt_obj = obj->ContentTail;
-	else
-	    tgt_obj = obj;
+	/** Find the object holding the style **/
+	tgt_obj = prt_internal_GetStyleObj(obj);
 
     return tgt_obj->TextStyle.MinFontSize;
     }
@@ -568,11 +557,8 @@ prtGetColor(int handle_id)
 	if (!obj) return -1;
 	ASSERTMAGIC(obj, MGK_PRTOBJSTRM);
 
-	/** Check for a child object **/
-	if (obj->ContentTail != NULL)
-	    tgt_obj = obj->ContentTail;
-	else
-	    tgt_obj = obj;
+	/** Find the object holding the style **/
+	tgt_obj = prt_internal_GetStyleObj(obj);
 
     return tgt_obj->TextStyle.Color;
     }
@@ -731,7 +717,6 @@ prtWriteString(int handle_id, char* str)
     int rval=0;
     char* special_char_ptr;
     int len;
-    double x;
 
 	/** Check the obj **/
 	if (!obj) return -1;
@@ -758,14 +743,21 @@ prtWriteString(int handle_id, char* str)
 	    string_obj->ContentSize = len+2;
 	    strncpy((char*)string_obj->Content, str, len);
 	    string_obj->Content[len] = 0;
-	    prt_internal_CopyAttrs((obj->ContentTail)?(obj->ContentTail):obj,string_obj);
-	    string_obj->Width = prt_internal_GetStringWidth((obj->ContentTail)?(obj->ContentTail):obj, (char*)string_obj->Content, -1);
+	    prt_internal_CopyAttrs(prt_internal_GetStyleObj(obj),string_obj);
+	    string_obj->Width = prt_internal_GetStringWidth(prt_internal_GetStyleObj(obj), (char*)string_obj->Content, -1);
 	    string_obj->ConfigWidth = string_obj->Width;
 	    string_obj->Height = prt_internal_GetFontHeight(string_obj);
 	    string_obj->ConfigHeight = string_obj->Height;
 	    string_obj->YBase = prt_internal_GetFontBaseline(string_obj);
 	    rval = obj->LayoutMgr->AddObject(obj,string_obj);
-	    if (rval < 0) break;
+	    if (UNLIKELY(rval < 0))
+		{
+		/** Free the string, if we still own it **/
+		if (rval == -1)
+		    prt_internal_FreeTree(string_obj);
+		rval = -1;
+		break;
+		}
 
 	    /** Handle might have changed - check it **/
 	    obj = prtHandlePtr(handle_id);
@@ -782,11 +774,7 @@ prtWriteString(int handle_id, char* str)
 		    }
 		else if (*special_char_ptr == '\t')
 		    {
-		    if (obj->ContentTail)
-			x = floor(floor((obj->ContentTail->X + obj->ContentTail->Width)/8.0 + 0.00000001)*8.0 + 8.00000001);
-		    else
-			x = 8.0;
-		    rval = prtSetHPos(handle_id, x);
+		    rval = prtWriteTab(handle_id);
 		    if (rval < 0) rval = prtWriteNL(handle_id);
 		    if (rval < 0) break;
 		    }
@@ -834,7 +822,7 @@ prtWriteNL(int handle_id)
 	nl_obj->Content[0] = '\0';
 	nl_obj->Width = 0.0;
 	nl_obj->ConfigWidth = 0.0;
-	prt_internal_CopyAttrs((obj->ContentTail)?(obj->ContentTail):obj,nl_obj);
+	prt_internal_CopyAttrs(prt_internal_GetStyleObj(obj),nl_obj);
 	nl_obj->Height = prt_internal_GetFontHeight(nl_obj);
 	nl_obj->ConfigHeight = nl_obj->Height;
 	nl_obj->YBase = prt_internal_GetFontBaseline(nl_obj);
@@ -844,6 +832,52 @@ prtWriteNL(int handle_id)
 	prt_internal_DispatchEvents(s);
 
     return rval;
+    }
+
+
+/*** prtWriteTab - move to the next 8-column tab stop on the current line of
+ *** text.  Returns -1 if the container has no lines of text or the tab stop
+ *** is past the end of the line.
+ ***/
+int
+prtWriteTab(int handle_id)
+    {
+    pPrtObjStream obj = (pPrtObjStream)prtHandlePtr(handle_id);
+    pPrtObjStream tab_obj;
+    double x;
+    pPrtSession s = PRTSESSION(obj);
+
+	/** Check the obj **/
+	if (!obj) return -1;
+	ASSERTMAGIC(obj, MGK_PRTOBJSTRM);
+	if (obj->ObjType->TypeID != PRT_OBJ_T_AREA && obj->ObjType->TypeID != PRT_OBJ_T_PAGE) return -1;
+
+	/** Add an empty string at the end of the line **/
+	tab_obj = prt_internal_AllocObjByID(PRT_OBJ_T_STRING);
+	if (!tab_obj) return -1;
+	tab_obj->Session = obj->Session;
+	tab_obj->Content = nmSysMalloc(2);
+	tab_obj->ContentSize = 2;
+	tab_obj->Content[0] = '\0';
+	tab_obj->Width = 0.0;
+	tab_obj->ConfigWidth = 0.0;
+	prt_internal_CopyAttrs(prt_internal_GetStyleObj(obj), tab_obj);
+	tab_obj->Height = prt_internal_GetFontHeight(tab_obj);
+	tab_obj->ConfigHeight = tab_obj->Height;
+	tab_obj->YBase = prt_internal_GetFontBaseline(tab_obj);
+	if (obj->LayoutMgr->AddObject(obj, tab_obj) < 0)
+	    return -1;
+
+	/** Move it to the next tab stop, if that is on the line **/
+	x = floor(floor(tab_obj->X/8.0 + 0.00000001)*8.0 + 8.00000001);
+	if (x - PRT_FP_FUDGE > prtInnerWidth(tab_obj->Parent))
+	    return -1;
+	tab_obj->X = x;
+	tab_obj->Flags |= PRT_OBJ_F_XSET;
+
+	prt_internal_DispatchEvents(s);
+
+    return 0;
     }
 
 
@@ -1003,15 +1037,43 @@ int
 prtSetMargins(int handle_id, double t, double b, double l, double r)
     {
     pPrtObjStream obj = (pPrtObjStream)prtHandlePtr(handle_id);
+    double mt, mb, ml, mr;
 
 	if (!obj) return -1;
 	ASSERTMAGIC(obj,MGK_PRTOBJSTRM);
 
+	/** Resolve the new margins **/
+	mt = (t >= 0.0) ? t : obj->MarginTop;
+	mb = (b >= 0.0) ? b : obj->MarginBottom;
+	ml = (l >= 0.0) ? l : obj->MarginLeft;
+	mr = (r >= 0.0) ? r : obj->MarginRight;
+
+	/** Pages need room inside their margins **/
+	if (obj->ObjType->TypeID == PRT_OBJ_T_PAGE)
+	    {
+	    if (UNLIKELY(ml + mr >= obj->Width))
+		{
+		mssError(1, "PRT",
+		    "Failed to set page margins: left %.2f + right %.2f must be less than page width %.2f (in tenths of an inch)",
+		    ml, mr, obj->Width
+		);
+		return -1;
+		}
+	    if (UNLIKELY(mt + mb >= obj->Height))
+		{
+		mssError(1, "PRT",
+		    "Failed to set page margins: top %.2f + bottom %.2f must be less than page height %.2f (in sixths of an inch)",
+		    mt, mb, obj->Height
+		);
+		return -1;
+		}
+	    }
+
 	/** Set the appropriate values. **/
-	if (t >= 0.0) obj->MarginTop = t;
-	if (b >= 0.0) obj->MarginBottom = b;
-	if (l >= 0.0) obj->MarginLeft = l;
-	if (r >= 0.0) obj->MarginRight = r;
+	obj->MarginTop = mt;
+	obj->MarginBottom = mb;
+	obj->MarginLeft = ml;
+	obj->MarginRight = mr;
 
     return 0;
     }

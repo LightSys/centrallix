@@ -83,6 +83,7 @@ typedef struct
     char*	ParamAttrName; /* "<header>.<param>" name from GetNextAttr, valid until its next call */
     int		InternalSeek;
     int		InternalType;
+    int		SmtpEmail; /* Opened on an SMTP email, so its attributes pass through */
     }
     MimeInfo, *pMimeInfo;
 
@@ -97,6 +98,9 @@ typedef struct
 #define MIME_INTERNAL_ATTACHMENT 2
 
 #define MIME(x) ((pMimeInfo)(x))
+
+/** Forward declarations for functions that need them. **/
+int mimeClose(void* inf_v, pObjTrxTree* oxt);
 
 /* ***********************************************************************
 ** API FUNCTIONS                                                        **
@@ -226,6 +230,7 @@ mimeOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
     char *nodeName;
     char *ptr;
     int i, foundMatch = 0;
+    int outerTypeRval;
     char nullbuf[1];
 
     /** Allocate and initialize the MIME structure **/
@@ -262,15 +267,22 @@ mimeOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
     inf->InternalSeek = 0;
     inf->InternalType = MIME_INTERNAL_MESSAGE;
 
+    /** Note whether the message is an SMTP email. **/
+    outerTypeRval = objGetAttrValue(obj->Prev, "outer_type", DATA_T_STRING, POD(&ptr));
+    if (outerTypeRval < 0)
+	mssWarnError("MIME", "Failed to get the type of \"%s\", so its SMTP attributes will not pass through.", objFilePath(obj->Prev));
+    else if (outerTypeRval == 0 && !strcmp(ptr, "system/smtp-message"))
+	inf->SmtpEmail = 1;
+
     lex = mlxGenericSession(obj->Prev, objRead, MLX_F_LINEONLY|MLX_F_NODISCARD|MLX_F_EOF);
     if (libmime_ParseHeader(lex, msg, 0, 0) < 0)
 	{
-	mssError(0, "MIME", "There was an error parsing message header in mimeOpen().");
+	mssError(0, "MIME", "Failed to parse the header of \"%s\".", objFilePath(obj->Prev));
 	goto error;
 	}
     if (libmime_ParseMultipartBody(lex, msg, msg->MsgSeekStart, msg->MsgSeekEnd) < 0)
 	{
-	mssError(0, "MIME", "There was an error parsing message body in mimeOpen().");
+	mssError(0, "MIME", "Failed to parse the body of \"%s\".", objFilePath(obj->Prev));
 	goto error;
 	}
     mlxCloseSession(lex);
@@ -284,8 +296,7 @@ mimeOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 	goto error;
 	}
 
-    /** assume we're only going to handle one level...		  **/
-    /** no longer. It now works for multipart messages. HKJ & JRS **/
+    /** Claim one path element, plus one per nested part matched below. **/
     obj->SubCnt=1;
 
     /** While we have a multipart message and there are more elements in the path,
@@ -304,10 +315,6 @@ mimeOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 	    phdr = xaGetItem(&(inf->Header->Parts), i);
 	    if (!libmime_GetStringAttr(phdr, "Name", NULL, &nodeName) && !strcmp(nodeName, ptr))
 		{
-		/** FIXME FIXME FIXME FIXME
-		 **  Memory lost, where did it go?  Nobody knows, and nobody can find out
-		 ** FIXME FIXME FIXME FIXME
-		 **/
 		inf->Header = phdr;
 		inf->InternalType = MIME_INTERNAL_MESSAGE;
 		obj->SubCnt++;
@@ -319,15 +326,8 @@ mimeOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 	if (!foundMatch) break;
 	}
 
-    /** Reset the file seek pointer. **/
-    if (objSeek(obj->Prev, 0) < 0)
-	{
-	mssError(0, "MIME", "Improperly reset mime object file pointer.");
-	goto error;
-	}
-
     /** If dealing with the base mime file, check to see if it has been initialized (aka 'created'). **/
-    if(objRead(obj->Prev, nullbuf, 1, 0, obj->Mode) > 0 &&
+    if(objRead(obj->Prev, nullbuf, 1, 0, OBJ_U_SEEK) > 0 &&
 	    obj->Pathname->nElements == obj->SubPtr)
 	{
 	foundMatch = 1;
@@ -341,7 +341,9 @@ mimeOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 	/** Exclusive create is satisfied with a pre-filled root node. **/
 	if (obj->Pathname->nElements != obj->SubPtr)
 	    {
-	    mssError(1, "MIME", "Mime object exists but create and exclusive flags are set. Cannot create mime object.");
+	    mssError(1, "MIME",
+		"Mime object exists but create and exclusive flags are set. Cannot create mime object."
+	    );
 	    goto error;
 	    }
 	}
@@ -1265,12 +1267,19 @@ mimeOpenQuery(void* inf_v, pObjQuery query, pObjTrxTree* oxt)
     {
     pMimeQuery qy;
     pMimeInfo inf;
+    int main_type;
 
     inf = (pMimeInfo)inf_v;
 
-    /** Don't open a query when there are no attachments **/
-    if ( xaCount(&(inf->Header->Parts)) == 0)
+    /** Only multipart messages have parts to query. **/
+    if (libmime_GetIntAttr(inf->Header, "Content-Type", "ContentMainType", &main_type) < 0 || main_type != MIME_TYPE_MULTIPART)
+	{
+	mssError(1, "MIME",
+	    "Failed to query \"%s\": not a multipart message.",
+	    obj_internal_PathPart(inf->Obj->Pathname, 0, inf->Obj->SubPtr + inf->Obj->SubCnt - 1)
+	);
 	return NULL;
+	}
 
     qy = (pMimeQuery)nmMalloc(sizeof(MimeQuery));
     if (!qy) return NULL;
@@ -1364,8 +1373,8 @@ mime_internal_FindAttr(pMimeInfo inf, char* name, char** param_name)
 		*dot = '\0';
 	    attr = (pMimeAttr)libmime_xhLookup(&inf->Header->Attrs, name);
 
-	    /** libmime's internal Transfer-Encoding is not a header. **/
-	    if (attr && strcmp(attr->Name, "Transfer-Encoding"))
+	    /** Content-Transfer-Encoding is stored as an integer, so callers handle it separately. **/
+	    if (attr && strcmp(attr->Name, "Content-Transfer-Encoding"))
 		{
 		if (dot)
 		    *param_name = dot + 1;
@@ -1376,6 +1385,37 @@ mime_internal_FindAttr(pMimeInfo inf, char* name, char** param_name)
 	    } while ((dot = strchr(dot ? dot + 1 : name, '.')));
 
     return NULL;
+    }
+
+
+/*** mime_internal_IsLowerAttr - check whether an attribute belongs to the
+ *** object below the message, for example: the envelope, and the attributes
+ *** of an SMTP email, which the SMTP driver handles.
+ ***
+ *** @returns 1 if it does, or 0 if the attribute belongs to the message.
+ ***/
+int
+mime_internal_IsLowerAttr(pMimeInfo inf, char* attrname)
+    {
+    static char* smtpAttrs[] =
+	{
+	"status", "is_ready", "tag", "message_id", "try_count",
+	"first_try_date", "last_try_date", "last_try_status",
+	"last_try_msg", "expire_date", "queue_id", "rcpt_count"
+	};
+    int i;
+
+	if (!strcmp(attrname, "envelope_from") || !strcmp(attrname, "envelope_to"))
+	    return 1;
+	if (!inf->SmtpEmail)
+	    return 0;
+	if (!strncmp(attrname, "header_", 7))
+	    return 1;
+	for (i = 0; i < (int)(sizeof(smtpAttrs) / sizeof(smtpAttrs[0])); i++)
+	    if (!strcmp(attrname, smtpAttrs[i]))
+		return 1;
+
+    return 0;
     }
 
 
@@ -1396,7 +1436,7 @@ mimeGetAttrType(void* inf_v, char* attrname, pObjTrxTree* oxt)
     int rval = -1;
 
 	/** For certain attributes, we defer to obj->Prev **/
-	if (!strcmp(attrname, "envelope_from") || !strcmp(attrname, "envelope_to"))
+	if (mime_internal_IsLowerAttr(inf, attrname))
 	    {
 	    rval = objGetAttrType(inf->Obj->Prev, attrname);
 	    goto end;
@@ -1406,7 +1446,7 @@ mimeGetAttrType(void* inf_v, char* attrname, pObjTrxTree* oxt)
 	local_attrname = nmSysStrdup(attrname);
 	if (!local_attrname)
 	    {
-	    mssError(1, "MIME", "Could not allocate a copy of attribute name \"%s\".", attrname);
+	    mssError(1, "MIME", "Failed to allocate a copy of attribute name \"%s\".", attrname);
 	    goto end;
 	    }
 
@@ -1469,14 +1509,28 @@ mimeGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
     pMimeAttr attr = NULL;
     pMimeParam param = NULL;
     int int_attr = 0;
+    int expected_datatype;
     char *local_attrname = NULL;
     char *attrName = NULL, *paramName = NULL;
     int rval = -1;
 
 	/** For certain attributes, we defer to obj->Prev **/
-	if (!strcmp(attrname, "envelope_from") || !strcmp(attrname, "envelope_to"))
+	if (mime_internal_IsLowerAttr(inf, attrname))
 	    {
 	    rval = objGetAttrValue(inf->Obj->Prev, attrname, datatype, val);
+	    goto end;
+	    }
+
+	/** Type check. **/
+	expected_datatype = mimeGetAttrType(inf_v, attrname, oxt);
+	if (expected_datatype < 0)
+	    goto end;
+	if (datatype != expected_datatype)
+	    {
+	    mssError(1, "MIME",
+		"Type mismatch: Accessing attribute ['%s' : %s] as type %s.",
+		attrname, objTypeToStr(expected_datatype), objTypeToStr(datatype)
+	    );
 	    goto end;
 	    }
 
@@ -1484,7 +1538,7 @@ mimeGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
 	local_attrname = nmSysStrdup(attrname);
 	if (!local_attrname)
 	    {
-	    mssError(1, "MIME", "Could not allocate a copy of attribute name \"%s\".", attrname);
+	    mssError(1, "MIME", "Failed to allocate a copy of attribute name \"%s\".", attrname);
 	    goto end;
 	    }
 
@@ -1495,10 +1549,10 @@ mimeGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
 	    inf->AttrValue = NULL;
 	    }
 
-	/** Handle special attributes. **/
-	if (!strcasecmp(attrname, "Content-Transfer-Encoding"))
+	/** Handle special attributes, including the transfer_encoding alias. **/
+	if (!strcasecmp(attrname, "Content-Transfer-Encoding") || !strcmp(attrname, "transfer_encoding"))
 	    {
-	    libmime_GetIntAttr(inf->Header, "Transfer-Encoding", NULL, &int_attr);
+	    libmime_GetIntAttr(inf->Header, "Content-Transfer-Encoding", NULL, &int_attr);
 	    val->String = EncodingStrings[int_attr];
 	    rval = 0;
 	    goto end;
@@ -1535,6 +1589,14 @@ mimeGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
 		{
 		rval = libmime_GetStringAttr(inf->Header, "Content-Type", NULL, &val->String);
 		}
+	    else if (!strcmp(attrName, "charset"))
+		{
+		rval = (libmime_GetStringAttr(inf->Header, "Content-Type", "charset", &val->String) == 0) ? 0 : 1;
+		}
+	    else if (!strcmp(attrName, "mime_version"))
+		{
+		rval = (libmime_GetStringAttr(inf->Header, "MIME-Version", NULL, &val->String) == 0) ? 0 : 1;
+		}
 	    else
 		{
 		/** A missing header defaults to null. **/
@@ -1547,7 +1609,14 @@ mimeGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
 	if (!paramName)
 	    {
 	    /** Return the data stored in the attribute. **/
-	    val->Generic = attr->Ptod->Data.Generic;
+	    if (objCopyData(&(attr->Ptod->Data), val, datatype) != 0)
+		{
+		mssError(1, "MIME",
+		    "Failed to copy attribute '%s' of type %s.",
+		    attrname, objTypeToStr(datatype)
+		);
+		goto end;
+		}
 	    rval = 0;
 	    goto end;
 	    }
@@ -1556,13 +1625,20 @@ mimeGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
 	param = libmime_GetMimeParam(inf->Header, attrName, paramName);
 	if (!param)
 	    {
-	    /** A missing header defaults to null. **/
+	    /** A missing parameter defaults to null. **/
 	    rval = 1;
 	    goto end;
 	    }
 
 	/** Return the data stored in the parameter. **/
-	val->Generic = param->Ptod->Data.Generic;
+	if (objCopyData(&(param->Ptod->Data), val, datatype) != 0)
+	    {
+	    mssError(1, "MIME",
+		"Failed to copy attribute '%s' of type %s.",
+		attrname, objTypeToStr(datatype)
+	    );
+	    goto end;
+	    }
 	rval = 0;
 
     end:
@@ -1593,7 +1669,7 @@ mimeGetNextAttr(void* inf_v, pObjTrxTree oxt)
 	    if (inf->CurrAttr)
 		{
 		attr = (pMimeAttr)inf->CurrAttr->Data;
-		attrName = (strcmp(attr->Name, "Transfer-Encoding")) ? attr->Name : "Content-Transfer-Encoding";
+		attrName = attr->Name;
 		while (attr->Params.nRows && (inf->CurrParam = xhGetNextElement(&attr->Params, inf->CurrParam)))
 		    {
 		    param = (pMimeParam)inf->CurrParam->Data;
@@ -1610,7 +1686,10 @@ mimeGetNextAttr(void* inf_v, pObjTrxTree oxt)
 		    inf->ParamAttrName = (char*)nmSysMalloc(len);
 		    if (!inf->ParamAttrName)
 			{
-			mssError(1, "MIME", "Could not allocate the name of parameter \"%s\" of \"%s\".", param->Name, attrName);
+			mssError(1, "MIME",
+			    "Failed to allocate the name of parameter \"%s\" of \"%s\".",
+			    param->Name, attrName
+			);
 			return NULL;
 			}
 		    snprintf(inf->ParamAttrName, len, "%s.%s", attrName, param->Name);
@@ -1629,7 +1708,7 @@ mimeGetNextAttr(void* inf_v, pObjTrxTree oxt)
 	    if (!strcasecmp(attr->Name, "Name") || !strcasecmp(attr->Name, "Content-Type"))
 		continue;
 
-	    return (strcmp(attr->Name, "Transfer-Encoding")) ? attr->Name : "Content-Transfer-Encoding";
+	    return attr->Name;
 	    }
     }
 
@@ -1672,8 +1751,8 @@ mimeSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
     int rcnt;
     int xfer_size;
 
-	/** For certain attributes, we defer to obj->Prev **/
-	if (!strcmp(attrname, "envelope_from") || !strcmp(attrname, "envelope_to"))
+	/** Pass writes of the lower object's attributes to it. **/
+	if (mime_internal_IsLowerAttr(inf, attrname))
 	    return objSetAttrValue(inf->Obj->Prev, attrname, datatype, val);
 
 	tempAttrName = nmSysStrdup(attrname);
@@ -2037,9 +2116,10 @@ mimeInfo(void* inf_v, pObjectInfo info)
 	info->Flags |= ( OBJ_INFO_F_CANT_ADD_ATTR | OBJ_INFO_F_CANT_SEEK );
 	if (!libmime_GetIntAttr(inf->Header, "Content-Type", "ContentMainType", &main_type) && main_type == MIME_TYPE_MULTIPART)
 	    {
-	    info->Flags |= ( OBJ_INFO_F_HAS_SUBOBJ | OBJ_INFO_F_CAN_HAVE_SUBOBJ | OBJ_INFO_F_SUBOBJ_CNT_KNOWN |
+	    info->Flags |= ( OBJ_INFO_F_CAN_HAVE_SUBOBJ | OBJ_INFO_F_SUBOBJ_CNT_KNOWN |
 		OBJ_INFO_F_CANT_HAVE_CONTENT | OBJ_INFO_F_NO_CONTENT );
 	    info->nSubobjects = xaCount(&(inf->Header->Parts));
+	    info->Flags |= (info->nSubobjects > 0) ? OBJ_INFO_F_HAS_SUBOBJ : OBJ_INFO_F_NO_SUBOBJ;
 	    }
 	else
 	    {

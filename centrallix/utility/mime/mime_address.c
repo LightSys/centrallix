@@ -72,6 +72,13 @@ libmime_ParseAddressList(char *buf, pXArray xary)
     char tmp_ch;
     pEmailAddr p_addr = NULL;
 
+	/** Check recursion **/
+	if (thExcessiveRecursion())
+	    {
+	    mssError(1, "MIME", "Failed to parse address list: resource exhaustion occurred");
+	    return -1;
+	    }
+
 	libmime_StringTrim(buf);
 	s_ptr = buf;
 	while (!done)
@@ -419,7 +426,7 @@ libmime_ParseAddress(char *buf, pEmailAddr addr)
 	    if (e_ptr[1] == ' ')
 		e_ptr++;
 	    memcpy(t_str, buf, s_ptr-buf);
-	    strcpy(t_str+(s_ptr-buf), e_ptr+1);
+	    strtcpy(t_str+(s_ptr-buf), e_ptr+1, strlen(buf)+1-(s_ptr-buf));
 	    strtcpy(addr->Display, t_str, sizeof(addr->Display));
 	    nmSysFree(t_str);
 	    }

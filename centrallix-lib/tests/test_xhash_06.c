@@ -45,13 +45,13 @@ test(char** tname)
     pXHashEntry testEntry;
     XHashTable testHash;
 
-	*tname = "xhashtable-00 ITERATOR test";
+	*tname = "xhash-06 Iterator";
 
 	iter = 60000;
 
 	for (i = 0; i < iter; i++)
 	    {
-	    /** Initialize the test array. **/
+	    /** Initialize the test hash table. **/
 	    xhInit(&testHash, 7, 4);
 
 	    xhAdd(&testHash, "key1", "contents1");
@@ -97,6 +97,7 @@ test(char** tname)
 	    testEntry = xhGetNextElement(&testHash, testEntry);
 	    assert(testEntry == NULL);
 
+	    xhClear(&testHash, NULL, NULL);
 	    xhDeInit(&testHash);
 	    }
 

@@ -59,7 +59,7 @@ libmime_AllocateHeader()
     return msg;
     }
 
-/*** libmime_Cleanup_Header
+/*** libmime_DeallocateHeader
  ***
  *** Deallocates all memory used for the mime header
  ***/
@@ -67,6 +67,12 @@ void
 libmime_DeallocateHeader(pMimeHeader msg)
     {
     int i;
+
+	if (thExcessiveRecursion())
+	    {
+	    mssWarn("MIME", "Failed to free a MIME header: resource exhaustion occurred.");
+	    return;
+	    }
 
 	for (i = 0; i < msg->Parts.nItems; i++)
 	    {
@@ -162,7 +168,7 @@ libmime_StringFirstCaseCmp(char *s1, char *s2)
     }
 
 /***
- ***  libmime_PrintAddrList
+ ***  libmime_PrintAddressList
  ***/
 int
 libmime_PrintAddressList(pXArray xary, int level)
@@ -203,6 +209,15 @@ void
 libmime_FreeAddress(pEmailAddr addr)
     {
     int i;
+
+	if (thExcessiveRecursion())
+	    {
+	    mssWarn("MIME",
+		"Failed to free email address \"%s\": resource exhaustion occurred.",
+		addr->AddressLine
+	    );
+	    return;
+	    }
 
 	/** Free the group's members. **/
 	if (addr->Group)
@@ -247,35 +262,27 @@ libmime_StringUnquote(char *str)
 
 /***  libmime_B64Purify
  ***
- ***  Removes all characters from a Base64 string that are not part
- ***  of the Base64 alphabet.
+ ***  Removes all bytes that are not part of the Base64 alphabet from the
+ ***  first len bytes of buf, moving the remaining bytes to the front.
+ ***  Returns the number of bytes removed.
  ***/
 int
-libmime_B64Purify(char *string)
+libmime_B64Purify(char *buf, int len)
     {
-    char *wrk;
     static char allowset[66] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
-    int rem=0;
-    int n;
+    int i, kept = 0;
 
-    for (wrk = string; *wrk;)
+    for (i = 0; i < len; i++)
 	{
-	n = strspn(wrk, allowset);
-	if (n)
-	    wrk += n;
-	else
-	    {
-	    n = strcspn(wrk, allowset);
-	    memmove(wrk, wrk+n, strlen(wrk+n)+1);
-	    rem += n;
-	    }
+	if (buf[i] != '\0' && strchr(allowset, buf[i]))
+	    buf[kept++] = buf[i];
 	}
-    return rem;
+    return len - kept;
     }
 
 /***  libmime_ContentExtension
  ***
- ***  Modifies the first parameter to contain the three leter extension
+ ***  Modifies the first parameter to contain the three letter extension
  ***  that is associated with the given content type and subtype.
  ***/
 int
@@ -491,8 +498,8 @@ libmime_internal_MakeARandomFilename(char* name, int len)
     }
 
 
-/*** libmime_DumpMessage - print debugging output for the entire message
- *** structure.
+/*** libmime_DumpMessage - Stub for printing debugging output for the entire
+ *** message structure. Does nothing.
  ***/
 int
 libmime_DumpMessage(pMimeHeader msg)

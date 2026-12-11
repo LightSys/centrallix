@@ -13,7 +13,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Base Library						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* You may use these files and this library under the terms of the	*/
 /* GNU Lesser General Public License, Version 2.1, contained in the	*/
@@ -114,7 +114,8 @@ xhInit(pXHashTable this, int rows, int keylen)
 	this->nItems = 0;
 
 	/** Initialize xarray **/
-	xaInit(&(this->Rows),this->nRows);
+	if (xaInit(&(this->Rows),this->nRows) < 0)
+	    return -1;
 	for(i=0;i<this->nRows;i++) xaAddItem(&(this->Rows),NULL);
 
     return 0;

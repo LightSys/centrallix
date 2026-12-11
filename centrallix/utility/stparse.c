@@ -18,7 +18,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -288,6 +288,7 @@ stAddAttr(pStructInf inf, char* name)
 	memccpy(newinf->Name, name,0,ST_NAME_STRLEN-1);
 	newinf->Name[ST_NAME_STRLEN-1] = '\0';
 	newinf->Flags |= ST_F_ATTRIB;
+	if (inf->Flags & ST_F_VERSION2) newinf->Flags |= ST_F_VERSION2;
 	if (stAddInf(inf, newinf) < 0)
 	    {
 	    stFreeInf(newinf);
@@ -314,6 +315,7 @@ stAddGroup(pStructInf inf, char* name, char* type)
 	memccpy(newinf->UsrType, type,0,ST_USRTYPE_STRLEN-1);
 	newinf->Name[ST_USRTYPE_STRLEN-1] = '\0';
 	newinf->Flags |= ST_F_GROUP;
+	if (inf->Flags & ST_F_VERSION2) newinf->Flags |= ST_F_VERSION2;
 	if (stAddInf(inf, newinf) < 0)
 	    {
 	    stFreeInf(newinf);
@@ -1264,7 +1266,7 @@ stParseMsg(pFile inp_fd, int flags)
     pLxSession s;
 
 	/** Open a session with the lexical analyzer **/
-	s = mlxOpenSession(inp_fd, MLX_F_CPPCOMM | MLX_F_DBLBRACE | MLX_F_FILENAMES);
+	s = mlxOpenSession(inp_fd, MLX_F_CPPCOMM | MLX_F_DBLBRACE | MLX_F_FILENAMES | MLX_F_NODISCARD);
 	if (!s) 
 	    {
 	    mssError(0,"ST","Could not begin analysis of structure file");
@@ -1291,7 +1293,7 @@ stParseMsgGeneric(void* src, int (*read_fn)(), int flags)
     pLxSession s;
 
 	/** Open a session with the lexical analyzer **/
-	s = mlxGenericSession(src,read_fn, MLX_F_CPPCOMM | MLX_F_DBLBRACE | MLX_F_FILENAMES);
+	s = mlxGenericSession(src,read_fn, MLX_F_CPPCOMM | MLX_F_DBLBRACE | MLX_F_FILENAMES | MLX_F_NODISCARD);
 	if (!s) 
 	    {
 	    mssError(0,"ST","Could not begin analysis of structure file");
@@ -1474,6 +1476,7 @@ stGenerateMsgGeneric(void* dst, int (*write_fn)(), pStructInf info, int flags)
     pXString xs;
     pParamObjects objlist;
     char* quote = "";
+    int rval = 0;
 
 	ASSERTMAGIC(info,MGK_STRUCTINF);
 
@@ -1513,12 +1516,16 @@ stGenerateMsgGeneric(void* dst, int (*write_fn)(), pStructInf info, int flags)
 
 	/** Put the trailing brace on and write the thing. **/
 	xsConcatPrintf(xs, "    }\r\n");
-	write_fn(dst, xs->String, xs->Length, 0,0);
+	if (write_fn(dst, xs->String, xs->Length, 0,0) < 0)
+	    {
+	    mssError(0,"ST","Failed to write structure '%s'",info->Name);
+	    rval = -1;
+	    }
 	xsDeInit(xs);
 	nmFree(xs,sizeof(XString));
 	expFreeParamList(objlist);
 
-    return 0;
+    return rval;
     }
 
 int

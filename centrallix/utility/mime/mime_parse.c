@@ -82,7 +82,7 @@ libmime_ParseHeader(pLxSession lex, pMimeHeader msg, long start, long end)
     libmime_CreateStringAttr(msg, "Content-Type", NULL, "text/plain", 0);
     libmime_CreateIntAttr(msg, "Content-Type", "ContentMainType", MIME_TYPE_TEXT);
     libmime_CreateStringAttr(msg, "Content-Type", "ContentSubType", "plain", 0);
-    libmime_CreateIntAttr(msg, "Transfer-Encoding", NULL, MIME_ENC_7BIT);
+    libmime_CreateIntAttr(msg, "Content-Transfer-Encoding", NULL, MIME_ENC_7BIT);
     msg->MsgSeekStart = 0;
     msg->MsgSeekEnd = 0;
 
@@ -135,12 +135,18 @@ libmime_ParseHeader(pLxSession lex, pMimeHeader msg, long start, long end)
 		/** Parse the attribute and store it in the Mime header. **/
 		if (libmime_ParseAttr(msg, hdrnme, hdrbdy, attrSeekStart, attrSeekEnd, nameOffset))
 		    {
-		    mssError(0, "MIME", "ERROR PARSING \"%s\": \"%s\"\n", hdrnme, hdrbdy);
+		    mssWarnError("MIME",
+			"Skipping MIME header that could not be parsed: \"%s\"",
+			xsbuf.String
+		    );
 		    }
 		}
 	    else
 		{
-		fprintf(stderr, "Warning: Skipping MIME header line with no colon: \"%s\"\n", xsbuf.String);
+		mssWarn("MIME",
+		    "Skipping MIME header line with no colon: \"%s\"",
+		    xsbuf.String
+		);
 		}
 	    nmSysFree(hdrbdy);
 
@@ -254,17 +260,17 @@ int
 libmime_SetTransferEncoding(pMimeHeader msg, char *buf)
     {
 	if (!strlen(buf) || !strcasecmp(buf, "7bit"))
-	    libmime_SetIntAttr(msg, "Transfer-Encoding", NULL, MIME_ENC_7BIT);
+	    libmime_SetIntAttr(msg, "Content-Transfer-Encoding", NULL, MIME_ENC_7BIT);
 	else if (!strcasecmp(buf, "8bit"))
-	    libmime_SetIntAttr(msg, "Transfer-Encoding", NULL, MIME_ENC_8BIT);
+	    libmime_SetIntAttr(msg, "Content-Transfer-Encoding", NULL, MIME_ENC_8BIT);
 	else if (!strcasecmp(buf, "base64"))
-	    libmime_SetIntAttr(msg, "Transfer-Encoding", NULL, MIME_ENC_BASE64);
+	    libmime_SetIntAttr(msg, "Content-Transfer-Encoding", NULL, MIME_ENC_BASE64);
 	else if (!strcasecmp(buf, "quoted-printable"))
-	    libmime_SetIntAttr(msg, "Transfer-Encoding", NULL, MIME_ENC_QP);
+	    libmime_SetIntAttr(msg, "Content-Transfer-Encoding", NULL, MIME_ENC_QP);
 	else if (!strcasecmp(buf, "binary"))
-	    libmime_SetIntAttr(msg, "Transfer-Encoding", NULL, MIME_ENC_BINARY);
+	    libmime_SetIntAttr(msg, "Content-Transfer-Encoding", NULL, MIME_ENC_BINARY);
 	else
-	    libmime_SetIntAttr(msg, "Transfer-Encoding", NULL, MIME_ENC_7BIT);
+	    libmime_SetIntAttr(msg, "Content-Transfer-Encoding", NULL, MIME_ENC_7BIT);
 
     return 0;
     }
@@ -282,7 +288,7 @@ libmime_SetContentType(pMimeHeader msg, char *buf)
     int i;
     ptrdiff_t len;
 
-	/** Get the disp main type and subtype **/
+	/** Get the content main type and subtype **/
 	if (!(ptr=strtok_r(buf, "; ", &buf))) return 0;
 
 	/** Store the raw content type string. **/
@@ -294,8 +300,7 @@ libmime_SetContentType(pMimeHeader msg, char *buf)
 	    {
 	    len = cptr - ptr;
 	    if (len>=sizeof(maintype)) len=sizeof(maintype)-1;
-	    strncpy(maintype, ptr, len);
-	    maintype[len] = 0;
+	    strtcpy(maintype, ptr, len+1);
 	    libmime_StringToLower(cptr+1);
 	    libmime_SetStringAttr(msg, "Content-Type", "ContentSubType", cptr+1, -1);
 	    }
@@ -326,22 +331,25 @@ libmime_SetFilename(pMimeHeader msg, char *defaultName)
     {
     char *fileName = NULL;
 
-	/** Get the name from the Content-Disposition attribute. **/
-	if (libmime_GetStringAttr(msg, "Content-Disposition", "Filename", &fileName) < 0)
+	/** Get the name from the first attribute with a non-empty value. **/
+	if (libmime_GetStringAttr(msg, "Content-Disposition", "Filename", &fileName) < 0 || fileName == NULL || fileName[0] == '\0')
 	    {
-	    if (libmime_GetStringAttr(msg, "Content-Disposition", "Name", &fileName) < 0 &&
-		    !libmime_GetStringAttr(msg, "Content-Type", "Name", &fileName))
+	    if (libmime_GetStringAttr(msg, "Content-Disposition", "Name", &fileName) < 0 || fileName == NULL || fileName[0] == '\0')
 		{
-		/** Drop any directory from the content type's name. **/
-		if (strrchr(fileName, '/'))
-		    fileName = strrchr(fileName, '/') + 1;
-		if (strrchr(fileName, '\\'))
-		    fileName = strrchr(fileName, '\\') + 1;
+		fileName = NULL;
+		if (!libmime_GetStringAttr(msg, "Content-Type", "Name", &fileName) && fileName != NULL)
+		    {
+		    /** Drop any directory from the content type's name. **/
+		    if (strrchr(fileName, '/'))
+			fileName = strrchr(fileName, '/') + 1;
+		    if (strrchr(fileName, '\\'))
+			fileName = strrchr(fileName, '\\') + 1;
+		    }
 		}
 	    }
 
 	/** If found, store the name in the Name attribute. **/
-	if (fileName)
+	if (fileName != NULL && fileName[0] != '\0')
 	    {
 	    if (libmime_SetStringAttr(msg, "Name", NULL, fileName, -1))
 		{
@@ -351,7 +359,7 @@ libmime_SetFilename(pMimeHeader msg, char *defaultName)
 	    return 0;
 	    }
 
-	/** If neither is found, use the default name. **/
+	/** If none is found, use the default name. **/
 	libmime_SetStringAttr(msg, "Name", NULL, defaultName, -1);
 
     return 0;
@@ -359,7 +367,7 @@ libmime_SetFilename(pMimeHeader msg, char *defaultName)
 
 /***
  ***  int
- ***  libmime_ParseHeaderElement(char* buf, char* hdr);
+ ***  libmime_ParseHeaderElement(char* buf, char* hdr, int hdrsize, long* attrSeekStart, long* nameOffset);
  ***     Parameters:
  ***         (char*) buf            A string of characters with no CRLF's in it.  This
  ***                                string should represent the whole header, including any
@@ -367,8 +375,11 @@ libmime_SetFilename(pMimeHeader msg, char *defaultName)
  ***                                be modified to contain the main part of the header.
  ***         (char*) hdr            This string will be overwritten with a string that
  ***                                is the name of the header element (To, From, Sender...)
- ***         (int*)  attrSeekStart  Pointer to an integer indicating the seek offset
+ ***         (int) hdrsize          The size of the hdr buffer, in bytes.
+ ***         (long*) attrSeekStart  Pointer to a long indicating the seek offset
  ***                                to the beginning of the attribute value.
+ ***         (long*) nameOffset     Set to the count of characters between the
+ ***                                beginning of the name and the value.
  ***     Returns:
  ***         This function returns 0 on success, and -1 on failure.  It modifies
  ***         the "buf" parameter and sends its work back in this way.  This
@@ -441,9 +452,7 @@ libmime_ParseHeaderElement(char *buf, char* hdr, int hdrsize, long* attrSeekStar
 	count++;
 	}
 
-	/** Handle empty attributes without error. (Not sure if this is
-	 ** standard)
-	 **/
+	/** Handle empty attributes without error. **/
 	if (state == 2)
 	    {
 	    memcpy(hdr, buf, ((count-1)>(hdrsize-1)?(hdrsize-1):(count-1)));
@@ -492,6 +501,13 @@ libmime_ParseMultipartBody(pLxSession lex, pMimeHeader msg, int start, int end)
 	return -1;
 	}
 
+    /** Check recursion **/
+    if (thExcessiveRecursion())
+	{
+	mssError(1, "MIME", "Failed to parse multipart body: resource exhaustion occurred");
+	return -1;
+	}
+
     /** Read the boundary into sub_type. **/
     if (libmime_GetStringAttr(msg, "Content-Type", "Boundary", &sub_type) < 0 || !sub_type)
 	{
@@ -502,8 +518,16 @@ libmime_ParseMultipartBody(pLxSession lex, pMimeHeader msg, int start, int end)
     mlxSetOffset(lex, msg->MsgSeekStart);
     count = msg->MsgSeekStart;
 
-    snprintf(bound, sizeof(bound), "--%s", sub_type);
-    snprintf(bound_end, sizeof(bound_end), "--%s--", sub_type);
+    /** Build the boundary markers, failing if the boundary is too long. **/
+    if (snprintf(bound, sizeof(bound), "--%s", sub_type) >= sizeof(bound) ||
+	    snprintf(bound_end, sizeof(bound_end), "--%s--", sub_type) >= sizeof(bound_end))
+	{
+	mssError(1, "MIME",
+	    "Boundary is %zu characters, which exceeds the maximum of %zu: \"%s\"",
+	    strlen(sub_type), sizeof(bound_end) - 5, sub_type
+	);
+	return -1;
+	}
 
     while (flag)
 	{
@@ -525,7 +549,11 @@ libmime_ParseMultipartBody(pLxSession lex, pMimeHeader msg, int start, int end)
 		if (l_pos != 0)
 		    {
 		    l_msg = libmime_AllocateHeader();
-		    if (!l_msg) return -1;
+		    if (!l_msg)
+			{
+			xsDeInit(&xsbuf);
+			return -1;
+			}
 
 		    libmime_ParseHeader(lex, l_msg, l_pos+s, p_count);
 		    xaAddItem(&msg->Parts, l_msg);
@@ -549,7 +577,11 @@ libmime_ParseMultipartBody(pLxSession lex, pMimeHeader msg, int start, int end)
 		    if (!libmime_GetIntAttr(l_msg, "Content-Type", "ContentMainType", &main_type) &&
 			    main_type == MIME_TYPE_MULTIPART)
 			{
-			libmime_ParseMultipartBody(lex, l_msg, l_msg->MsgSeekStart, l_msg->MsgSeekEnd);
+			if (libmime_ParseMultipartBody(lex, l_msg, l_msg->MsgSeekStart, l_msg->MsgSeekEnd) < 0)
+			    {
+			    xsDeInit(&xsbuf);
+			    return -1;
+			    }
 			}
 		    }
 		s=strlen(xsbuf.String);
@@ -584,7 +616,7 @@ libmime_PartRead(pMimeData mdat, pMimeHeader msg, char* buffer, int maxcnt, int 
     int tlen, tsize, tremoved;  /* these are used for getting a purified b64 chunk */
     int transfer_encoding;
 
-    libmime_GetIntAttr(msg, "Transfer-Encoding", NULL, &transfer_encoding);
+    libmime_GetIntAttr(msg, "Content-Transfer-Encoding", NULL, &transfer_encoding);
     switch (transfer_encoding)
 	{
 	/** 7BIT AND 8BIT ENCODING **/
@@ -674,7 +706,7 @@ libmime_PartRead(pMimeData mdat, pMimeHeader msg, char* buffer, int maxcnt, int 
 		     **  probably only do this for whitespace, and then flag other chars as
 		     **  an error condition.  But this works and may be more robust.
 		     **/
-		    tremoved = libmime_B64Purify(mdat->EncodedBuffer);
+		    tremoved = libmime_B64Purify(mdat->EncodedBuffer + mdat->EncodedChunkSize, tsize);
 		    mdat->EncodedChunkSize += (tsize - tremoved);
 		    }
 		mdat->EncodedBuffer[mdat->EncodedChunkSize] = '\0';

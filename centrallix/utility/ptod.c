@@ -14,7 +14,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 2004 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 2004-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -57,7 +57,7 @@ ptodAllocate()
 	ptod = (pTObjData)nmMalloc(sizeof(TObjData));
 	if (!ptod)
 	    {
-	    mssError(1, "PTOD", "Could not allocate the ptod.");
+	    mssError(1, "PTOD", "Failed to allocate the ptod.");
 	    return NULL;
 	    }
 
@@ -159,6 +159,8 @@ ptodCreateInt(int data)
     pTObjData datPtod;
 
 	datPtod = ptodAllocate();
+	if (!datPtod)
+	    return NULL;
 	datPtod->Data.Integer = data;
 	datPtod->DataType = DATA_T_INTEGER;
 
@@ -182,7 +184,7 @@ ptodCreateString(char* data, int flags)
 	    datPtod = (pTObjData)nmSysMalloc(sizeof(TObjData) + strSize);
 	    if (!datPtod)
 		{
-		mssError(1, "PTOD", "Could not allocate string ptod object.");
+		mssError(1, "PTOD", "Failed to allocate string ptod object.");
 		return NULL;
 		}
 	    memset(datPtod, 0, sizeof(TObjData) + strSize);
@@ -201,16 +203,20 @@ ptodCreateString(char* data, int flags)
 	else if (!(flags & DATA_TF_UNMANAGED))
 	    {
 	    datPtod = ptodAllocate();
+	    if (!datPtod)
+		return NULL;
 
 	    datPtod->Data.String = nmSysStrdup(data);
 	    datPtod->DataType = DATA_T_STRING;
 	    datPtod->Flags = flags;
 	    }
 
-	/** Generic copying of the string **/
+	/** Point to the caller's string without managing it **/
 	else
 	    {
 	    datPtod = ptodAllocate();
+	    if (!datPtod)
+		return NULL;
 
 	    datPtod->Data.String = data;
 	    datPtod->DataType = DATA_T_STRING;
@@ -229,6 +235,8 @@ ptodCreate(void* data, int datatype)
     pTObjData datPtod;
 
 	datPtod = ptodAllocate();
+	if (!datPtod)
+	    return NULL;
 
 	datPtod->Data.Generic = data;
 	datPtod->DataType = datatype;

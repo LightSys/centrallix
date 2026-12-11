@@ -321,7 +321,7 @@ int exp_fn_ascii(pExpression tree, pParamObjects objlist, pExpression i0, pExpre
     if ((i0->Flags & EXPR_F_NULL) || i0->String[0] == '\0')
 	tree->Flags |= EXPR_F_NULL;
     else
-	tree->Integer = i0->String[0];
+	tree->Integer = (unsigned char)i0->String[0];
     return 0;
     }
 
@@ -1870,6 +1870,7 @@ int exp_fn_eval(pExpression tree, pParamObjects objlist, pExpression i0, pExpres
 	    if (strchr(i1->String, 'D') == NULL) newpermflags |= EXPR_MO_NODIRECT;
 	    if (strchr(i1->String, 'S') == NULL) newpermflags |= EXPR_MO_NOSUBQUERY;
 	    if (strchr(i1->String, 'E') == NULL) newpermflags |= EXPR_MO_NOEVAL;
+	    if (strchr(i1->String, 'L') == NULL) newpermflags |= EXPR_MO_NOLINKSIGN;
 	    }
 	else
 	    {
@@ -4478,6 +4479,56 @@ int exp_fn_argon2id(pExpression tree, pParamObjects objlist, pExpression passwor
     return 0;
 }
 
+int exp_fn_linksign(pExpression tree, pParamObjects objlist, pExpression i0, pExpression i1, pExpression i2)
+    {
+    pXString xs = NULL;
+
+	/** NULL result because 1st param is null? **/
+	if (i0 && i0->Flags & EXPR_F_NULL)
+	    {
+	    tree->DataType = DATA_T_STRING;
+	    tree->Flags |= EXPR_F_NULL;
+	    return 0;
+	    }
+
+	/** Not allowed? **/
+	if (!objlist || (objlist->MainFlags & EXPR_MO_NOLINKSIGN))
+	    {
+	    mssError(1,"EXP","Cannot use linksign() in this context");
+	    return -1;
+	    }
+
+	/** Usage **/
+	if (!i0 || i0->DataType != DATA_T_STRING)
+	    {
+	    mssError(1,"EXP","linksign() first parameter must be a string");
+	    return -1;
+	    }
+	tree->DataType = DATA_T_STRING;
+
+	/** Try to sign it **/
+	xs = cxssLinkSign(i0->String);
+
+	/** Signed? **/
+	if (xs)
+	    {
+	    if (tree->Alloc && tree->String)
+		nmSysFree(tree->String);
+	    tree->String = nmSysStrdup(xsString(xs));
+	    xsFree(xs);
+	    xs = NULL;
+	    if (!tree->String)
+		return -1;
+	    tree->Alloc = 1;
+	    }
+	else
+	    {
+	    tree->Flags |= EXPR_F_NULL;
+	    }
+
+    return 0;
+    }
+
 
 /*** exp_fn_path_element() - implements the "path_element" function which constrains a
  *** string to only be a valid path element.
@@ -4499,12 +4550,12 @@ int exp_fn_path_element(pExpression tree, pParamObjects objlist, pExpression i0,
 	}
     if (strpbrk(i0->String, "/?&="))
 	{
-	mssError(1, "EXP", "illegal character in string provided to path_element()");
+	mssError(1, "EXP", "illegal character in string '%s' provided to path_element()", i0->String);
 	return -1;
 	}
     if (strstr(i0->String, "%2f") || strstr(i0->String, "%2F"))
 	{
-	mssError(1, "EXP", "illegal character in string provided to path_element()");
+	mssError(1, "EXP", "illegal character in string '%s' provided to path_element()", i0->String);
 	return -1;
 	}
     if (!strcmp(i0->String, ""))
@@ -4516,10 +4567,15 @@ int exp_fn_path_element(pExpression tree, pParamObjects objlist, pExpression i0,
 	{
 	if (!strcasecmp(i0->String, bad_paths[i]))
 	    {
-	    mssError(1, "EXP", "string provided to path_element() cannot be '.' or '..'");
+	    mssError(1, "EXP", "string '%s' provided to path_element() cannot be '.' or '..'", i0->String);
 	    return -1;
 	    }
 	}
+
+    /** Free the previous result. **/
+    if (tree->Alloc && tree->String)
+	nmSysFree(tree->String);
+
     tree->DataType = DATA_T_STRING;
     tree->Flags &= ~EXPR_F_NULL;
     tree->Alloc = 0;
@@ -4559,7 +4615,7 @@ int exp_fn_path_params(pExpression tree, pParamObjects objlist, pExpression i0, 
 		}
 	    if (strpbrk(param_name->String, "=&?/"))
 		{
-		mssError(1, "EXP", "path_params() param name contained illegal character");
+		mssError(1, "EXP", "path_params() param name '%s' contained illegal character", param_name->String);
 		goto error;
 		}
 	    if (!strcmp(param_name->String, ""))
@@ -4567,7 +4623,7 @@ int exp_fn_path_params(pExpression tree, pParamObjects objlist, pExpression i0, 
 		mssError(1, "EXP", "path_params() param name cannot be empty");
 		goto error;
 		}
-	    xsConcatQPrintf(dest, "%STR%STR&URL=", (param_num == 0)?"?":"&", param_name->String);
+	    xsConcatQPrintf(dest, "%STR%STR&URL=", (dest->Length == 0)?"?":"&", param_name->String);
 
 	    /** Parameter value... **/
 	    param_value = (param_num*2 + 1 < tree->Children.nItems)?((pExpression)tree->Children.Items[param_num * 2 + 1]):NULL;
@@ -4600,24 +4656,26 @@ int exp_fn_path_params(pExpression tree, pParamObjects objlist, pExpression i0, 
 	    xsConcatQPrintf(dest, "%STR&URL", ptr);
 	    }
 
+	/** Free the previous result. **/
+	if (tree->Alloc && tree->String)
+	    nmSysFree(tree->String);
+	tree->Alloc = 0;
+
 	/** Move our xstring data into the result **/
 	if (strlen(dest->String) < sizeof(tree->Types.StringBuf))
 	    {
-	    tree->Alloc = 0;
 	    tree->String = tree->Types.StringBuf;
 	    strtcpy(tree->Types.StringBuf, dest->String, sizeof(tree->Types.StringBuf));
 	    }
 	else
 	    {
-	    if (tree->Alloc && tree->String)
-		nmSysFree(tree->String);
-	    tree->Alloc = 0;
 	    tree->String = nmSysStrdup(dest->String);
 	    if (!tree->String)
 		goto error;
 	    tree->Alloc = 1;
 	    }
 	xsFree(dest);
+	tree->DataType = DATA_T_STRING;
 
 	return 0;
 
@@ -4696,6 +4754,7 @@ int exp_internal_DefineFunctions()
 	xhAdd(&EXP.Functions, "argon2id",(char*)exp_fn_argon2id);
 	xhAdd(&EXP.Functions, "path_element",(char*)exp_fn_path_element);
 	xhAdd(&EXP.Functions, "path_params",(char*)exp_fn_path_params);
+	xhAdd(&EXP.Functions, "linksign",(char*)exp_fn_linksign);
 
 	/** Windowing **/
 	xhAdd(&EXP.Functions, "row_number", (char*)exp_fn_row_number);

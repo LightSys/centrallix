@@ -5,7 +5,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -85,7 +85,7 @@ typedef struct
 
 /** Structure to store arbitrary Mime attributes
  ** Stores default param inside itself and points
- ** to an xarray of any extra params.
+ ** to a hash table of any extra params.
  **/
 typedef struct
     {
@@ -137,16 +137,16 @@ extern char* EncodingStrings[];
 
 /** mime_parse.c **/
 int libmime_ParseHeader(pLxSession lex, pMimeHeader msg, long start, long end);
-int libmime_ParseHeaderElement(char *buf, char *element, int maxsize, long* attrSeekEnd, long* nameOffset);
+int libmime_ParseHeaderElement(char *buf, char *element, int maxsize, long* attrSeekStart, long* nameOffset);
 int libmime_ParseMultipartBody(pLxSession lex, pMimeHeader msg, int start, int end);
-int libmime_LoadExtendedHeader(pLxSession lex, pMimeHeader msg, pXString xsbuf, long* attrSeekStart);
+int libmime_LoadExtendedHeader(pLxSession lex, pMimeHeader msg, pXString xsbuf, long* attrSeekEnd);
 int libmime_SetDate(pMimeHeader msg, char *buf);
 int libmime_SetTransferEncoding(pMimeHeader msg, char *buf);
 int libmime_SetContentType(pMimeHeader msg, char *buf);
 void libmime_PrintEntityContent(pMimeHeader msg, pLxSession lex);
 int libmime_GetEntityContent(long start, long end, pLxSession lex);
 int libmime_SetFilename(pMimeHeader msg, char *defaultName);
-int libmime_ReadPart(pMimeData mdat, pMimeHeader msg, char* buffer, int maxcnt, int offset, int flags);
+int libmime_PartRead(pMimeData mdat, pMimeHeader msg, char* buffer, int maxcnt, int offset, int flags);
 
 /** mime_address.c **/
 int libmime_ParseAddressList(char *buf, pXArray xary);
@@ -164,23 +164,21 @@ int libmime_StringFirstCaseCmp(char *c1, char *c2);
 int libmime_PrintAddressList(pXArray ary, int level);
 void libmime_FreeAddress(pEmailAddr addr);
 char* libmime_StringUnquote(char *str);
-int libmime_B64Purify(char *str);
+int libmime_B64Purify(char *buf, int len);
 int libmime_ContentExtension(char *str, int type, char *subtype);
+int libmime_StringToLower(char *str);
 void* libmime_xhLookup(pXHashTable this, char* key);
 int libmime_xhAdd(pXHashTable this, char* key, char* data);
 int libmime_xhDeInit(pXHashTable this, int (*free_fn)());
 int libmime_SaveTemporaryFile(pFile fd, pObject obj, int truncSeek);
 int libmime_internal_MakeARandomFilename(char* name, int len);
-
+int libmime_DumpMessage(pMimeHeader msg);
 
 /** mime_attributes.c **/
 int libmime_ParseAttr(pMimeHeader this, char* name, char* data, int attrSeekStart, int attrSeekEnd, int nameOffset);
-int libmime_ParseIntAttr(pMimeHeader this, char* name, char* data);
-int libmime_ParseStringAttr(pMimeHeader this, char* name, char* data);
 int libmime_ParseEmailAttr(pMimeHeader this, char* name, char* data);
 int libmime_ParseEmailListAttr(pMimeHeader this, char* name, char* data);
 int libmime_ParseCsvAttr(pMimeHeader this, char* name, char* data);
-int libmime_ParseParameterListAttr(pMimeAttr attr, char* data);
 
 int libmime_CreateIntAttr(pMimeHeader this, char* attr, char* param, int data);
 int libmime_CreateStringAttr(pMimeHeader this, char* attr, char* param, char* data, int flags);
@@ -206,7 +204,7 @@ int libmime_SetStringAttr(pMimeHeader this, char* attr, char* param, char* data,
 int libmime_SetAttr(pMimeHeader this, char* attr, char* param, void* data, int datatype);
 
 int libmime_AppendStringArrayAttr(pMimeHeader this, char* attr, char* param, pXArray dataList);
-int libmime_AddStringArrayAttr(pMimeHeader this, char* attr, char* param,  char* data);
+int libmime_AddStringArrayAttr(pMimeHeader this, char* attr, char* param, char* data);
 int libmime_AppendArrayAttr(pMimeHeader this, char* attr, char* param, pXArray dataList);
 int libmime_AddArrayAttr(pMimeHeader this, char* attr, char* param, void* data);
 
@@ -219,7 +217,7 @@ int libmime_WriteAttrParam(pFile fd, pMimeHeader msg, char* attrName, char* para
 /** mime_encode.c **/
 int libmime_EncodeQP();
 int libmime_DecodeQP();
-int libmime_EncodeBase64();
-int libmime_DecodeBase64();
+int libmime_EncodeBase64(unsigned char* dst, unsigned char* src, int maxdst, int srclen);
+int libmime_DecodeBase64(char* dst, char* src, int maxdst);
 
 #endif /** _MIME_H **/

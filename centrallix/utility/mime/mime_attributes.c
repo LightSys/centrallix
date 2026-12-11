@@ -29,7 +29,10 @@
 /*		MIME object system driver (objdrv_mime.c)		*/
 /************************************************************************/
 
+#include <stdio.h>
 #include <string.h>
+
+#include "cxlib/mtsession.h"
 #include "obj.h"
 #include "mime.h"
 
@@ -49,7 +52,7 @@ libmime_ParseAttr(pMimeHeader this, char* name, char* data, int attrSeekStart, i
     int hasParams;
 
 	/** Keep only the first of a repeated header. **/
-	attr = libmime_GetMimeAttr(this, strcasecmp(name, "Content-Transfer-Encoding") ? name : "Transfer-Encoding");
+	attr = libmime_GetMimeAttr(this, name);
 	if (attr && attr->AttrSeekEnd)
 	    return 0;
 
@@ -59,7 +62,7 @@ libmime_ParseAttr(pMimeHeader this, char* name, char* data, int attrSeekStart, i
 	/** Append all data up to the next semicolon. **/
 	if (hasParams)
 	    {
-	    token  = strtok_r(data, ";", &currentOffset);
+	    token = strtok_r(data, ";", &currentOffset);
 	    if (!token)
 		{
 		token = currentOffset;
@@ -84,7 +87,6 @@ libmime_ParseAttr(pMimeHeader this, char* name, char* data, int attrSeekStart, i
 	else if (!strcasecmp(name, "Content-Transfer-Encoding"))
 	    {
 	    libmime_SetTransferEncoding(this, data);
-	    name = "Transfer-Encoding";
 	    }
 	/** Check for integer attributes. **/
 	else if (!strcasecmp(name, "Content-Length"))
@@ -120,15 +122,13 @@ libmime_ParseAttr(pMimeHeader this, char* name, char* data, int attrSeekStart, i
 	attr = libmime_GetMimeAttr(this, name);
 	if (!attr)
 	    {
-	    mssError(0, "MIME", "Could not store header \"%s\".", name);
+	    mssError(0, "MIME", "Failed to store header \"%s\".", name);
 	    return -1;
 	    }
 	attr->ValueSeekStart = seekStart;
 	attr->ValueSeekEnd = seekEnd;
 	attr->AttrSeekStart = attrSeekStart;
 	attr->AttrSeekEnd = attrSeekEnd;
-
-	/** Attempt to find the first parameter. **/
 
 	/** Process all parameters until the end of the line. **/
 	while (hasParams && (token = strtok_r(NULL, ";", &currentOffset)) != NULL)
@@ -167,6 +167,13 @@ libmime_ParseAttr(pMimeHeader this, char* name, char* data, int attrSeekStart, i
 		libmime_GetMimeParam(this, name, paramName)->ValueSeekStart = seekStart;
 		libmime_GetMimeParam(this, name, paramName)->ValueSeekEnd = seekEnd;
 		}
+	    else
+		{
+		mssWarnError("MIME",
+		    "Skipping parameter \"%s\" of MIME header \"%s\" that could not be stored.",
+		    paramName, name
+		);
+		}
 	    }
 
     return 0;
@@ -185,7 +192,7 @@ libmime_ParseEmailAttr(pMimeHeader this, char* name, char* data)
 	emailAddr = (pEmailAddr)nmMalloc(sizeof(EmailAddr));
 	if (!emailAddr)
 	    {
-	    mssError(1, "MIME", "Failed to allocate the email address structure");
+	    mssError(1, "MIME", "Failed to allocate the email address of header \"%s\".", name);
 	    return -1;
 	    }
 
@@ -199,7 +206,7 @@ libmime_ParseEmailAttr(pMimeHeader this, char* name, char* data)
 	/** Create the email attribute. **/
 	if (libmime_CreateStringAttr(this, name, NULL, emailAddr->AddressLine, 0) < 0)
 	    {
-	    nmFree(emailAddr, sizeof(EmailAddr));
+	    libmime_FreeAddress(emailAddr);
 	    return -1;
 	    }
 
@@ -208,7 +215,7 @@ libmime_ParseEmailAttr(pMimeHeader this, char* name, char* data)
 		libmime_GetArrayAttr(this, name, "Struct", &array) < 0 ||
 		xaAddItem(array, emailAddr) < 0)
 	    {
-	    nmFree(emailAddr, sizeof(EmailAddr));
+	    libmime_FreeAddress(emailAddr);
 	    return -1;
 	    }
 
@@ -260,7 +267,7 @@ libmime_ParseCsvAttr(pMimeHeader this, char* name, char* data)
 	/** Get the first item in the list. **/
 	token = strtok_r(data, ",", &currentOffset);
 
-	/** If there are no commas, the entire string is a single item. **/
+	/** If the string is empty, treat it as a single empty item. **/
 	if (!token)
 	    {
 	    token = currentOffset;
@@ -279,12 +286,6 @@ libmime_ParseCsvAttr(pMimeHeader this, char* name, char* data)
 	    token = strtok_r(NULL, ",", &currentOffset);
 	    }
 
-	/** Trim the final token. **/
-	libmime_StringTrim(currentOffset);
-
-	/** Add the final token to the attribute list. **/
-	libmime_AddStringArrayAttr(this, name, NULL, currentOffset);
-
     return 0;
     }
 
@@ -295,17 +296,25 @@ int
 libmime_CreateIntAttr(pMimeHeader this, char* attr, char* param, int data)
     {
     pTObjData* pPtod = NULL;
+    pTObjData ptod = NULL;
 
-	/** Create the parameter/attribute and get the ptod. **/
-	pPtod = libmime_CreateAttrParam(this, attr, param);
-	if (!pPtod)
+	/** Create the ptod (before creating the attribute, in case it fails). **/
+	ptod = ptodCreateInt(data);
+	if (!ptod)
 	    {
-	    mssError(0, "MIME", "Could not create integer attribute.");
+	    mssError(0, "MIME", "Failed to create integer attribute \"%s\".", attr);
 	    return -1;
 	    }
 
-	/** Populate the ptod. **/
-	*pPtod = ptodCreateInt(data);
+	/** Create the parameter/attribute and store the ptod. **/
+	pPtod = libmime_CreateAttrParam(this, attr, param);
+	if (!pPtod)
+	    {
+	    mssError(0, "MIME", "Failed to create integer attribute \"%s\".", attr);
+	    ptodFree(ptod);
+	    return -1;
+	    }
+	*pPtod = ptod;
 
     return 0;
     }
@@ -317,17 +326,25 @@ int
 libmime_CreateStringAttr(pMimeHeader this, char* attr, char* param, char* data, int flags)
     {
     pTObjData* pPtod = NULL;
+    pTObjData ptod = NULL;
 
-	/** Create the parameter/attribute and get the ptod. **/
-	pPtod = libmime_CreateAttrParam(this, attr, param);
-	if (!pPtod)
+	/** Create the ptod (before creating the attribute, in case it fails). **/
+	ptod = ptodCreateString(data, flags);
+	if (!ptod)
 	    {
-	    mssError(0, "MIME", "Could not create string attribute.");
+	    mssError(0, "MIME", "Failed to create string attribute \"%s\".", attr);
 	    return -1;
 	    }
 
-	/** Populate the ptod. **/
-	*pPtod = ptodCreateString(data, flags);
+	/** Create the parameter/attribute and store the ptod. **/
+	pPtod = libmime_CreateAttrParam(this, attr, param);
+	if (!pPtod)
+	    {
+	    mssError(0, "MIME", "Failed to create string attribute \"%s\".", attr);
+	    ptodFree(ptod);
+	    return -1;
+	    }
+	*pPtod = ptod;
 
     return 0;
     }
@@ -344,13 +361,17 @@ libmime_CreateStringArrayAttr(pMimeHeader this, char* attr, char* param)
 	attrVec = (pStringVec)nmMalloc(sizeof(StringVec));
 	if (!attrVec)
 	    {
-	    mssError(0, "MIME", "Could not create string array attribute.");
+	    mssError(0, "MIME", "Failed to create string array attribute \"%s\".", attr);
 	    return -1;
 	    }
 	memset(attrVec, 0, sizeof(StringVec));
 
 	/** Create the attribute with the allocated StringVec. **/
-	libmime_CreateAttr(this, attr, param, attrVec, DATA_T_STRINGVEC);
+	if (libmime_CreateAttr(this, attr, param, attrVec, DATA_T_STRINGVEC) < 0)
+	    {
+	    nmFree(attrVec, sizeof(StringVec));
+	    return -1;
+	    }
 
     return 0;
     }
@@ -362,17 +383,25 @@ int
 libmime_CreateAttr(pMimeHeader this, char* attr, char* param, void* data, int datatype)
     {
     pTObjData* pPtod = NULL;
+    pTObjData ptod = NULL;
 
-	/** Create the attribute/parameter and get the ptod. **/
-	pPtod = libmime_CreateAttrParam(this, attr, param);
-	if (!pPtod)
+	/** Create the ptod (before creating the attribute, in case it fails). **/
+	ptod = ptodCreate(data, datatype);
+	if (!ptod)
 	    {
-	    mssError(0, "MIME", "Could not create generic attribute.");
+	    mssError(0, "MIME", "Failed to create generic attribute \"%s\".", attr);
 	    return -1;
 	    }
 
-	/** Populate the ptod. **/
-	*pPtod = ptodCreate(data, datatype);
+	/** Create the attribute/parameter and store the ptod. **/
+	pPtod = libmime_CreateAttrParam(this, attr, param);
+	if (!pPtod)
+	    {
+	    mssError(0, "MIME", "Failed to create generic attribute \"%s\".", attr);
+	    ptodFree(ptod);
+	    return -1;
+	    }
+	*pPtod = ptod;
 
     return 0;
     }
@@ -389,14 +418,19 @@ libmime_CreateArrayAttr(pMimeHeader this, char* attr, char* param)
 	array = (pXArray)nmMalloc(sizeof(XArray));
 	if (!array)
 	    {
-	    mssError(0, "MIME", "Could not create array attribute.");
+	    mssError(0, "MIME", "Failed to create array attribute \"%s\".", attr);
 	    return -1;
 	    }
 	memset(array, 0, sizeof(XArray));
 	xaInit(array, 4);
 
 	/** Create an attribute containing the generic array. **/
-	libmime_CreateAttr(this, attr, param, array, DATA_T_ARRAY);
+	if (libmime_CreateAttr(this, attr, param, array, DATA_T_ARRAY) < 0)
+	    {
+	    xaDeInit(array);
+	    nmFree(array, sizeof(XArray));
+	    return -1;
+	    }
 
     return 0;
     }
@@ -411,13 +445,13 @@ libmime_CreateAttrParam(pMimeHeader this, char* attrName, char* paramName)
     pMimeParam param = NULL;
 
 	/** If the parameter argument is empty, we are creating an attribute. **/
-	if(!paramName || !strlen(paramName))
+	if (!paramName || !strlen(paramName))
 	    {
 	    /** Allocate the new attribute. **/
 	    attr = (pMimeAttr)nmMalloc(sizeof(MimeAttr));
 	    if (!attr)
 		{
-		mssError(1, "MIME", "Could not allocate a new attribute");
+		mssError(1, "MIME", "Failed to allocate attribute \"%s\".", attrName);
 		return NULL;
 		}
 	    memset(attr, 0, sizeof(MimeAttr));
@@ -426,7 +460,7 @@ libmime_CreateAttrParam(pMimeHeader this, char* attrName, char* paramName)
 	    attr->Name = nmSysStrdup(attrName);
 	    if (!attr->Name)
 		{
-		mssError(1, "MIME", "Could not allocate the name of attribute \"%s\".", attrName);
+		mssError(1, "MIME", "Failed to allocate the name of attribute \"%s\".", attrName);
 		nmFree(attr, sizeof(MimeAttr));
 		return NULL;
 		}
@@ -434,7 +468,7 @@ libmime_CreateAttrParam(pMimeHeader this, char* attrName, char* paramName)
 	    /** Add the Mime attribute to the attributes array. **/
 	    if (libmime_xhAdd(&this->Attrs, attrName, (char*)attr) == -1)
 		{
-		mssError(1, "MIME", "Attribute or parameter already exists.");
+		mssError(1, "MIME", "Attribute \"%s\" already exists.", attrName);
 		nmSysFree(attr->Name);
 		nmFree(attr, sizeof(MimeAttr));
 		return NULL;
@@ -450,7 +484,7 @@ libmime_CreateAttrParam(pMimeHeader this, char* attrName, char* paramName)
 	    attr = (pMimeAttr)libmime_xhLookup(&this->Attrs, attrName);
 	    if (!attr)
 		{
-		mssError(1, "MIME", "Could not find the given attribute (%s)", attrName);
+		mssError(1, "MIME", "Failed to find attribute \"%s\".", attrName);
 		return NULL;
 		}
 
@@ -458,7 +492,7 @@ libmime_CreateAttrParam(pMimeHeader this, char* attrName, char* paramName)
 	    param = (pMimeParam)nmMalloc(sizeof(MimeParam));
 	    if (!param)
 		{
-		mssError(1, "MIME", "Could not allocate a new parameter");
+		mssError(1, "MIME", "Failed to allocate parameter \"%s\" of \"%s\".", paramName, attrName);
 		return NULL;
 		}
 	    memset(param, 0, sizeof(MimeParam));
@@ -467,7 +501,7 @@ libmime_CreateAttrParam(pMimeHeader this, char* attrName, char* paramName)
 	    param->Name = nmSysStrdup(paramName);
 	    if (!param->Name)
 		{
-		mssError(1, "MIME", "Could not allocate the name of parameter \"%s\".", paramName);
+		mssError(1, "MIME", "Failed to allocate the name of parameter \"%s\".", paramName);
 		nmFree(param, sizeof(MimeParam));
 		return NULL;
 		}
@@ -481,13 +515,16 @@ libmime_CreateAttrParam(pMimeHeader this, char* attrName, char* paramName)
 	    /** Add the Mime parameter to the parameter hash. **/
 	    if (libmime_xhAdd(&attr->Params, paramName, (char*)param) == -1)
 		{
-		mssError(1, "MIME", "Parameter \"%s\" of \"%s\" already exists.", paramName, attrName);
+		mssError(1, "MIME",
+		    "Parameter \"%s\" of \"%s\" already exists.",
+		    paramName, attrName
+		);
 		nmSysFree(param->Name);
 		nmFree(param, sizeof(MimeParam));
 		return NULL;
 		}
 
-	    /** Return the pointer to the relevant ptod.**/
+	    /** Return the pointer to the relevant ptod. **/
 	    return &param->Ptod;
 	    }
 
@@ -505,11 +542,12 @@ libmime_GetPtodFromHeader(pMimeHeader this, char* attr, char* param)
     {
     pTObjData* pPtod = NULL;
 
-    pPtod = libmime_GetPtodPointer(this, attr, param);
-    if (!pPtod)
-	{
-	return NULL;
-	}
+	pPtod = libmime_GetPtodPointer(this, attr, param);
+	if (!pPtod)
+	    {
+	    return NULL;
+	    }
+
     return *pPtod;
     }
 
@@ -531,12 +569,13 @@ libmime_GetPtodPointer(pMimeHeader this, char* attr, char* param)
 	/** If param, search the XHashTable, otherwise return default. **/
 	if (param && strlen(param))
 	    {
-		if (!((pMimeAttr)ptr)->Params.nRows) return NULL;
-		/** Get the param value **/
-		ptr = (pMimeParam)libmime_xhLookup(&((pMimeAttr)ptr)->Params, param);
-		if (!ptr) return NULL;
+	    if (!((pMimeAttr)ptr)->Params.nRows) return NULL;
 
-		return &((pMimeParam)ptr)->Ptod;
+	    /** Get the param value **/
+	    ptr = (pMimeParam)libmime_xhLookup(&((pMimeAttr)ptr)->Params, param);
+	    if (!ptr) return NULL;
+
+	    return &((pMimeParam)ptr)->Ptod;
 	    }
 
     /** No param, so give the default **/
@@ -549,7 +588,7 @@ libmime_GetPtodPointer(pMimeHeader this, char* attr, char* param)
 int
 libmime_GetAttrParamNames(char* raw, char** attr, char** param)
     {
-	/** Separate the raw string on a separating dash. **/
+	/** Separate the raw string on a separating period. **/
 	*attr = raw;
 	*param = strchr(raw, '.');
 
@@ -640,7 +679,7 @@ libmime_GetStringArrayAttr(pMimeHeader this, char* attr, char* param, pStringVec
 	ptod = libmime_GetPtodFromHeader(this, attr, param);
 	if (!ptod) return -1;
 
-    *ret = ptod->Data.StringVec;
+	*ret = ptod->Data.StringVec;
 
     return 0;
     }
@@ -688,12 +727,12 @@ libmime_SetIntAttr(pMimeHeader this, char* attr, char* param, int data)
 	/** Get the old ptod. **/
 	ptod = libmime_GetPtodFromHeader(this, attr, param);
 
-	/** If our pointer to our other pointer is NULL or our pointer is NULL: create the attr/param. **/
+	/** If the attr/param does not exist, create it. **/
 	if (!ptod)
 	    {
 	    if (libmime_CreateIntAttr(this, attr, param, data))
 		{
-		mssError(0, "MIME", "Unable to create integer attribute");
+		mssError(0, "MIME", "Failed to create integer attribute \"%s\".", attr);
 		return -1;
 		}
 	    return 0;
@@ -713,34 +752,41 @@ int
 libmime_SetStringAttr(pMimeHeader this, char* attr, char* param, char* data, int flags)
     {
     pTObjData *pPtod = NULL;
+    pTObjData ptod = NULL;
+
+	/** Get the old ptod. **/
+	pPtod = libmime_GetPtodPointer(this, attr, param);
 
 	/** Use the new flags if we are passed specific values. **/
 	if (flags < 0)
 	    {
 	    /** Use flags from old ptod if we have it, otherwise assume 0 **/
-	    if (pPtod) flags = (*pPtod)->Flags;
+	    if (pPtod && *pPtod) flags = (*pPtod)->Flags;
 	    else flags = 0;
 	    }
-
-	/** Get the old ptod. **/
-	pPtod = libmime_GetPtodPointer(this, attr, param);
 
 	/** If our pointer to our other pointer is NULL or our pointer is NULL: create the attr/param. **/
 	if (!pPtod || !*pPtod)
 	    {
 	    if (libmime_CreateStringAttr(this, attr, param, data, flags))
 		{
-		mssError(0, "MIME", "Unable to create string attribute");
+		mssError(0, "MIME", "Failed to create string attribute \"%s\".", attr);
 		return -1;
 		}
 	    return 0;
 	    }
 
-	/** Free the old ptod. **/
-	ptodFree(*pPtod);
+	/** Make the new ptod, keeping the old value on failure. **/
+	ptod = ptodCreateString(data, flags);
+	if (!ptod)
+	    {
+	    mssError(0, "MIME", "Failed to set string attribute \"%s\".", attr);
+	    return -1;
+	    }
 
-	/** Make the new ptod. **/
-	*pPtod = ptodCreateString(data, flags);
+	/** Replace the old ptod. **/
+	ptodFree(*pPtod);
+	*pPtod = ptod;
 
     return 0;
     }
@@ -752,6 +798,7 @@ int
 libmime_SetAttr(pMimeHeader this, char* attr, char* param, void* data, int datatype)
     {
     pTObjData *pPtod = NULL;
+    pTObjData ptod = NULL;
 
 	/** Get the old ptod. **/
 	pPtod = libmime_GetPtodPointer(this, attr, param);
@@ -761,17 +808,23 @@ libmime_SetAttr(pMimeHeader this, char* attr, char* param, void* data, int datat
 	    {
 	    if (libmime_CreateAttr(this, attr, param, data, datatype))
 		{
-		mssError(0, "MIME", "Unable to create attribute");
+		mssError(0, "MIME", "Failed to create attribute \"%s\".", attr);
 		return -1;
 		}
 	    return 0;
 	    }
 
-	/** Free the old ptod. **/
-	ptodFree(*pPtod);
+	/** Make the new ptod, keeping the old value on failure. **/
+	ptod = ptodCreate(data, datatype);
+	if (!ptod)
+	    {
+	    mssError(0, "MIME", "Failed to set attribute \"%s\".", attr);
+	    return -1;
+	    }
 
-	/** Make the new ptod. **/
-	*pPtod = ptodCreate(data, datatype);
+	/** Replace the old ptod. **/
+	ptodFree(*pPtod);
+	*pPtod = ptod;
 
     return 0;
     }
@@ -784,7 +837,7 @@ libmime_AddStringArrayAttr(pMimeHeader this, char* attr, char* param, char* data
     {
     pTObjData ptod = NULL;
     pStringVec stringVec;
-    char** tempVec = NULL;
+    char** newVec = NULL;
     int i;
 
 	/** Get the old attribute/parameter ptod. **/
@@ -797,8 +850,8 @@ libmime_AddStringArrayAttr(pMimeHeader this, char* attr, char* param, char* data
 	    ptod = libmime_GetPtodFromHeader(this, attr, param);
 	    if (!ptod)
 		{
-		mssError(0, "MIME", "Failed to create the string array attribute");
-		return 0;
+		mssError(0, "MIME", "Failed to create string array attribute \"%s\".", attr);
+		return -1;
 		}
 	    }
 
@@ -806,29 +859,32 @@ libmime_AddStringArrayAttr(pMimeHeader this, char* attr, char* param, char* data
 	stringVec = ptod->Data.StringVec;
 
 	/** Allocate a new string array. **/
-	tempVec = (char**)nmMalloc(sizeof(char*)*(stringVec->nStrings+1));
-	if (!tempVec)
+	const size_t oldVecSize = stringVec->nStrings * sizeof(char*);
+	const size_t newVecSize = oldVecSize + (1 * sizeof(char*));
+	newVec = (char**)nmSysMalloc(newVecSize);
+	if (!newVec)
 	    {
 	    return -1;
 	    }
-	memset(tempVec, 0, sizeof(char*)*(stringVec->nStrings+1));
+	memset(newVec, 0, newVecSize);
 
 	/** Copy the previous contents to the new vector. **/
 	for (i = 0; i < stringVec->nStrings; i++)
 	    {
-	    tempVec[i] = stringVec->Strings[i];
+	    newVec[i] = stringVec->Strings[i];
 	    }
 
 	/** Append the new data to the string vector. **/
-	tempVec[i] = nmSysStrdup(data);
-	if (!tempVec[i])
+	newVec[i] = nmSysStrdup(data);
+	if (!newVec[i])
 	    {
+	    nmSysFree(newVec);
 	    return -1;
 	    }
 
 	/** Replace the old vector. **/
-	nmFree(stringVec->Strings, sizeof(char*)*stringVec->nStrings);
-	stringVec->Strings = tempVec;
+	if (stringVec->Strings != NULL) nmSysFree(stringVec->Strings);
+	stringVec->Strings = newVec;
 	stringVec->nStrings++;
 
     return 0;
@@ -842,21 +898,21 @@ libmime_AppendStringArrayAttr(pMimeHeader this, char* attr, char* param, pXArray
     {
     pTObjData ptod = NULL;
     pStringVec stringVec;
-    char** tempVec;
+    char** newVec;
     int i, j;
 
 	/** Get the old attribute/parameter ptod. **/
 	ptod = libmime_GetPtodFromHeader(this, attr, param);
 
-	/** If the attribute/parametr wasn't found, create it. **/
+	/** If the attribute/parameter wasn't found, create it. **/
 	if (!ptod)
 	    {
 	    libmime_CreateStringArrayAttr(this, attr, param);
 	    ptod = libmime_GetPtodFromHeader(this, attr, param);
 	    if (!ptod)
 		{
-		mssError(0, "MIME", "Failed to create the string array attribute");
-		return 0;
+		mssError(0, "MIME", "Failed to create string array attribute \"%s\".", attr);
+		return -1;
 		}
 	    }
 
@@ -864,32 +920,36 @@ libmime_AppendStringArrayAttr(pMimeHeader this, char* attr, char* param, pXArray
 	stringVec = ptod->Data.StringVec;
 
 	/** Allocate a new string vector. **/
-	tempVec = (char**)nmMalloc(sizeof(char*)*(stringVec->nStrings + dataList->nItems));
-	if (!tempVec)
+	const size_t oldVecSize = stringVec->nStrings * sizeof(char*);
+	const size_t newVecSize = oldVecSize + (dataList->nItems * sizeof(char*));
+	newVec = (char**)nmSysMalloc(newVecSize);
+	if (!newVec)
 	    {
 	    return -1;
 	    }
-	memset(tempVec, 0, sizeof(char*)*(stringVec->nStrings + dataList->nItems));
+	memset(newVec, 0, newVecSize);
 
 	/** Copy the old string vector to the new one. **/
-	for(i = 0; i < stringVec->nStrings; i++)
+	for (i = 0; i < stringVec->nStrings; i++)
 	    {
-	    tempVec[i] = stringVec->Strings[i];
+	    newVec[i] = stringVec->Strings[i];
 	    }
 
 	/** Append the contents of the XArray data list. **/
-	for(j = 0; j < dataList->nItems; j++)
+	for (j = 0; j < dataList->nItems; j++)
 	    {
-	    tempVec[i+j] = nmSysStrdup((char*)xaGetItem(dataList, j));
-	    if (!tempVec[i+j])
+	    newVec[i+j] = nmSysStrdup((char*)xaGetItem(dataList, j));
+	    if (!newVec[i+j])
 		{
+		while (j-- > 0) nmSysFree(newVec[i+j]);
+		nmSysFree(newVec);
 		return -1;
 		}
 	    }
 
 	/** Replace the old string vector with the new one. **/
-	nmFree(stringVec->Strings, sizeof(char*)*stringVec->nStrings);
-	stringVec->Strings = tempVec;
+	if (stringVec->Strings != NULL) nmSysFree(stringVec->Strings);
+	stringVec->Strings = newVec;
 	stringVec->nStrings += dataList->nItems;
 
     return 0;
@@ -907,15 +967,15 @@ libmime_AddArrayAttr(pMimeHeader this, char* attr, char* param, void* data)
 	/** Get the old attribute/parameter ptod. **/
 	ptod = libmime_GetPtodFromHeader(this, attr, param);
 
-	/** If the attribute/parametr wasn't found, create it. **/
+	/** If the attribute/parameter wasn't found, create it. **/
 	if (!ptod)
 	    {
-	    libmime_CreateStringArrayAttr(this, attr, param);
+	    libmime_CreateArrayAttr(this, attr, param);
 	    ptod = libmime_GetPtodFromHeader(this, attr, param);
 	    if (!ptod)
 		{
-		mssError(0, "MIME", "Failed to create the array attribute");
-		return 0;
+		mssError(0, "MIME", "Failed to create array attribute \"%s\".", attr);
+		return -1;
 		}
 	    }
 
@@ -941,15 +1001,15 @@ libmime_AppendArrayAttr(pMimeHeader this, char* attr, char* param, pXArray dataL
 	/** Get the old attribute/parameter ptod. **/
 	ptod = libmime_GetPtodFromHeader(this, attr, param);
 
-	/** If the attribute/parametr wasn't found, create it. **/
+	/** If the attribute/parameter wasn't found, create it. **/
 	if (!ptod)
 	    {
 	    libmime_CreateArrayAttr(this, attr, param);
 	    ptod = libmime_GetPtodFromHeader(this, attr, param);
 	    if (!ptod)
 		{
-		mssError(0, "MIME", "Failed to create the array attribute");
-		return 0;
+		mssError(0, "MIME", "Failed to create array attribute \"%s\".", attr);
+		return -1;
 		}
 	    }
 
@@ -1017,9 +1077,9 @@ libmime_ClearParam(char* param_c, void* arg)
  *** attribute/parameter ptod.
  *** NOTE: This function assumes a few things about how attributes are
  *** allocated:
- ***     - StingVec attributes contain arrays of nmSysStrdup/nmSysMalloc
+ ***     - StringVec attributes contain arrays of nmSysStrdup/nmSysMalloc
  ***       strings which should be freed.
- ***     - Array type attributes contain an XArray of pEmailAttr stucts
+ ***     - Array type attributes contain an XArray of pEmailAddr structs
  ***       which should be freed.
  ***/
 int
@@ -1047,7 +1107,7 @@ libmime_ClearSpecials(pTObjData ptod)
 		    }
 
 		/** Deallocate the StringVec string array and the StringVec. **/
-		nmFree(stringVec->Strings, sizeof(char*)*stringVec->nStrings);
+		if (stringVec->Strings != NULL) nmSysFree(stringVec->Strings);
 		nmFree(stringVec, sizeof(StringVec));
 		ptod->Data.StringVec = NULL;
 		}
