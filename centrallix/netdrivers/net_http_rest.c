@@ -223,6 +223,7 @@ nht_i_RestWriteAttr(pNhtConn conn, pObject obj, char* attrname, nhtResAttrs_t re
     int err;
     pObjPresentationHints hints;
     XString hints_str;
+    int err_mark;
 
 	/** Get data type of the attribute **/
 	data_type = objGetAttrType(obj, attrname);
@@ -237,10 +238,13 @@ nht_i_RestWriteAttr(pNhtConn conn, pObject obj, char* attrname, nhtResAttrs_t re
 	nht_i_QPrintfConn(conn, 0, "\"%STR&JSONSTR\":", attrname);
 
 	/** Attribute format **/
+	err_mark = mssErrorMark();
 	if (res_attrs == ResAttrsBasic)
 	    {
 	    /** Basic form **/
 	    err = nht_i_RestWriteAttrValue(conn, obj, attrname, data_type);
+	    if (err < 0)
+		mssClearErrorsTo(err_mark); /* Fallback: Send a null value. */
 	    }
 	else
 	    {
@@ -249,7 +253,10 @@ nht_i_RestWriteAttr(pNhtConn conn, pObject obj, char* attrname, nhtResAttrs_t re
 	    err = nht_i_RestWriteAttrValue(conn, obj, attrname, data_type);
 	    nht_i_QPrintfConn(conn, 0, ", \"t\":\"%STR&JSONSTR\"", obj_type_names[data_type]);
 	    if (err < 0)
+		{
 		nht_i_WriteConn(conn, ", \"e\":\"error\"", -1, 0);
+		mssClearErrorsTo(err_mark); /* Fallback: Send a null value marked as an error. */
+		}
 	    hints = objPresentationHints(obj, attrname);
 	    if (hints)
 		{
@@ -380,6 +387,7 @@ nht_i_RestGetCollection(pNhtConn conn, pObject obj, nhtResType_t res_type, nhtRe
     char* path;
     char pathbuf[OBJSYS_MAX_PATH];
     pXString criteria = NULL;
+    int err_mark;
 
 	/** We open our list with just a { **/
 	nht_i_WriteConn(conn, "{\r\n", -1, 0);
@@ -412,8 +420,12 @@ nht_i_RestGetCollection(pNhtConn conn, pObject obj, nhtResType_t res_type, nhtRe
 		     ** settings are set to provide logical defaults for doing
 		     ** this.
 		     **/
+		    err_mark = mssErrorMark();
 		    if (objGetAttrValue(subobj, "inner_type", DATA_T_STRING, POD(&objtype)) != 0)
+			{
+			mssClearErrorsTo(err_mark); /* Fallback: Use system/void as the type. */
 			objtype = "system/void";
+			}
 		    if (levels <= 1)
 			{
 			nht_i_RestGetElement(conn, subobj, res_format, res_attrs, objtype);
@@ -494,12 +506,17 @@ nht_i_RestGet(pNhtConn conn, pStruct url_inf, pObject obj)
     pObjectInfo info;
     int can_have_content = 1;
     int res_levels = 1;
+    int err_mark;
 
 	/** Get the MIME type of the object **/
+	err_mark = mssErrorMark();
 	if (objGetAttrValue(obj, "inner_type", DATA_T_STRING, POD(&ptr)) == 0)
 	    strtcpy(mime_type, ptr, sizeof(mime_type));
 	else
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Use system/void as the type. */
 	    strcpy(mime_type, "system/void");
+	    }
 
 	/** Can the object have content? **/
 	if ((info = objInfo(obj)) != NULL)
@@ -645,6 +662,7 @@ nht_i_RestSetOneAttr(pObject obj, char* attrname, struct json_object* j_attr_obj
     DateTime dt;
     MoneyType m;
     ObjData od;
+    int err_mark;
 
 	/** Type of json element? **/
 	if (json_object_is_type(j_attr_obj, json_type_int))
@@ -664,9 +682,13 @@ nht_i_RestSetOneAttr(pObject obj, char* attrname, struct json_object* j_attr_obj
 	    }
 	else if (json_object_is_type(j_attr_obj, json_type_null))
 	    {
+	    err_mark = mssErrorMark();
 	    t = objGetAttrType(obj, attrname);
 	    if (t <= 0)
+		{
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this attribute. */
 		return 0;
+		}
 	    rval = objSetAttrValue(obj, attrname, t, NULL);
 	    }
 	else if (json_object_is_type(j_attr_obj, json_type_object))

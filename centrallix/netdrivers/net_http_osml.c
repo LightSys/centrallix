@@ -4,7 +4,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -180,6 +180,7 @@ nht_i_WriteOneAttr(pObject obj, pNhtConn conn, handle_t tgt, char* attrname)
     int type,rval;
     XString xs, hints;
     pObjPresentationHints ph;
+    int err_mark;
     static char* coltypenames[] = {"unknown","integer","string","double","datetime","intvec","stringvec","money",""};
 
 	/** Get type **/
@@ -193,7 +194,10 @@ nht_i_WriteOneAttr(pObject obj, pNhtConn conn, handle_t tgt, char* attrname)
 	objFreeHints(ph);
 
 	/** Get value **/
+	err_mark = mssErrorMark();
 	rval = objGetAttrValue(obj,attrname,type,&od);
+	if (rval < 0)
+	    mssClearErrorsTo(err_mark); /* Fallback: Send the attribute with error status. */
 	if (rval != 0) 
 	    dptr = "";
 	else if (type == DATA_T_INTEGER || type == DATA_T_DOUBLE) 
@@ -470,6 +474,7 @@ nht_i_OSML(pNhtConn conn, pObject target_obj, char* request, pStruct req_inf, pN
     XArray tail_buffer;
     int n_skipped;
     int ws;
+    int err_mark;
     
     handle_t session_handle;
     handle_t query_handle;
@@ -1054,9 +1059,11 @@ nht_i_OSML(pNhtConn conn, pObject target_obj, char* request, pStruct req_inf, pN
 				     ** from the client on the attr type, assume it is a string or an
 				     ** integer, and try to set it that way.
 				     **/
+				    err_mark = mssErrorMark();
 				    retval=objSetAttrValue(obj,subinf->Name,DATA_T_STRING,POD(&strval));
 				    if (retval < 0 && *strval && strspn(strval, "0123456789-") == strlen(strval) && strchr(strval+1, '-') == NULL)
 					{
+					mssClearErrorsTo(err_mark); /* Fallback: Retry as an integer. */
 					n = objDataToInteger(DATA_T_STRING, strval, NULL);
 					retval=objSetAttrValue(obj,subinf->Name,DATA_T_INTEGER,POD(&n));
 					}
@@ -1099,6 +1106,7 @@ nht_i_OSML(pNhtConn conn, pObject target_obj, char* request, pStruct req_inf, pN
 		    if (stAttrValue_ne(stLookup_ne(req_inf,"ls__reopen_sql"),&reopen_sql) == 0)
 			{
 			reopen_success = 0;
+			err_mark = mssErrorMark();
 			reopen_str = (pXString)nmMalloc(sizeof(XString));
 			if (reopen_str)
 			    {
@@ -1168,6 +1176,10 @@ nht_i_OSML(pNhtConn conn, pObject target_obj, char* request, pStruct req_inf, pN
 			    obj_handle = XHN_INVALID_HANDLE;
 			    objClose(obj);
 			    obj = NULL;
+			    }
+			else if (!reopen_success)
+			    {
+			    mssClearErrorsTo(err_mark); /* Fallback: Keep the original object. */
 			    }
 			}
 

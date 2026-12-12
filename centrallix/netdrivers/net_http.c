@@ -1827,6 +1827,7 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
     pNhtAppGroup group = NULL;
     char* kname;
     pXString err_xs;
+    int err_mark;
 
 	acceptencoding=(char*)mssGetParam("Accept-Encoding");
 
@@ -1934,8 +1935,10 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 			if (NHT.DirIndex[i])
 			    {
 			    snprintf(path,sizeof(path),"%s/%s",url_inf->StrVal,NHT.DirIndex[i]);
+			    err_mark = mssErrorMark();
 			    tmp_obj = objOpen(nsess->ObjSess, path, O_RDONLY | OBJ_O_AUTONAME, 0600, "text/html");
 			    if (tmp_obj) break;
+			    mssClearErrorsTo(err_mark); /* Fallback: Try the next index file. */
 			    }
 			}
 		    if (tmp_obj)
@@ -1968,6 +1971,7 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 	    }*/
 
 	/** Check object's modification time **/
+	err_mark = mssErrorMark();
 	if (target_obj && objGetAttrValue(target_obj, "last_modification", DATA_T_DATETIME, POD(&dt)) == 0)
 	    {
 	    memcpy(&dtval, dt, sizeof(DateTime));
@@ -1975,6 +1979,7 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 	    }
 	else
 	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Omit the Last-Modified header. */
 	    dt = NULL;
 	    }
 
@@ -2042,12 +2047,17 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 	    }
 
 	/** Add content-disposition header with filename **/
+	err_mark = mssErrorMark();
 	if (target_obj && objGetAttrValue(target_obj, "cx__download_as", DATA_T_STRING, POD(&name)) == 0)
 	    {
 	    find_inf2 = stLookup_ne(url_inf,"cx__forcedownload");
 	    if (!strpbrk(name, "\r\n\t"))
 		nht_i_AddResponseHeaderQPrintf(conn, "Content-Disposition", "%STR&SYM; filename=%STR&DQUOT", 
 			(find_inf2 && find_inf2->StrVal && *(find_inf2->StrVal))?"attachment":"inline", name);
+	    }
+	else
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Omit the Content-Disposition header. */
 	    }
 
 	/** Add last modified information if we can. **/
@@ -2226,6 +2236,7 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 		    //|| nht_i_Parse_and_Cache_an_App(target_obj, url_inf, &wgtr_params, nsess, &tree) < 0
 		    //|| nht_i_Verify_and_Position_and_Render_an_App(conn->ConnFD, nsess, &wgtr_params, "DHTML", tree) < 0)
 		nht_i_WriteConn(conn, "", 0, 0);
+		err_mark = mssErrorMark();
 		if (nhtRenderApp(conn, target_obj->Session, target_obj, url_inf, &wgtr_params, "DHTML", nsess) < 0)
 		    {
 		    mssError(0, "HTTP", "Unable to render application %s of type %s", url_inf->StrVal, ptr);
@@ -2236,6 +2247,7 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 			nht_i_QPrintfConn(conn, 0, "<h1>An error occurred while constructing the application:</h1><pre>%STR&HTE\r\n</pre>", xsString(err_xs));
 			xsFree(err_xs);
 			}
+		    mssClearErrorsTo(err_mark); /* Fallback: Show the error page to the client. */
 		    objClose(target_obj);
 		    if (tptr) nmSysFree(tptr);
 		    if (lptr) nmSysFree(lptr);
@@ -2269,10 +2281,12 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 		nht_i_WriteResponse(conn, 200, "OK", NULL);
 
 		/** call the html-related interface translating function **/
+		err_mark = mssErrorMark();
 		if (ifcToHtml(conn->ConnFD, nsess->ObjSess, url_inf->StrVal) < 0)
 		    {
 		    mssError(0, "NHT", "Error sending Interface info for '%s' to client", url_inf->StrVal);
 		    nht_i_QPrintfConn(conn, 0, "<A TARGET=\"ERR\" HREF=\"%STR&HTE\"></A>", url_inf->StrVal);
+		    mssClearErrorsTo(err_mark); /* Fallback: Send the ERR anchor to the client. */
 		    }
 		else
 		    {
@@ -2319,6 +2333,7 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 		if (bufptr)
 		    {
 		    if (convert_text) nht_i_WriteConn(conn, "<HTML><PRE>",11,0);
+		    err_mark = mssErrorMark();
 		    while((cnt=objRead(target_obj,bufptr,4096,0,0)) > 0)
 			{
 			nht_i_WriteConn(conn,bufptr,cnt,0);
@@ -2328,6 +2343,7 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 			{
 			mssError(0,"NHT","Incomplete read of object's content");
 			nht_i_GenerateError(nsess);
+			mssClearErrorsTo(err_mark); /* Fallback: Queue the error for the client. */
 			}
 		    nmFree(bufptr, 4096);
 		    }
@@ -2406,6 +2422,7 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 		send_info = 1;
 	    if (stAttrValue_ne(stLookup_ne(url_inf,"ls__orderdesc"),&ptr) >= 0 && !strcmp(ptr,"1"))
 		order_desc = 1;
+	    err_mark = mssErrorMark();
 	    if (order_desc)
 		query = objOpenQuery(target_obj,"",":name desc",NULL,NULL,0);
 	    else
@@ -2446,6 +2463,7 @@ nht_i_GET(pNhtConn conn, pStruct url_inf, char* if_modified_since)
 	    else
 	        {
 		nht_i_GenerateError(nsess);
+		mssClearErrorsTo(err_mark); /* Fallback: Queue the error for the client. */
 		}
 	    }
 
@@ -2771,6 +2789,7 @@ nht_i_PUT(pNhtConn conn, pStruct url_inf, int size, char* content_buf)
     pNhtApp app = NULL;
     pNhtAppGroup group = NULL;
     int already_exist=0;
+    int err_mark;
 
 	/** Validate akey and make sure app and group id's match as well.  AKey
 	 ** must be supplied with all PUT requests.
@@ -2787,11 +2806,16 @@ nht_i_PUT(pNhtConn conn, pStruct url_inf, int size, char* content_buf)
 	    conn->App = nht_i_LinkApp(app);
 
     	/** See if the object already exists. **/
+	err_mark = mssErrorMark();
 	target_obj = objOpen(nsess->ObjSess, url_inf->StrVal, O_RDONLY, 0600, "text/html");
 	if (target_obj)
 	    {
 	    objClose(target_obj);
 	    already_exist = 1;
+	    }
+	else
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Create a new object. */
 	    }
 
 	/** Ok, open the object here. **/
@@ -2885,6 +2909,7 @@ nht_i_COPY(pNhtConn conn, pStruct url_inf, char* dest)
     pStruct copymode_inf;
     char* copymode = NULL;
     char* copytype = NULL;
+    int err_mark;
 
 	/** What copy mode are we using? **/
 	copymode_inf = stLookup_ne(url_inf, "cx__copymode");
@@ -2913,6 +2938,7 @@ nht_i_COPY(pNhtConn conn, pStruct url_inf, char* dest)
 	nht_i_CkParams(url_inf, source_obj);
 
 	/** Try to open the new object without O_CREAT to see if it exists... **/
+	err_mark = mssErrorMark();
 	target_obj = objOpen(nsess->ObjSess, dest, O_WRONLY | O_TRUNC, 0600, "text/html");
 	if (target_obj)
 	    {
@@ -2920,6 +2946,7 @@ nht_i_COPY(pNhtConn conn, pStruct url_inf, char* dest)
 	    }
 	else
 	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Create the target object. */
 	    already_exists = 0;
 	    target_obj = objOpen(nsess->ObjSess, dest, O_WRONLY | O_TRUNC | O_CREAT, 0600, "text/html");
 	    if (!target_obj)
@@ -2943,7 +2970,12 @@ nht_i_COPY(pNhtConn conn, pStruct url_inf, char* dest)
 	    }
 
 	/** Get the size of the original object, if possible **/
-	if (objGetAttrValue(source_obj,"size",DATA_T_INTEGER,POD(&size)) != 0) size = -1;
+	err_mark = mssErrorMark();
+	if (objGetAttrValue(source_obj,"size",DATA_T_INTEGER,POD(&size)) != 0)
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Copy without a known size. */
+	    size = -1;
+	    }
 
 	/** Set the size of the new document... **/
 	if (size >= 0) objSetAttrValue(target_obj, "size", DATA_T_INTEGER,POD(&size));
@@ -3256,6 +3288,7 @@ nhtInitialize()
     char* strval;
     int i;
     int t;
+    int err_mark;
 
     	/** Initialize the random number generator. **/
 	srand48(time(NULL));
@@ -3263,6 +3296,7 @@ nhtInitialize()
 	memset(&NHT, 0, sizeof(NHT));
 
 	/** Set up header nonce **/
+	err_mark = mssErrorMark();
 	NHT.NonceData = cxssKeystreamNew(NULL, 0);
 	if (!NHT.NonceData)
 	    {
@@ -3274,7 +3308,7 @@ nhtInitialize()
 	    else
 		{
 		mssWarn("NHT", "Could not initialize nonce/hash keystream; X-Nonce headers will not be emitted.");
-		mssClearError();
+		mssClearErrorsTo(err_mark); /* Fallback: Omit X-Nonce headers. */
 		}
 	    }
 
