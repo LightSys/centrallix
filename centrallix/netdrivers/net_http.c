@@ -1230,401 +1230,468 @@ nht_i_Logout(pNhtConn conn, pNhtAppGroup group, pNhtApp app, int do_all)
     }
 
 
-/*** nht_i_ParsePostPayload - parses the payload of a post request.
- *** The request includes one or more files.  This function needs to be
- *** called once for each file recieved and -not- per request.  Payload
- *** contains relevant info about the given file and a pointer to the file on disk.
- *** Returns the payload struct.
+/*** nht_i_ReadBody - reads up to maxlen bytes of the request body, never
+ *** reading past its end.  Remaining is the number of body bytes not yet
+ *** read, or -1 if the body length is unknown, and is updated.  Returns the
+ *** number of bytes read, 0 at the end of the body, or -1 on error.
+ ***/
+int
+nht_i_ReadBody(pNhtConn conn, int* remaining, char* buf, int maxlen)
+    {
+    int rcnt;
+
+	if (*remaining == 0)
+	    return 0;
+	if (*remaining > 0 && maxlen > *remaining)
+	    maxlen = *remaining;
+	rcnt = fdRead(conn->ConnFD, buf, maxlen, 0, 0);
+	if (rcnt > 0 && *remaining > 0)
+	    *remaining -= rcnt;
+
+    return rcnt;
+    }
+
+
+/*** nht_i_UnreadBody - puts len bytes of the request body back, to be
+ *** returned by the next nht_i_ReadBody(), and adds them back to remaining.
+ ***/
+void
+nht_i_UnreadBody(pNhtConn conn, int* remaining, char* buf, int len)
+    {
+	if (len <= 0)
+	    return;
+	fdUnRead(conn->ConnFD, buf, len, 0, 0);
+	if (*remaining >= 0)
+	    *remaining += len;
+
+    return;
+    }
+
+
+/*** nht_i_NextLine - reads the next line of the request body into token,
+ *** waiting for more data until the whole line has arrived.  Reads stop at
+ *** the end of the body, which also ends the last line.  The CRLF or LF
+ *** line ending is consumed but not copied.  Remaining is the body byte
+ *** count, as for nht_i_ReadBody().  Size is the size of token, which is
+ *** always null terminated.  Returns the length of the line (0 for an empty
+ *** line), or -1 at end of body, on a network error, or if the line does
+ *** not fit in token.
+ ***/
+int
+nht_i_NextLine(char* token, pNhtConn conn, int* remaining, int size)
+    {
+    char buffer[2048];
+    char* nl = NULL;
+    int length = 0;
+    int rcnt;
+    int end, consumed;
+
+	token[0] = '\0';
+
+	/** Read until a line ending arrives, the buffer fills, or the stream ends **/
+	while(1)
+	    {
+	    rcnt = nht_i_ReadBody(conn, remaining, buffer + length, sizeof(buffer) - length);
+	    if (rcnt < 0)
+		{
+		mssErrorErrno(1,"NHT","Interrupted network connection during upload");
+		return -1;
+		}
+	    if (rcnt == 0)
+		break;
+	    nl = memchr(buffer + length, '\n', rcnt);
+	    length += rcnt;
+	    if (nl || length == sizeof(buffer))
+		break;
+	    }
+
+	/** End of body with no data **/
+	if (length == 0)
+	    return -1;
+
+	/** Find the end of the line's text and of its line ending **/
+	if (nl)
+	    {
+	    end = nl - buffer;
+	    consumed = end + 1;
+	    if (end > 0 && buffer[end-1] == '\r')
+		end--;
+	    }
+	else if (length == sizeof(buffer))
+	    {
+	    mssError(1,"NHT","Line too long in file upload POST request");
+	    return -1;
+	    }
+	else
+	    {
+	    end = length;
+	    consumed = length;
+	    }
+
+	/** Put back anything after this line **/
+	nht_i_UnreadBody(conn, remaining, buffer + consumed, length - consumed);
+
+	if (end >= size)
+	    {
+	    mssError(1,"NHT","Line too long in file upload POST request");
+	    return -1;
+	    }
+	memcpy(token, buffer, end);
+	token[end] = '\0';
+
+    return end;
+    }
+
+
+/*** nht_i_ParseDisposition - gets the filename and extension of an uploaded
+ *** file from the value of its part's Content-Disposition header, and checks
+ *** the extension against the allowed list.  Returns 0 on success or -1 on
+ *** error.
+ ***/
+int
+nht_i_ParseDisposition(pNhtPostPayload payload, char* value)
+    {
+    char* ptr;
+    int i, extStart;
+    int allowed;
+
+	/** Find the filename property and copy it to payload **/
+	ptr = strstr(value, "filename");
+	if (ptr == NULL)
+	    {
+	    mssError(1,"NHT","Malformed file upload POST request received - no filename specified");
+	    return -1;
+	    }
+	ptr = strchr(ptr, '\"');
+	if (ptr == NULL)
+	    {
+	    mssError(1,"NHT","Malformed file upload POST request received - start of filename not found");
+	    return -1;
+	    }
+	ptr++;
+
+	extStart = -1;
+	for(i=0; ptr[i] != '\"' && ptr[i] != '\0'; i++)
+	    {
+	    if (i >= sizeof(payload->filename) - 1)
+		{
+		mssError(1,"NHT","Invalid filename in file upload POST request");
+		return -1;
+		}
+	    if (ptr[i] == '.') extStart = i;
+	    payload->filename[i] = ptr[i];
+	    }
+	payload->filename[i] = '\0';
+
+	/** Copy the extension to payload **/
+	if (extStart >= 0)
+	    {
+	    ptr = payload->filename + extStart;
+	    for(i=0; ptr[i] != '\0'; i++)
+		{
+		if (i >= sizeof(payload->extension) - 1)
+		    {
+		    mssError(1,"NHT","Invalid filename in file upload POST request");
+		    return -1;
+		    }
+		payload->extension[i] = ptr[i];
+		}
+	    payload->extension[i] = '\0';
+
+	    /** Validate that this extension is allowed **/
+	    allowed = 0;
+	    for(i=0; i<NHT.AllowedUploadExts.nItems; i++)
+		{
+		if (!strcasecmp(payload->extension+1, NHT.AllowedUploadExts.Items[i]))
+		    {
+		    allowed = 1;
+		    break;
+		    }
+		}
+	    if (!allowed)
+		{
+		mssError(1,"NHT","Uploaded file extension '%s' not allowed on this server", payload->extension+1);
+		return -1;
+		}
+	    }
+
+    return 0;
+    }
+
+
+/*** nht_i_ParseContentType - copies the MIME type of an uploaded file from
+ *** the value of its part's Content-Type header.  Returns 0 on success or -1
+ *** on error.
+ ***/
+int
+nht_i_ParseContentType(pNhtPostPayload payload, char* value)
+    {
+    int i;
+
+	while (*value == ' ' || *value == '\t')
+	    value++;
+	for(i=0; value[i] != '\0'; i++)
+	    {
+	    if (i >= sizeof(payload->mime_type) - 1)
+		{
+		mssError(1,"NHT","Invalid MIME type in file upload POST request");
+		return -1;
+		}
+	    payload->mime_type[i] = value[i];
+	    }
+	while (i > 0 && (payload->mime_type[i-1] == ' ' || payload->mime_type[i-1] == '\t'))
+	    i--;
+	payload->mime_type[i] = '\0';
+	if (i == 0)
+	    {
+	    mssError(1,"NHT","Malformed file upload POST request received - bad content-type");
+	    return -1;
+	    }
+
+    return 0;
+    }
+
+
+/*** nht_i_ParsePostPayload - parses one part of a multipart/form-data POST
+ *** request: its delimiter line, its headers, and its data, which is stored
+ *** in a temporary file.  Call it once per uploaded file until the status
+ *** in the returned payload is not 0.  Status is 0 when a file was stored,
+ *** 1 at the end of the upload (the closing delimiter or the end of the
+ *** body), and -1 on error.  Remaining is the number of body bytes not yet
+ *** read, or -1 if unknown, shared by all calls for one request.
  ***/
 pNhtPostPayload
-nht_i_ParsePostPayload(pNhtConn conn)
+nht_i_ParsePostPayload(pNhtConn conn, int* remaining)
     {
     char hex_chars[] = "0123456789abcdef";
     char token[512];
+    char delim[sizeof(conn->RequestBoundary) + 4];
     char name[48];
     char *ptr, *half;
-    int length, start;
-    int fd, i, extStart;
-    pFile file;
+    int length, delim_len;
+    int fd, i;
+    int is_closing;
+    int have_disposition = 0;
+    int have_type = 0;
+    int created = 0;
+    pFile file = NULL;
     char buffer[2048];
     int offset = 1024;
     int rcnt;
-    int allowed;
     int rval;
     pNhtPostPayload payload = (pNhtPostPayload) nmMalloc(sizeof *payload);
     pContentType ct;
     char* apparent_type;
 
-    memset(payload, 0, sizeof(*payload));
-    
-    /* Remove the boundary line and test to see if the stream is empty */
-    length = nht_i_NextLine(token, conn, sizeof token);
-    if(length <= 0)
-	{
-	payload->status = 1;
-	return payload; /* Signals end of stream */
-	}
-    if(strncmp(token, "--", 2) != 0 || strncmp(token + 2, conn->RequestBoundary, strlen(conn->RequestBoundary)) != 0) //Verifying data is formatted the way I hope it is :p
-	{
-	payload->status = -1;
-	mssError(1,"NHT","Malformed file upload POST request received - MIME boundary not detected");
-	return payload; //Error
-	}
-	
-    length = nht_i_NextLine(token, conn, sizeof token);
-    if(length <= 0)
-	{
-	payload->status = -1;
-	mssError(0,"NHT","Malformed file upload POST request received - no content following boundary");
-	return payload; //Error
-	}
-	
-    /* find the filename property and copy it to payload */
-    ptr = strstr(token, "filename");
-    if(ptr == NULL)
-	{
-	mssError(1,"NHT","Malformed file upload POST request received - no filename specified");
-	payload->status = -1;
-	return payload; //Error
-	}
-    ptr = strchr(ptr, '\"');
-    if(ptr == NULL)
-	{
-	mssError(1,"NHT","Malformed file upload POST request received - start of filename not found");
-	payload->status = -1;
-	return payload; //Error
-	}
-    ptr++;
-    
-    extStart = -1;
-    for(i=0; ptr[i] != '\"' && ptr[i] != '\0'; i++)
-	{
-	if (i >= sizeof(payload->filename) - 1)
-	    {
-	    mssError(1,"NHT","Invalid filename in file upload POST request");
-	    payload->status = -1;
-	    return payload; //Error
-	    }
-	if(ptr[i] == '.') extStart = i; //Also find the file extension
-	payload->filename[i] = ptr[i];
-	}
-    payload->filename[i] = '\0';
-    
-    /* Copy the extension to payload */
-    if (extStart >= 0)
-	{
-	ptr = payload->filename + extStart;
-	for(i=0; ptr[i] != '\0'; i++)
-	    {
-	    if (i >= sizeof(payload->extension) - 1)
-		{
-		mssError(1,"NHT","Invalid filename in file upload POST request");
-		payload->status = -1;
-		return payload; //Error
-		}
-	    payload->extension[i] = ptr[i];
-	    }
-	payload->extension[i] = '\0';
+	memset(payload, 0, sizeof(*payload));
 
-	/** Validate that this extension is allowed **/
-	allowed = 0;
-	for(i=0; i<NHT.AllowedUploadExts.nItems; i++)
+	/** The delimiter that precedes each part, including its CRLF **/
+	snprintf(delim, sizeof(delim), "\r\n--%s", conn->RequestBoundary);
+	delim_len = strlen(delim);
+
+	/** Read the delimiter line, skipping any empty lines before it **/
+	do  {
+	    length = nht_i_NextLine(token, conn, remaining, sizeof token);
+	    } while (length == 0);
+	if (length < 0)
 	    {
-	    if (!strcasecmp(payload->extension+1, NHT.AllowedUploadExts.Items[i]))
+	    payload->status = 1;
+	    return payload; /* Signals end of stream */
+	    }
+	if (strncmp(token, delim + 2, delim_len - 2) != 0)
+	    {
+	    mssError(1,"NHT","Malformed file upload POST request received - MIME boundary not detected");
+	    goto error;
+	    }
+	ptr = token + delim_len - 2;
+	is_closing = (strncmp(ptr, "--", 2) == 0);
+	if (is_closing)
+	    ptr += 2;
+	while (*ptr == ' ' || *ptr == '\t')
+	    ptr++;
+	if (*ptr != '\0')
+	    {
+	    mssError(1,"NHT","Malformed file upload POST request received - MIME boundary not detected");
+	    goto error;
+	    }
+	if (is_closing)
+	    {
+	    payload->status = 1;
+	    return payload; /* Closing delimiter: end of the upload */
+	    }
+
+	/** Read the part's headers, up to the empty line before its data **/
+	while ((length = nht_i_NextLine(token, conn, remaining, sizeof token)) != 0)
+	    {
+	    if (length < 0)
 		{
-		allowed = 1;
+		mssError(0,"NHT","Malformed file upload POST request received - no content following boundary");
+		goto error;
+		}
+	    if (!strncasecmp(token, "Content-Disposition:", 20))
+		{
+		if (nht_i_ParseDisposition(payload, token + 20) < 0)
+		    goto error;
+		have_disposition = 1;
+		}
+	    else if (!strncasecmp(token, "Content-Type:", 13))
+		{
+		if (nht_i_ParseContentType(payload, token + 13) < 0)
+		    goto error;
+		have_type = 1;
+		}
+	    }
+	if (!have_disposition)
+	    {
+	    mssError(1,"NHT","Malformed file upload POST request received - no filename specified");
+	    goto error;
+	    }
+	if (!have_type)
+	    {
+	    mssError(1,"NHT","Malformed file upload POST request received - no content-type");
+	    goto error;
+	    }
+
+	/** some user agents use "binary/octet-stream" for some obtuse reason **/
+	if (!strcasecmp(payload->mime_type, "binary/octet-stream"))
+	    strtcpy(payload->mime_type, "application/octet-stream", sizeof(payload->mime_type));
+
+	/** Verify the mime type is valid -- check is that the type is or is
+	 ** a subtype of application/octet-stream (this basically makes sure we know
+	 ** about the file type).
+	 **/
+	rval = objIsRelatedType(payload->mime_type, "application/octet-stream");
+	if (rval == OBJSYS_NOT_RELATED)
+	    {
+	    mssError(1,"NHT","Disallowed file MIME type '%s' for upload POST request", payload->mime_type);
+	    goto error;
+	    }
+	if (rval < 0)
+	    strcpy(payload->mime_type,"application/octet-stream");
+
+	/** Generate a random name for the file. **/
+	while(1)
+	    {
+	    strtcpy(name, payload->filename, 33);
+	    if (strrchr(name, '.'))
+		*(strrchr(name, '.')) = '\0';
+	    for(i=0;i<strlen(name);i++)
+		{
+		if ((name[i] >= '0' && name[i] <= '9') || (name[i] >= 'a' && name[i] <= 'z') || (name[i] >= 'A' && name[i] <= 'Z') || name[i] == '_' || name[i] == '+' || name[i] == '-')
+		    continue;
+		name[i] = '_';
+		}
+	    strtcat(name, "-", 34);
+	    ptr = strchr(name, '\0');
+	    cxssGenerateKey((unsigned char*)ptr, 12);
+	    for(i=0; i<12; i++)
+		{
+		ptr[i] = hex_chars[ptr[i] & 0x0f];
+		}
+	    ptr[i] = '\0';
+
+	    /** Append the extension to the unique name and store it in payload **/
+	    if (strlen(name) + strlen(payload->extension) >= sizeof(payload->newname) - 1 || strlen(name) + strlen(payload->extension) + 9 >= sizeof(payload->full_new_path) - 1)
+		{
+		mssError(1,"NHT","Invalid filename in file upload POST request - could not generate temp file name");
+		goto error;
+		}
+	    snprintf(payload->newname, sizeof (payload->newname), "%s%s", name, payload->extension);
+	    strtcpy(payload->path, NHT.UploadTmpDir, sizeof(payload->path));
+	    snprintf(payload->full_new_path, sizeof (payload->full_new_path), "%s/%s", payload->path, payload->newname);
+
+	    /** Validate that the new file name matches the mime type **/
+	    ct = objTypeFromName(payload->full_new_path);
+	    if (ct)
+		apparent_type = ct->Name;
+	    else
+		apparent_type = "application/octet-stream";
+	    if (objIsRelatedType(apparent_type, payload->mime_type) == OBJSYS_NOT_RELATED)
+		{
+		mssError(1,"NHT","Unknown or mismatched file type and file extension for POST upload request");
+		goto error;
+		}
+
+	    /** Try to create the file.  It will fail if the file already exists. **/
+	    /** Actually creating the file prevents race conditions that can occur
+	     ** if we only checked for the file here. i.e. the file could otherwise
+	     ** be created between the time we check and the time we actually open
+	     ** the file.
+	     **/
+	    fd = open(payload->full_new_path, O_CREAT | O_RDWR | O_EXCL, 0660);
+	    if (fd>=0)
+		{
+		close(fd);
+		created = 1;
 		break;
 		}
 	    }
-	if (!allowed)
-	    {
-	    mssError(1,"NHT","Uploaded file extension '%s' not allowed on this server", payload->extension+1);
-	    payload->status = -1;
-	    return payload;
-	    }
-	}
-    
-    /* find the "ContentType" which seems to be the MIME type.  This may possibly be sorta useful sometime in the future.  Maybe... */
-    length = nht_i_NextLine(token, conn, sizeof token);
-    if(length <= 0)
-	{
-	payload->status = -1;
-	mssError(0,"NHT","Malformed file upload POST request received - no content-type line");
-	return payload; //Error
-	}
-    ptr = strstr(token, "Content-Type:");
-    if(!ptr)
-	{
-	payload->status = -1;
-	mssError(1,"NHT","Malformed file upload POST request received - no content-type");
-	return payload; //Error
-	}
-    ptr = strchr(ptr, ' ');
-    if(!ptr)
-	{
-	payload->status = -1;
-	mssError(1,"NHT","Malformed file upload POST request received - bad content-type");
-	return payload; //Error
-	}
-    ptr++;
-    
-    for(i=0; ptr[i] != '\r' && ptr[i] != '\n' && ptr[i] != '\0'; i++)
-	{
-	if (i >= sizeof(payload->mime_type) - 1)
-	    {
-	    mssError(1,"NHT","Invalid MIME type in file upload POST request");
-	    payload->status = -1;
-	    return payload; //Error
-	    }
-	payload->mime_type[i] = ptr[i];
-	}
-    payload->mime_type[i] = '\0';
 
-    length = nht_i_NextLine(token, conn, sizeof token);
-    if (strncasecmp(token, "Content-Length", 14) == 0)
-	{
+	/** Read in the data and store into a file. **/
+	file = fdOpen(payload->full_new_path, O_RDWR | O_CREAT | O_TRUNC, 0660);
+	if (!file)
+	    {
+	    mssErrorErrno(1,"CX","Unable to open output file '%s'",payload->full_new_path);
+	    goto error;
+	    }
+
+	/** Data transfer loop: copy data up to the next delimiter **/
+	half = buffer + offset;
 	length = 0;
-	start = 4;
-	}
-    else
-	{
-	start = 0;
-	}
-
-    /** some user agents use "binary/octet-stream" for some obtuse reason **/
-    if (!strcasecmp(payload->mime_type, "binary/octet-stream"))
-	strtcpy(payload->mime_type, "application/octet-stream", sizeof(payload->mime_type));
-
-    /** Verify the mime type is valid -- check is that the type is or is
-     ** a subtype of application/octet-stream (this basically makes sure we know
-     ** about the file type).
-     **/
-    rval = objIsRelatedType(payload->mime_type, "application/octet-stream");
-    if (rval == OBJSYS_NOT_RELATED)
-	{
-	mssError(1,"NHT","Disallowed file MIME type '%s' for upload POST request", payload->mime_type);
-	payload->status = -1;
-	return payload;
-	}
-    if (rval < 0)
-	strcpy(payload->mime_type,"application/octet-stream");
-
-    /* Generate a random name for the file. */
-    while(1)
-	{
-	strtcpy(name, payload->filename, 33);
-	if (strrchr(name, '.'))
-	    *(strrchr(name, '.')) = '\0';
-	for(i=0;i<strlen(name);i++)
+	while(1)
 	    {
-	    if ((name[i] >= '0' && name[i] <= '9') || (name[i] >= 'a' && name[i] <= 'z') || (name[i] >= 'A' && name[i] <= 'Z') || name[i] == '_' || name[i] == '+' || name[i] == '-')
-		continue;
-	    name[i] = '_';
-	    }
-	strtcat(name, "-", 34);
-	ptr = strchr(name, '\0');
-	cxssGenerateKey((unsigned char*)ptr, 12);
-	for(i=0; i<12; i++)
-	    {
-	    ptr[i] = hex_chars[ptr[i] & 0x0f];
-	    }
-	ptr[i] = '\0';
-	
-	/** Append the extension to the unique name and store it in payload **/
-	if (strlen(name) + strlen(payload->extension) >= sizeof(payload->newname) - 1 || strlen(name) + strlen(payload->extension) + 9 >= sizeof(payload->full_new_path) - 1)
-	    {
-	    mssError(1,"NHT","Invalid filename in file upload POST request - could not generate temp file name");
-	    payload->status = -1;
-	    return payload; //Error
-	    }
-	snprintf(payload->newname, sizeof (payload->newname), "%s%s", name, payload->extension);
-	strtcpy(payload->path, NHT.UploadTmpDir, sizeof(payload->path));
-	snprintf(payload->full_new_path, sizeof (payload->full_new_path), "%s/%s", payload->path, payload->newname);
-
-	/** Validate that the new file name matches the mime type **/
-	ct = objTypeFromName(payload->full_new_path);
-	if (ct)
-	    apparent_type = ct->Name;
-	else
-	    apparent_type = "application/octet-stream";
-	if (objIsRelatedType(apparent_type, payload->mime_type) == OBJSYS_NOT_RELATED)
-	    {
-	    mssError(1,"NHT","Unknown or mismatched file type and file extension for POST upload request");
-	    payload->status = -1;
-	    return payload;
-	    }
-
-	/* Try to create the file.  It will fail if the file already exists. */
-	/** Actually creating the file prevents race conditions that can occur
-	 ** if we only checked for the file here. i.e. the file could otherwise
-	 ** be created between the time we check and the time we actually open
-	 ** the file.
-	 **/
-	fd = open(payload->full_new_path, O_CREAT | O_RDWR | O_EXCL, 0660);
-	if (fd>=0)
-	    {
-	    close(fd);
-	    //printf("Created new file named %s.\n", payload->full_new_path);
-	    break;
-	    }
-	else
-	    {
-	    //printf("File %s already exists.  Creating new name.\n", payload->full_new_path);
-	    }
-	}
-	
-    /* Read in the data and store into a file. */
-    file = fdOpen(payload->full_new_path, O_RDWR | O_CREAT | O_TRUNC, 0660);
-    if(!file)
-	{
-	mssErrorErrno(1,"CX","Unable to open output file '%s'",payload->full_new_path);
-	payload->status = -1;
-	return payload; //Error
-	}
-
-    /** Data transfer loop **/
-    if (length)
-	fdWrite(file, token, length, 0, 0);
-    length = fdRead(conn->ConnFD, buffer, sizeof buffer, 0, 0);
-    half = buffer + offset;
-    while(length > 0)
-	{
-	ptr = memstr(buffer, conn->RequestBoundary, length);
-	if(!ptr)
-	    {
-	    if(length < sizeof buffer)
+	    ptr = memstr(buffer, delim, length);
+	    if (ptr)
 		{
-		rcnt = fdRead(conn->ConnFD, buffer + length, sizeof buffer - length, 0, 0);
-		if (rcnt < 0)
-		    {
-		    mssErrorErrno(1,"NHT","Interrupted upload to file '%s'",payload->full_new_path);
-		    payload->status = -1;
-		    return payload; //Error
-		    }
-		else if (rcnt == 0)
-		    {
-		    mssError(1,"NHT","Short upload to file '%s'",payload->full_new_path);
-		    payload->status = -1;
-		    return payload; //Error
-		    }
-		length += rcnt;
-		}
-	    else
-		{
-		if (fdWrite(file, buffer+start, offset-start, 0, 0) < 0)
+		if (fdWrite(file, buffer, ptr - buffer, 0, 0) < 0)
 		    {
 		    mssErrorErrno(1,"NHT","Error writing to uploaded file '%s'",payload->full_new_path);
-		    payload->status = -1;
-		    return payload; //Error
+		    goto error;
+		    }
+
+		/** Unread from the delimiter line itself, after its CRLF **/
+		ptr += 2;
+		nht_i_UnreadBody(conn, remaining, ptr, length - (ptr - buffer));
+		break;
+		}
+
+	    /** Buffer full: write the first half, keeping any partial delimiter **/
+	    if (length == sizeof(buffer))
+		{
+		if (fdWrite(file, buffer, offset, 0, 0) < 0)
+		    {
+		    mssErrorErrno(1,"NHT","Error writing to uploaded file '%s'",payload->full_new_path);
+		    goto error;
 		    }
 		memmove(buffer, half, offset);
-		memset(half, 0, offset);
-		rcnt = fdRead(conn->ConnFD, half, offset, 0, 0);
-		if (rcnt < 0)
-		    {
-		    mssErrorErrno(1,"NHT","Interrupted upload to file '%s'",payload->full_new_path);
-		    payload->status = -1;
-		    return payload; //Error
-		    }
-		else if (rcnt == 0)
-		    {
-		    mssError(1,"NHT","Short upload to file '%s'",payload->full_new_path);
-		    payload->status = -1;
-		    return payload; //Error
-		    }
-		length = offset + rcnt;
-		start = 0;
+		length = offset;
 		}
-	    }
-	else
-	    {
-	    //The 4 chars between boundary and EOF should be "\r\n--"
-	    if (fdWrite(file, buffer+start, (ptr - buffer - 4) - start, 0, 0) < 0)
-		{
-		mssErrorErrno(1,"NHT","Error writing to uploaded file '%s'",payload->full_new_path);
-		payload->status = -1;
-		return payload; //Error
-		}
-	    fdUnRead(conn->ConnFD, ptr - 4, length - (ptr - buffer - 4), 0, 0); //Unread remainder of data.
-	    start = 0;
-	    break;
-	    }
-	}
-    fdClose(file, 0);
-    //printf("\n");
-    
-    payload->status = 0;
-    return payload;
-    }
-   
 
-/*** nht_i_NextLine - fills token with the next line of data.
- *** Ignores leading newlines.  Returns the length of data in the buffer.
- *** Size is the size of token.  If the buffer is too small, returns -1
- *** and leaves token empty.  Token is always null terminated.
- ***/
-int
-nht_i_NextLine(char * token, pNhtConn conn, int size)
-    {
-    char buffer[2048];
-    int length;
-    int start, end;
-    int i;
-    
-    start = -1;
-    end = -1;
-    length = fdRead(conn->ConnFD, buffer, (sizeof buffer) - 1, 0, 0);
-    if (length < 0)
-	{
-	mssErrorErrno(1,"NHT","Interrupted network connection during upload");
-	return -1;
-	}
-    
-    for(i = 0; i < length; i++)
-	{
-	if(start == -1 && !(buffer[i] == '\r' || buffer[i] == '\n')) start = i;
-	if(start != -1 &&  (buffer[i] == '\r' || buffer[i] == '\n'))
-	    {
-	    end = i;
-	    break;
+	    rcnt = nht_i_ReadBody(conn, remaining, buffer + length, sizeof(buffer) - length);
+	    if (rcnt < 0)
+		{
+		mssErrorErrno(1,"NHT","Interrupted upload to file '%s'",payload->full_new_path);
+		goto error;
+		}
+	    else if (rcnt == 0)
+		{
+		mssError(1,"NHT","Short upload to file '%s'",payload->full_new_path);
+		goto error;
+		}
+	    length += rcnt;
 	    }
-	}
-	
-    if(start < 0) 
-	{
-	token[0] = '\0';
-	return -1; /* No relevant data in the buffer. */
-	}
-    if(start >= 0 && end < 0)
-	{
-	if(length < (sizeof buffer) - 1)
-	    {
-	    /* Max size wasn't read; means end of stream. */
-	    /** GRB: FIXME: network connections can read partial buffers
-	     ** without indicating end of stream.  End of stream is indicated
-	     ** by a zero read.  We should read further into the buffer at
-	     ** least once if we hit this here.
-	     **/
-	    end = length;
-	    }
-	else
-	    {
-	    /* No newline was read; unread buffer. */
-	    fdUnRead(conn->ConnFD, buffer, length, 0, 0);
-	    token[0] = '\0';
-	    return -1;
-	    }
-	}
-   
-    /** end-start+1 --> means the length of the token plus the length of
-     ** the terminating \0 character.
-     **/
-    if(size > (end - start + 1)) size = (end-start + 1);
-    if(size < (end - start + 1)) end -= ((end-start + 1) - size);
-    memcpy(token, buffer + start , size-1); /* Copy relevant data into token. */
-    token[size-1] = '\0';
-    fdUnRead(conn->ConnFD, buffer+end, length - end, 0, 0); //Unread extra data.
-    return size-1;
+	fdClose(file, 0);
+
+	payload->status = 0;
+	return payload;
+
+    error:
+	if (file)
+	    fdClose(file, 0);
+	if (created)
+	    unlink(payload->full_new_path);
+	payload->status = -1;
+	return payload;
     }
 
 
@@ -1637,7 +1704,9 @@ nht_i_POST(pNhtConn conn, pStruct url_inf, int size, char* content)
     pStruct find_inf;
     pFile file = NULL;
     pObject obj;
-    pNhtPostPayload payload;
+    pNhtPostPayload payload = NULL;
+    int status = 0;
+    int remaining;
     pXString json = NULL;
     char buffer[2048];
     int length, wcnt, bytes_written;
@@ -1698,13 +1767,14 @@ nht_i_POST(pNhtConn conn, pStruct url_inf, int size, char* content)
 	    goto error;
 	    }
 	
-	/** Keep parsing files until stream is empty. **/
+	/** Keep parsing files until stream is empty; content means no body to read **/
+	remaining = content ? 0 : size;
 	json = xsNew();
 	while(1)
 	    {
-	    payload = nht_i_ParsePostPayload(conn);
-	    
-	    if(payload->status == 0)
+	    payload = nht_i_ParsePostPayload(conn, &remaining);
+	    status = payload->status;
+	    if (status == 0)
 		{
 		/** Copy file into object system **/
 		file = fdOpen(payload->full_new_path, O_RDONLY, 0660);
@@ -1743,17 +1813,17 @@ nht_i_POST(pNhtConn conn, pStruct url_inf, int size, char* content)
 		unlink(payload->full_new_path);
 		n_uploaded_files++;
 		}
-	    else
-		{
+	    nmFree(payload, sizeof(*payload));
+	    payload = NULL;
+	    if (status != 0)
 		break;
-		}
 	    }
 	xsRTrim(json);
 
 	/** Error if POST with no files **/
 	if (n_uploaded_files == 0)
 	    {
-	    if (payload->status != -1)
+	    if (status != -1)
 		{
 		mssError(1, "NHT", "Upload: no files provided in the request");
 		}
@@ -1775,6 +1845,12 @@ nht_i_POST(pNhtConn conn, pStruct url_inf, int size, char* content)
 	    xsFree(json);
 	if (file)
 	    fdClose(file, 0);
+	if (payload)
+	    {
+	    if (payload->status == 0)
+		unlink(payload->full_new_path);
+	    nmFree(payload, sizeof(*payload));
+	    }
 	return -1;
     }
 
