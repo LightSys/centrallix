@@ -46,7 +46,7 @@
 #define MSS_USERNAME_SIZE	32
 
 
-/** Default number of recent warnings kept per session **/
+/** Default number of recent warnings kept per thread **/
 #define MSS_WARN_HISTORY_DEFAULT	16
 
 
@@ -57,8 +57,6 @@ typedef struct
     int		GroupID;
     char	UserName[MSS_USERNAME_SIZE];
     char	Password[MSS_PASSWORD_SIZE];
-    XArray	ErrList;
-    XRingQueue	WarnList;
     XHashTable	Params;
     int		LinkCnt;
     }
