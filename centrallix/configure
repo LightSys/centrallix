@@ -5679,8 +5679,8 @@ else
   as_fn_error $? "Centrallix requires JSON-C to be installed." "$LINENO" 5
 fi
 
-	ac_fn_c_check_header_mongrel "$LINENO" "json/json.h" "ac_cv_header_json_json_h" "$ac_includes_default"
-if test "x$ac_cv_header_json_json_h" = xyes; then :
+	ac_fn_c_check_header_mongrel "$LINENO" "json-c/json.h" "ac_cv_header_json_c_json_h" "$ac_includes_default"
+if test "x$ac_cv_header_json_c_json_h" = xyes; then :
 
 else
   as_fn_error $? "Centrallix requires JSON-C development header files to be installed." "$LINENO" 5
