@@ -1230,15 +1230,55 @@ nht_i_Logout(pNhtConn conn, pNhtAppGroup group, pNhtApp app, int do_all)
     }
 
 
-/*** nht_i_NextLine - reads the next line of the request body into token,
- *** waiting for more data until the whole line has arrived.  The CRLF or
- *** LF line ending is consumed but not copied.  Size is the size of token,
- *** which is always null terminated.  Returns the length of the line (0 for
- *** an empty line), or -1 at end of stream, on a network error, or if the
- *** line does not fit in token.
+/*** nht_i_ReadBody - reads up to maxlen bytes of the request body, never
+ *** reading past its end.  Remaining is the number of body bytes not yet
+ *** read, or -1 if the body length is unknown, and is updated.  Returns the
+ *** number of bytes read, 0 at the end of the body, or -1 on error.
  ***/
 int
-nht_i_NextLine(char* token, pNhtConn conn, int size)
+nht_i_ReadBody(pNhtConn conn, int* remaining, char* buf, int maxlen)
+    {
+    int rcnt;
+
+	if (*remaining == 0)
+	    return 0;
+	if (*remaining > 0 && maxlen > *remaining)
+	    maxlen = *remaining;
+	rcnt = fdRead(conn->ConnFD, buf, maxlen, 0, 0);
+	if (rcnt > 0 && *remaining > 0)
+	    *remaining -= rcnt;
+
+    return rcnt;
+    }
+
+
+/*** nht_i_UnreadBody - puts len bytes of the request body back, to be
+ *** returned by the next nht_i_ReadBody(), and adds them back to remaining.
+ ***/
+void
+nht_i_UnreadBody(pNhtConn conn, int* remaining, char* buf, int len)
+    {
+	if (len <= 0)
+	    return;
+	fdUnRead(conn->ConnFD, buf, len, 0, 0);
+	if (*remaining >= 0)
+	    *remaining += len;
+
+    return;
+    }
+
+
+/*** nht_i_NextLine - reads the next line of the request body into token,
+ *** waiting for more data until the whole line has arrived.  Reads stop at
+ *** the end of the body, which also ends the last line.  The CRLF or LF
+ *** line ending is consumed but not copied.  Remaining is the body byte
+ *** count, as for nht_i_ReadBody().  Size is the size of token, which is
+ *** always null terminated.  Returns the length of the line (0 for an empty
+ *** line), or -1 at end of body, on a network error, or if the line does
+ *** not fit in token.
+ ***/
+int
+nht_i_NextLine(char* token, pNhtConn conn, int* remaining, int size)
     {
     char buffer[2048];
     char* nl = NULL;
@@ -1251,7 +1291,7 @@ nht_i_NextLine(char* token, pNhtConn conn, int size)
 	/** Read until a line ending arrives, the buffer fills, or the stream ends **/
 	while(1)
 	    {
-	    rcnt = fdRead(conn->ConnFD, buffer + length, sizeof(buffer) - length, 0, 0);
+	    rcnt = nht_i_ReadBody(conn, remaining, buffer + length, sizeof(buffer) - length);
 	    if (rcnt < 0)
 		{
 		mssErrorErrno(1,"NHT","Interrupted network connection during upload");
@@ -1265,7 +1305,7 @@ nht_i_NextLine(char* token, pNhtConn conn, int size)
 		break;
 	    }
 
-	/** End of stream with no data **/
+	/** End of body with no data **/
 	if (length == 0)
 	    return -1;
 
@@ -1289,8 +1329,7 @@ nht_i_NextLine(char* token, pNhtConn conn, int size)
 	    }
 
 	/** Put back anything after this line **/
-	if (length > consumed)
-	    fdUnRead(conn->ConnFD, buffer + consumed, length - consumed, 0, 0);
+	nht_i_UnreadBody(conn, remaining, buffer + consumed, length - consumed);
 
 	if (end >= size)
 	    {
@@ -1417,10 +1456,12 @@ nht_i_ParseContentType(pNhtPostPayload payload, char* value)
  *** request: its delimiter line, its headers, and its data, which is stored
  *** in a temporary file.  Call it once per uploaded file until the status
  *** in the returned payload is not 0.  Status is 0 when a file was stored,
- *** 1 at the end of the upload (the closing delimiter), and -1 on error.
+ *** 1 at the end of the upload (the closing delimiter or the end of the
+ *** body), and -1 on error.  Remaining is the number of body bytes not yet
+ *** read, or -1 if unknown, shared by all calls for one request.
  ***/
 pNhtPostPayload
-nht_i_ParsePostPayload(pNhtConn conn)
+nht_i_ParsePostPayload(pNhtConn conn, int* remaining)
     {
     char hex_chars[] = "0123456789abcdef";
     char token[512];
@@ -1450,7 +1491,7 @@ nht_i_ParsePostPayload(pNhtConn conn)
 
 	/** Read the delimiter line, skipping any empty lines before it **/
 	do  {
-	    length = nht_i_NextLine(token, conn, sizeof token);
+	    length = nht_i_NextLine(token, conn, remaining, sizeof token);
 	    } while (length == 0);
 	if (length < 0)
 	    {
@@ -1480,7 +1521,7 @@ nht_i_ParsePostPayload(pNhtConn conn)
 	    }
 
 	/** Read the part's headers, up to the empty line before its data **/
-	while ((length = nht_i_NextLine(token, conn, sizeof token)) != 0)
+	while ((length = nht_i_NextLine(token, conn, remaining, sizeof token)) != 0)
 	    {
 	    if (length < 0)
 		{
@@ -1610,7 +1651,7 @@ nht_i_ParsePostPayload(pNhtConn conn)
 
 		/** Unread from the delimiter line itself, after its CRLF **/
 		ptr += 2;
-		fdUnRead(conn->ConnFD, ptr, length - (ptr - buffer), 0, 0);
+		nht_i_UnreadBody(conn, remaining, ptr, length - (ptr - buffer));
 		break;
 		}
 
@@ -1626,7 +1667,7 @@ nht_i_ParsePostPayload(pNhtConn conn)
 		length = offset;
 		}
 
-	    rcnt = fdRead(conn->ConnFD, buffer + length, sizeof(buffer) - length, 0, 0);
+	    rcnt = nht_i_ReadBody(conn, remaining, buffer + length, sizeof(buffer) - length);
 	    if (rcnt < 0)
 		{
 		mssErrorErrno(1,"NHT","Interrupted upload to file '%s'",payload->full_new_path);
@@ -1665,6 +1706,7 @@ nht_i_POST(pNhtConn conn, pStruct url_inf, int size, char* content)
     pObject obj;
     pNhtPostPayload payload = NULL;
     int status = 0;
+    int remaining;
     pXString json = NULL;
     char buffer[2048];
     int length, wcnt, bytes_written;
@@ -1725,11 +1767,12 @@ nht_i_POST(pNhtConn conn, pStruct url_inf, int size, char* content)
 	    goto error;
 	    }
 	
-	/** Keep parsing files until stream is empty. **/
+	/** Keep parsing files until stream is empty; content means no body to read **/
+	remaining = content ? 0 : size;
 	json = xsNew();
 	while(1)
 	    {
-	    payload = nht_i_ParsePostPayload(conn);
+	    payload = nht_i_ParsePostPayload(conn, &remaining);
 	    status = payload->status;
 	    if (status == 0)
 		{
