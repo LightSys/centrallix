@@ -20,7 +20,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -71,6 +71,7 @@ snReadNode(pObject obj)
     ObjData pod;
     char buf[1];
     int rval, cnt;
+    int err_mark;
 
     	/** Check in the node cache first. **/
 	node = (pSnNode)xhLookup(&(SN_INF.NodeCache),path);
@@ -79,6 +80,7 @@ snReadNode(pObject obj)
 	/** If found node, quickly verify the file's timestamp. **/
 	if (node) 
 	    {
+	    err_mark = mssErrorMark();
 	    if (objGetAttrValue(obj,"last_modification",DATA_T_DATETIME,&pod) == 0)
 	        {
 		if (memcmp(pod.DateTime, &(node->LastModification), sizeof(DateTime)) != 0)
@@ -93,6 +95,10 @@ snReadNode(pObject obj)
 		    /** Try to rewind the object so we can re-read its content **/
 		    objRead(obj, buf, 0, 0, OBJ_U_SEEK);
 		    }
+		}
+	    else
+		{
+		mssClearErrorsTo(err_mark); /* Fallback: Keep the cached node. */
 		}
 	    }
 	if (node) return node;
@@ -120,17 +126,24 @@ snReadNode(pObject obj)
 	xaInit(&(node->Opens),16);
 	node->Data = inf;
 	SETMAGIC(node, MGK_STNODE);
+	err_mark = mssErrorMark();
 	if (objGetAttrValue(obj,"last_modification",DATA_T_DATETIME,&pod) == 0)
 	    {
 	    memcpy(&(node->LastModification), pod.DateTime, sizeof(DateTime));
 	    }
 	else
 	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Warn and leave the timestamp unset. */
 	    printf("SN:  Warning - driver '%s' does not support last_modification.\n",obj->Driver->Name);
 	    }
 	node->RevisionCnt = (SN_INF.MasterRevCnt++);
 	obj_internal_PathPart(obj->Pathname,0,0);
-	if (objGetAttrValue(obj,"outer_type",DATA_T_STRING,&pod) != 0) objGetAttrValue(obj,"content_type",DATA_T_STRING,&pod);
+	err_mark = mssErrorMark();
+	if (objGetAttrValue(obj,"outer_type",DATA_T_STRING,&pod) != 0)
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Use the content type. */
+	    objGetAttrValue(obj,"content_type",DATA_T_STRING,&pod);
+	    }
 	memccpy(node->OpenType, pod.String, 0, 63);
 	node->OpenType[63] = 0;
 
@@ -168,10 +181,12 @@ snWriteNode(pObject obj, pSnNode node)
     pObject new_obj;
     char* path = obj_internal_PathPart(obj->Pathname, 0, obj->SubPtr + obj->SubCnt - 1);
     char* openas_path;
+    int err_mark;
 
 	ASSERTMAGIC(node, MGK_STNODE);
 
     	/** Make sure that the date/time hasn't changed. **/
+	err_mark = mssErrorMark();
 	if (objGetAttrValue(obj,"last_modification",DATA_T_DATETIME,&pod) == 0)
 	    {
 	    if (memcmp(pod.DateTime, &(node->LastModification), sizeof(DateTime)) != 0)
@@ -184,6 +199,10 @@ snWriteNode(pObject obj, pSnNode node)
 	        obj_internal_PathPart(obj->Pathname,0,0);
 	        return -1;
 		}
+	    }
+	else
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Write without the modification check. */
 	    }
 
 	/** Node not 'dirty'?  Return success now if so. **/
@@ -214,10 +233,15 @@ snWriteNode(pObject obj, pSnNode node)
 	/** Close up and read the timestamp. **/
 	objClose(new_obj);
 	nmSysFree(openas_path);
+	err_mark = mssErrorMark();
 	if (objGetAttrValue(obj,"last_modification",DATA_T_DATETIME,&pod) == 0)
 	    {
 	    memcpy(&(node->LastModification), pod.DateTime, sizeof(DateTime));
 	    } 
+	else
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Keep the old timestamp. */
+	    }
 	obj_internal_PathPart(obj->Pathname,0,0);
 
     return 0;

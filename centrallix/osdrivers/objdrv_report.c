@@ -2929,14 +2929,17 @@ rpt_internal_Generator(void* v)
     {
     pRptData inf = (pRptData)v;
     pPrtSession ps;
+    int err_mark;
 
     	/** Set this thread's name **/
 	thSetName(NULL,"Report Generator");
 
 	/** Open a print session **/
+	err_mark = mssErrorMark();
 	ps = prtOpenSession(inf->ContentType, fdWrite, inf->SlaveFD, 0);
 	if (!ps) 
 	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Use HTML output. */
 	    ps = prtOpenSession("text/html", fdWrite, inf->SlaveFD, 0);
 	    if (ps) strcpy(inf->ContentType, "text/html");
 	    }

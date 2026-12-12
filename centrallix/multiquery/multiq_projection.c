@@ -259,6 +259,7 @@ mqp_internal_Recurse(pQueryElement qe, pQueryStatement stmt, pObject obj)
     pObject newobj;
     pMqpInf mi = (pMqpInf)qe->PrivateData;
     pMqpSubtrees ms = mi->Subtrees;
+    int err_mark;
 
 	/** Too many levels of recursion? **/
 	if (ms->nStacked >= MQP_MAX_SUBTREE) return NULL;
@@ -268,6 +269,7 @@ mqp_internal_Recurse(pQueryElement qe, pQueryStatement stmt, pObject obj)
 	if (oi && (oi->Flags & OBJ_INFO_F_NO_SUBOBJ)) return NULL;
 
 	/** Try running the query. **/
+	err_mark = mssErrorMark();
 	newqy = objOpenQuery(
 		    obj,
 		    NULL,
@@ -276,7 +278,11 @@ mqp_internal_Recurse(pQueryElement qe, pQueryStatement stmt, pObject obj)
 		    (void**)(qe->OrderBy[0]?qe->OrderBy:NULL),
 		    0
 		    );
-	if (!newqy) return NULL;
+	if (!newqy)
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Treat the object as having no children. */
+	    return NULL;
+	    }
 	objUnmanageQuery(stmt->Query->SessionID, newqy);
 	newobj = objQueryFetch(newqy, ((pMqpInf)(qe->PrivateData))->ObjMode);
 	if (!newobj)
@@ -393,6 +399,7 @@ mqpAnalyze(pQueryStatement stmt)
     int has_aggregates;
     int has_assignments;
     int num_sources = 0;
+    int err_mark;
 
 	/** Tally up our source count **/
 	while((from_qs = mq_internal_FindItem(stmt->QTree, MQ_T_FROMSOURCE, from_qs)) != NULL)
@@ -540,10 +547,11 @@ mqpAnalyze(pQueryStatement stmt)
 			has_aggregates = 1;
 		    if (item->ObjCnt == 1 && (item->ObjFlags[src_idx] & EXPR_O_REFERENCED) && item->Expr && item->Expr->AggLevel == 0)
 		        {
+			err_mark = mssErrorMark();
 			new_exp = exp_internal_CopyTree(item->Expr);
 			if (!new_exp)
 			    {
-			    mssClearError(); /* Failure handled. */
+			    mssClearErrorsTo(err_mark); /* Fallback: Leave this ORDER BY item unhandled. */
 			    has_unhandled_orderby = 1;
 			    continue;
 			    }
@@ -574,9 +582,10 @@ mqpAnalyze(pQueryStatement stmt)
 			    fprintf(stderr, "Warning: Cannot sort source on more than %d ORDER BY items.\n", OBJSYS_SORT_MAX);
 			    break;
 			    }
+			err_mark = mssErrorMark();
 			if (mq_internal_AddOrderBy(qe, new_exp) < 0)
 			    {
-			    mssClearError(); /* Failure handled. */
+			    mssClearErrorsTo(err_mark); /* Fallback: Leave this ORDER BY item unhandled. */
 			    has_unhandled_orderby = 1;
 			    break;
 			    }
@@ -929,6 +938,7 @@ mqp_internal_SetupWildcard_r(pQueryElement qe, pQueryStatement stmt, char* orig_
     pObjectInfo info;
     char* slashptr;
     char* qptr;
+    int err_mark;
 
 	/** Add static element(s) if any **/
 	if (n_elements)
@@ -963,15 +973,23 @@ mqp_internal_SetupWildcard_r(pQueryElement qe, pQueryStatement stmt, char* orig_
 	    orig_len = cur_len;
 
 	    /** Open path so far and query for matching objects **/
+	    err_mark = mssErrorMark();
 	    obj = objOpenWithScope(stmt->Query->SessionID, pathbuf, mi->ObjMode, 0600, "system/directory", (((pQueryStructure)qe->QSLinkage)->Flags & MQ_SF_SCOPEDOPEN)?stmt->Query->Scope:NULL);
 	    if (!obj)
+		{
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this wildcard path. */
 		goto finished;
+		}
 	    info = objInfo(obj);
 	    if (info && (info->Flags & (OBJ_INFO_F_CANT_HAVE_SUBOBJ | OBJ_INFO_F_NO_SUBOBJ)))
 		goto finished;
+	    err_mark = mssErrorMark();
 	    qy = objOpenQuery(obj, NULL, ":name", NULL, NULL, OBJ_QY_F_NOREOPEN);
 	    if (!qy)
+		{
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this wildcard path. */
 		goto finished;
+		}
 	    while ((subobj = objQueryFetch(qy, O_RDONLY)) != NULL)
 		{
 		objGetAttrValue(subobj, "name", DATA_T_STRING, POD(&ptr));
@@ -1295,6 +1313,7 @@ mqp_internal_OpenNextSource(pQueryElement qe, pQueryStatement stmt)
     char* src;
     pMqpInf mi = (pMqpInf)(qe->PrivateData);
     pObjDataItem collection;
+    int err_mark;
 
 	mi->Flags &= ~MQP_MI_F_USINGCACHE;
 
@@ -1357,6 +1376,7 @@ mqp_internal_OpenNextSource(pQueryElement qe, pQueryStatement stmt)
 		}
 
 	    /** Open the data source in the objectsystem **/
+	    err_mark = mssErrorMark();
 	    if (((pQueryStructure)qe->QSLinkage)->Flags & MQ_SF_COLLECTION)
 		{
 		collection = mq_internal_FindCollection(stmt->Query, ((pQueryStructure)qe->QSLinkage)->Source);
@@ -1376,6 +1396,7 @@ mqp_internal_OpenNextSource(pQueryElement qe, pQueryStatement stmt)
 		if ((qe->Flags & MQ_EF_WILDCARD) || (((pQueryStructure)qe->QSLinkage)->Flags & MQ_SF_EXPRESSION))
 		    {
 		    /** with wildcarding and/or expressions, it is ok for a source to not exist, we just ignore it. **/
+		    mssClearErrorsTo(err_mark); /* Fallback: Skip this source. */
 		    continue;
 		    }
 		else
