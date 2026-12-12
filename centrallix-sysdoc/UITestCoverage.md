@@ -614,6 +614,73 @@ Tab Test PASS
 
 ----------
 
+## Table Large Result Set Test
+### Properties Tested
+- osrc `replicasize`, `readahead`, `scrollahead` with a 1000 row result set (replica of 50 rows)
+- table `min_rowheight`, `max_rowheight`, `newrow_position`, column `wrap`, `widget/table-row-detail` (`show_on_new`)
+- osrc/form actions: `First`, `Last`, `Prev`, `Next`, `Refresh`, `New`, `Save`, `Discard`, `Delete`
+
+### Files
+- `tests/ui/table_large/table_large_test.app`: fixed row height table, form, and action buttons.
+- `tests/ui/table_large/table_large_detail_test.app`: same, with variable row height and a row detail.
+- `tests/ui/table_large/table_large_empty_test.app`: the detail app with a query that returns no rows.
+- `tests/ui/table_large/table_large_rowdetail_test.app`: the main app's fixed-height rows plus a 200px row detail.
+- `tests/ui/table_large/gen_table_large_csv.py`: generates `table_large.csv`, where `Id` equals the row's position in the result set.
+- `centrallix-ui-test/tests/table_large_test.py`: the tests. Optional `config.toml` keys are listed at the top of the file.
+- Destructive tests (7, 12, 16, 28 to 33, and the `Save` parts of 18, 19 and 22) run only with `destructive = true`, and undo their changes through the UI. The data ends up the same, but the datafile driver pads deleted rows in place, so the CSV still shows as modified in git. Regenerate it before committing.
+- The suite refuses to run if the data is not in its generated state. To reset it, stop the server, run the generator, and restart (the datafile driver caches the CSV, so rewriting it under a running server does not work).
+
+### Invariants
+After each step, once the table and osrc are idle, the tests check:
+- I1: at least one row is drawn inside the visible area.
+- I2: loaded rows are contiguous and do not overlap.
+- I3: `firstvis`/`lastvis` and `scroll_y` match the DOM.
+- I4: every drawn row shows its own replica record. Where requested, row N must show Id N.
+- I5: the scrollbar thumb is shown when needed, and its position matches the visible records.
+- I6: no scroll target or osrc request is left pending.
+
+A failing check prints the table/osrc state and a trace of recent table and osrc calls.
+
+### Tests
+1. Baseline: wheel within the first replica window. Should pass.
+2. Wheel to record ~400, then `First`.
+3. `Last` from the top.
+4. Wheel to ~400, `Last`, then wheel up a little.
+5. Jump to record 500 with `MoveToRecord`, from the top and after `Last`.
+6. Drag the thumb to 80% once the result set size is known.
+7. Delete the current record while it is out of the DOM. Table must not go blank and must still scroll.
+8. Wheel up into the replica hole left by `Last`'s tail fetch, then `First`; `MoveToRecord` into the hole.
+9. Wheel during a slow (800ms latency) `Refresh`.
+10. Recover from blocked fetch requests.
+11. Click a row after a `Refresh` deep in the results.
+12. Save the current record from the form while the table is scrolled away from it. The view must not move.
+13. Detail app: select a row while the previously selected row (with its detail open) is above the view.
+14. Detail app: change the height of the first loaded row while it is above the view.
+15. `New` with `newrow_position` `end` (default): the placeholder goes after the last loaded record and is in view. It takes no real record's slot, and `Discard` does not scroll.
+16. `New` + `Save` mid-list: the record stays where the placeholder was, with no scroll. Then a mid-list `Delete`. After each, walking to the end shows no skipped or duplicated records.
+17. Seeded random stress of wheel, thumb drag, clicks, navigation, `Refresh`, and `New`/`Discard`.
+18. Detail app, `newrow_position` `auto`: the placeholder goes after the selected row without scrolling, and shows its `show_on_new` row detail. `Save` keeps the record in place.
+19. `newrow_position` `start`: the placeholder goes before the first loaded record and is brought into view. The destructive part saves a record at the current record's slot, and checks that the osrc's value-change notifications report the previous record's values as the old values.
+20. `MoveToRecord` and `ScrollTo` past the end of the results: the osrc finds the real last page (record 1000), and the records before it stay reachable.
+21. The create/delete reconciliation keeps records named like `Object.prototype` members (`constructor`, `__proto__`, ...), and still skips loaded and deleted ones.
+22. Empty result set (`table_large_empty_test.app`): `New` shows the placeholder with its `show_on_new` row detail and hides the "no data" message, and `Discard` brings the message back. The destructive part saves the first record as row 1 and deletes it again.
+23. After `Last` (which leaves most records unloaded), drag the thumb to the middle with many small mouse moves, and separately make two thumb jumps in a row. The table must not go blank, must show records near the thumb's position, and must not jump again after a later wheel scroll.
+24. After `Last` then `First`, drag the thumb while its position is sampled every 15ms: once with 500ms network latency, and once while a thumb animation is still running. The thumb must stay between its start and drop positions, must not snap back once it reaches the drop position, and must end there.
+25. Fixed-height rows with a 200px row detail (`table_large_rowdetail_test.app`): after `Last`, and again with the detail expanded on a row above the view, scrolling to the end puts the thumb exactly at the bottom of its track with the last row fully shown. `First` puts it exactly at the top.
+26. Dragging the thumb to the bottom of its track shows the last record, both before the end of the results is known and after it is. Dragging it to the top shows record 1.
+27. Loading a different data set (`QueryParam` for one group) starts at its first record with the thumb at the top: after scrolling down, after a `RefreshObject` (with a query made by `Query`), during a wheel scroll's animation, with a `Refresh` queued right behind the new query, and after `ChangeSource` (which loads the new source as a new query, current record 1).
+28. After saving a record at slot 1 with `newrow_position` `start` (it sorts last on the server), a jump re-runs the query so local rows match the server's again: `MoveToRecord(500)`, a thumb jump to the middle, and `Last` each show record 500, the middle or the end, and a walk from the top then shows every record, the new one included, exactly once.
+29. When the first `Save` of a new row fails (the server returns an error), the placeholder stays where it was, and the retried `Save` puts the record in that slot instead of appending it.
+30. After a local insert, a thumb jump that needs the query re-run first asks the form about its unsaved edit. With no 3-button window, the form cancels: the edit, the rows and the current record stay as they were. With `allow_merge`, the jump goes ahead without asking, keeps the edit, and a `Save` then writes it to the same record. With neither (and `confirm_discard` off), the edit is discarded and the jump completes.
+31. While that re-run reads forward to find the current record (one that sorts last), the osrc keeps no more than `replicasize + readahead` rows loaded, and the jump still shows the middle rows with the same current record.
+32. A record saved at slot 1 (it sorts last on the server) is shown once in a walk to the end after another row is selected, even though it is pruned from the replica on the way, and the record count includes it once.
+33. With `allow_merge`, when a jump re-runs the query and the record being edited is no longer in the results, the form keeps its edit on the original object (shown after the last record), and `Save` writes that record, not record 1.
+
+### Note
+- The osrc "You have already retrieved N records" `confirm()` is auto-accepted and reported. A `Refresh` while the current record is past record 500 still shows it once, because the refresh re-reads the result set up to the current record.
+
+----------
+
 ## Textarea Test
 ### Properties Tested
 - **Page readiness:** `document.readyState`
