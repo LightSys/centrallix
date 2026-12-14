@@ -4735,11 +4735,18 @@ rpt_internal_DoChart(pRptData inf, pStructInf chart, pRptSession rs, int contain
 	return errval;
     }
 #else
-/*** rpt_internal_DoChart fails: this build has no chart support.
+/*** rpt_internal_DoChart skips a hidden chart and fails on a visible one:
+ *** this build has no chart support.
  ***/
 int
 rpt_internal_DoChart(pRptData inf, pStructInf chart, pRptSession rs, int container_handle)
     {
+    int rval;
+
+	/** Conditional rendering of the chart **/
+	rval = rpt_internal_CheckCondition(inf, chart);
+	if (rval <= 0) return rval;
+
 	mssError(1, "RPT", "Failed to print chart '%s': Centrallix was built without MathGL", chart->Name);
     return -1;
     }
