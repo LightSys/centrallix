@@ -3,15 +3,16 @@ scope:
   - "**/*.c"
   - "**/*.h"
 ---
-Memory must be freed by the allocator family that allocated it. Mixing families is a bug even where it happens to work today. The families are:
+Memory must be freed by the allocator family that allocated it. Mixing families is a bug.
 
+Families:
 1. `nmMalloc()` with `nmFree()`.
 2. `nmSysMalloc()`, `nmSysRealloc()`, and `nmSysStrdup()` with `nmSysFree()`.
 3. libc `malloc()`, `calloc()`, `realloc()`, `strdup()`, and `strndup()` with `free()`.
 
-A realloc function only accepts memory from its own family.
+Realloc functions only accept memory their family.
 
-Memory returned by a library is freed with the function that library documents (e.g. `xmlFree()` for libxml2, `free()` for `readline()`), never with `nmFree()` or `nmSysFree()`. Memory a library still owns is not freed at all.
+Memory returned by a library is freed with the library's documented function (e.g. `xmlFree()` for libxml2, `free()` for `readline()`), never with `nmFree()` or `nmSysFree()`. Freeing memory still owned by a library is a bug.
 
 Trace each freed pointer back to its allocation, across functions and files when it crosses them. Flag:
 - A free from a different family, including through wrappers. For example, `xsNew()` allocates with `nmMalloc()` and `xsFree()` releases it, so `nmSysFree()` on an `xsNew()` result is a mix.
