@@ -1,6 +1,14 @@
 {
   "rules": [
     {
+      "id": "allocator-families",
+      "rule": "Memory must be freed by the allocator family that allocated it. Mixing families is a bug even where it happens to work today. The families are:\n\n1. `nmMalloc()` with `nmFree()`.\n2. `nmSysMalloc()`, `nmSysRealloc()`, and `nmSysStrdup()` with `nmSysFree()`.\n3. libc `malloc()`, `calloc()`, `realloc()`, `strdup()`, and `strndup()` with `free()`.\n\nA realloc function only accepts memory from its own family.\n\nMemory returned by a library is freed with the function that library documents (e.g. `xmlFree()` for libxml2, `free()` for `readline()`), never with `nmFree()` or `nmSysFree()`. Memory a library still owns is not freed at all.\n\nTrace each freed pointer back to its allocation, across functions and files when it crosses them. Flag:\n- A free from a different family, including through wrappers. For example, `xsNew()` allocates with `nmMalloc()` and `xsFree()` releases it, so `nmSysFree()` on an `xsNew()` result is a mix.\n- An allocator passed as a callback, such as `xaClear(&arr, nmSysFree, NULL)`, whose items come from another family.\n- A field guarded by an \"allocated\" flag (e.g. `StrAlloc`, `Alloc`) that some site fills from a different family than the one its free uses.\n\nReport mixes in lines the PR adds or modifies. Also report a pre-existing free or allocation in unchanged lines when the PR changes the other side of its pair.\n\nGood:\n```c\npXString sql = xsNew();\n...\nxsFree(sql);\n```\n\nBad (nmMalloc() memory freed with nmSysFree()):\n```c\npXString sql = xsNew();\n...\nnmSysFree(sql);\n```",
+      "scope": [
+        "**/*.c",
+        "**/*.h"
+      ]
+    },
+    {
       "id": "c-standard",
       "rule": "The code targets GNU C99 (`-std=gnu99`): C99 plus GNU extensions such as statement expressions, `__typeof__`, and `__attribute__`. Flag features added in C11 or later, even though GCC accepts many of them even in gnu99 mode. Examples: `_Static_assert`, `_Generic`, `_Noreturn`, `_Alignas`, `_Alignof`, `_Thread_local`, `_Atomic`, `<stdatomic.h>`, `<threads.h>`, `<stdalign.h>`, `aligned_alloc()`, and C23's `nullptr`, `constexpr`, `[[...]]` attributes, `bool`/`true`/`false` without `<stdbool.h>`, and `#embed`. Suggest the GNU equivalent where one exists (e.g. `__attribute__((noreturn))`).",
       "scope": [
