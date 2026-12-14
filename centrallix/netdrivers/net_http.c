@@ -2,7 +2,7 @@
 #include "cxss/cxss.h"
 #include "cxlib/memstr.h"
 #include "cxlib/strtcpy.h"
-#include "json/json.h"
+#include "json-c/json.h"
 #include "ht_render.h"
 #include "cxlib/warn.h"
 

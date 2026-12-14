@@ -89,7 +89,7 @@ dnl Test for JSON-C
 AC_DEFUN(CENTRALLIX_CHECK_JSONC,
     [
 	AC_CHECK_LIB(json-c, json_tokener_new, [LIBS="$LIBS -ljson-c"], AC_MSG_ERROR([Centrallix requires JSON-C to be installed.]))
-	AC_CHECK_HEADER([json/json.h], [], AC_MSG_ERROR([Centrallix requires JSON-C development header files to be installed.]))
+	AC_CHECK_HEADER([json-c/json.h], [], AC_MSG_ERROR([Centrallix requires JSON-C development header files to be installed.]))
     ]
 )
 

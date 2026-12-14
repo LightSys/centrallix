@@ -110,6 +110,7 @@ typedef struct
     char titlecolor[64];
     char newrow_bgnd[256];
     char newrow_textcolor[64];
+    char newrow_position[8];	/* "start", "end", or "auto" */
     char osrc[64];
     httbl_col* col_infs[HTTBL_MAX_COLS];
     int ncols;
@@ -270,10 +271,11 @@ httblRenderDynamic(pHtSession s, pWgtrNode tree, int z, httbl_struct* t)
 	    "colsep_bgnd:'%STR&JSSTR', "
 	    "hdrbgnd:'%STR&JSSTR', "
 	    "newrow_bgnd:'%STR&JSSTR', "
-	    "newrow_textcolor:'%STR&JSSTR', ",
+	    "newrow_textcolor:'%STR&JSSTR', "
+	    "newrow_pos:'%STR&JSSTR', ",
 	    t->textcolor, t->textcolorhighlight,
 	    t->titlecolor, t->colsep_bgnd, t->hdr_bgnd,
-	    t->newrow_bgnd, t->newrow_textcolor
+	    t->newrow_bgnd, t->newrow_textcolor, t->newrow_position
 	) != 0)
 	    {
 	    mssError(0, "HTTBL", "Failed to write JS table theme data.");
@@ -551,6 +553,20 @@ httblRender(pHtSession s, pWgtrNode tree, int z)
 	    return -1;
 	    }
 	strtcpy(t->name, ptr, sizeof(t->name));
+
+	/** Get where the placeholder for a new object goes. **/
+	if (wgtrGetPropertyValue(tree, "newrow_position", DATA_T_STRING, POD(&ptr)) == 0)
+	    {
+	    if (strcmp(ptr, "start") != 0 && strcmp(ptr, "end") != 0 && strcmp(ptr, "auto") != 0)
+		{
+		mssError(1, "HTTBL", "Table '%s': newrow_position must be 'start', 'end', or 'auto'.", t->name);
+		nmFree(t, sizeof(httbl_struct));
+		return -1;
+		}
+	    strtcpy(t->newrow_position, ptr, sizeof(t->newrow_position));
+	    }
+	else
+	    strtcpy(t->newrow_position, "end", sizeof(t->newrow_position));
 
 	/** Get object source path. **/
 	if (wgtrGetPropertyValue(tree, "objectsource", DATA_T_STRING, POD(&ptr)) != 0)
