@@ -41,7 +41,7 @@ NHT_t NHT;
 /*** Upload parsing functions, defined after nht_i_ParsePostPayload ***/
 int nht_i_NextLine(char* token, pNhtConn conn, int* remaining, int size);
 int nht_i_ReadBody(pNhtConn conn, int* remaining, char* buf, int maxlen);
-void nht_i_UnreadBody(pNhtConn conn, int* remaining, char* buf, int len);
+int nht_i_UnreadBody(pNhtConn conn, int* remaining, char* buf, int len);
 int nht_i_ParseDisposition(pNhtPostPayload payload, char* value);
 int nht_i_ParseContentType(pNhtPostPayload payload, char* value);
 
@@ -1272,6 +1272,8 @@ nht_i_ParsePostPayload(pNhtConn conn, int* remaining)
     do
 	length = nht_i_NextLine(token, conn, remaining, sizeof token);
     while(length == 0);
+    if(length < -1)
+	goto error;
     if(length < 0)
 	{
 	payload->status = 1;
@@ -1411,7 +1413,12 @@ nht_i_ParsePostPayload(pNhtConn conn, int* remaining)
 
     /** Data transfer loop **/
     length = nht_i_ReadBody(conn, remaining, buffer, sizeof buffer);
-    if (length <= 0)
+    if (length < 0)
+	{
+	mssError(0,"NHT","Interrupted upload to file '%s'",payload->full_new_path);
+	goto error;
+	}
+    if (length == 0)
 	{
 	mssError(1,"NHT","Short upload to file '%s'",payload->full_new_path);
 	goto error;
@@ -1427,7 +1434,7 @@ nht_i_ParsePostPayload(pNhtConn conn, int* remaining)
 		rcnt = nht_i_ReadBody(conn, remaining, buffer + length, sizeof buffer - length);
 		if (rcnt < 0)
 		    {
-		    mssErrorErrno(1,"NHT","Interrupted upload to file '%s'",payload->full_new_path);
+		    mssError(0,"NHT","Interrupted upload to file '%s'",payload->full_new_path);
 		    goto error;
 		    }
 		else if (rcnt == 0)
@@ -1449,7 +1456,7 @@ nht_i_ParsePostPayload(pNhtConn conn, int* remaining)
 		rcnt = nht_i_ReadBody(conn, remaining, half, offset);
 		if (rcnt < 0)
 		    {
-		    mssErrorErrno(1,"NHT","Interrupted upload to file '%s'",payload->full_new_path);
+		    mssError(0,"NHT","Interrupted upload to file '%s'",payload->full_new_path);
 		    goto error;
 		    }
 		else if (rcnt == 0)
@@ -1469,7 +1476,8 @@ nht_i_ParsePostPayload(pNhtConn conn, int* remaining)
 		mssErrorErrno(1,"NHT","Error writing to uploaded file '%s'",payload->full_new_path);
 		goto error;
 		}
-	    nht_i_UnreadBody(conn, remaining, ptr, length - (ptr - buffer)); //Unread remainder of data.
+	    if (nht_i_UnreadBody(conn, remaining, ptr, length - (ptr - buffer)) < 0) //Unread remainder of data.
+		goto error;
 	    start = 0;
 	    break;
 	    }
@@ -1601,21 +1609,34 @@ nht_i_ParseContentType(pNhtPostPayload payload, char* value)
 
 /*** nht_i_ReadBody - reads up to maxlen bytes of the request body, never
  *** reading past its end.  Remaining is the number of body bytes not yet
- *** read, or -1 if the body length is unknown, and is updated.  Returns the
+ *** read, or -1 if the body length is unknown, and is updated.  Bytes still
+ *** buffered past the end of the body are dropped, since connections are
+ *** not kept alive, so that body bytes can always be unread.  Returns the
  *** number of bytes read, 0 at the end of the body, or -1 on error.
  ***/
 int
 nht_i_ReadBody(pNhtConn conn, int* remaining, char* buf, int maxlen)
     {
     int rcnt;
+    char junk;
 
 	if (*remaining == 0)
 	    return 0;
 	if (*remaining > 0 && maxlen > *remaining)
 	    maxlen = *remaining;
 	rcnt = fdRead(conn->ConnFD, buf, maxlen, 0, 0);
-	if (rcnt > 0 && *remaining > 0)
+	if (rcnt < 0)
+	    {
+	    mssErrorErrno(1,"NHT","Network read failed during upload");
+	    return -1;
+	    }
+	if (*remaining > 0)
 	    *remaining -= rcnt;
+
+	/** Drop bytes buffered past the body; a zero-length unread fails while any remain **/
+	if (*remaining == 0)
+	    while (fdUnRead(conn->ConnFD, "", 0, 0, 0) < 0 && fdRead(conn->ConnFD, &junk, 1, 0, 0) == 1)
+		;
 
     return rcnt;
     }
@@ -1623,17 +1644,22 @@ nht_i_ReadBody(pNhtConn conn, int* remaining, char* buf, int maxlen)
 
 /*** nht_i_UnreadBody - puts len bytes of the request body back, to be
  *** returned by the next nht_i_ReadBody(), and adds them back to remaining.
+ *** Returns 0 on success or -1 on error.
  ***/
-void
+int
 nht_i_UnreadBody(pNhtConn conn, int* remaining, char* buf, int len)
     {
 	if (len <= 0)
-	    return;
-	fdUnRead(conn->ConnFD, buf, len, 0, 0);
+	    return 0;
+	if (fdUnRead(conn->ConnFD, buf, len, 0, 0) < 0)
+	    {
+	    mssError(1,"NHT","Could not put back %d bytes of upload data", len);
+	    return -1;
+	    }
 	if (*remaining >= 0)
 	    *remaining += len;
 
-    return;
+    return 0;
     }
 
 
@@ -1641,9 +1667,9 @@ nht_i_UnreadBody(pNhtConn conn, int* remaining, char* buf, int len)
  *** until the whole line has arrived.  Reads stop at the end of the body
  *** (see nht_i_ReadBody), which also ends the last line.  The CRLF or LF
  *** line ending is consumed but not copied.  Returns the length of the
- *** line (0 for an empty line), or -1 at the end of the body, on error, or
- *** if the line does not fit in token.  Size is the size of token.  Token
- *** is always null terminated.
+ *** line (0 for an empty line), -1 at the end of the body, or -2 on error,
+ *** including a line that does not fit in token.  Size is the size of
+ *** token.  Token is always null terminated.
  ***/
 int
 nht_i_NextLine(char * token, pNhtConn conn, int* remaining, int size)
@@ -1660,10 +1686,7 @@ nht_i_NextLine(char * token, pNhtConn conn, int* remaining, int size)
 	{
 	rcnt = nht_i_ReadBody(conn, remaining, buffer + length, (sizeof buffer) - length);
 	if (rcnt < 0)
-	    {
-	    mssErrorErrno(1,"NHT","Interrupted network connection during upload");
-	    return -1;
-	    }
+	    return -2;
 	if (rcnt == 0)
 	    break; /* End of body */
 	nl = memchr(buffer + length, '\n', rcnt);
@@ -1684,7 +1707,7 @@ nht_i_NextLine(char * token, pNhtConn conn, int* remaining, int size)
     else if(length == sizeof buffer)
 	{
 	mssError(1,"NHT","Line too long in file upload POST request");
-	return -1;
+	return -2;
 	}
     else
 	{
@@ -1692,11 +1715,12 @@ nht_i_NextLine(char * token, pNhtConn conn, int* remaining, int size)
 	consumed = length;
 	}
    
-    nht_i_UnreadBody(conn, remaining, buffer + consumed, length - consumed); //Unread extra data.
+    if(nht_i_UnreadBody(conn, remaining, buffer + consumed, length - consumed) < 0) //Unread extra data.
+	return -2;
     if(end >= size)
 	{
 	mssError(1,"NHT","Line too long in file upload POST request");
-	return -1;
+	return -2;
 	}
     memcpy(token, buffer, end); /* Copy relevant data into token. */
     token[end] = '\0';
