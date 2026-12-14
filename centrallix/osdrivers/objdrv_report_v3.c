@@ -3144,8 +3144,6 @@ rpt_internal_GraphToImage(pRptChartContext ctx)
     error:
 	if (img)
 	    prtFreeImage(img);
-	if (rawdata)
-	    free(rawdata);
 	return NULL;
     }
 
