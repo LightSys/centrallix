@@ -22,6 +22,9 @@
 #include <complex.h>
 #include <mgl2/mgl_cf.h>
 #endif
+#if defined(HAVE_MGL1) || defined(HAVE_MGL2)
+#define RPT_HAVE_MATHGL 1
+#endif
 #include "obj.h"
 #include "cxlib/expect.h"
 #include "cxlib/mtask.h"
@@ -245,6 +248,7 @@ typedef struct
     RptChartValues, *pRptChartValues;
 
 
+#ifdef RPT_HAVE_MATHGL
 /*** Chart context ***/
 typedef struct
     {
@@ -288,6 +292,7 @@ typedef struct
     pXArray	texts;		/* escaped copies of text, freed with the context */
     }
     RptChartContext, *pRptChartContext;
+#endif
 
 
 /*** Chart type driver ***/
@@ -3066,6 +3071,7 @@ rpt_internal_DoForm(pRptData inf, pStructInf form, pRptSession rs, int container
     }
 
 
+#ifdef RPT_HAVE_MATHGL
 /*** rpt_internal_MglColor() takes a color hex value and finds the nearest MathGL
  *** color that matches it.
  ***/
@@ -4728,6 +4734,23 @@ rpt_internal_DoChart(pRptData inf, pStructInf chart, pRptSession rs, int contain
 	    nmFree(ctx, sizeof(RptChartContext));
 	return errval;
     }
+#else
+/*** rpt_internal_DoChart skips a hidden chart and fails on a visible one:
+ *** this build has no chart support.
+ ***/
+int
+rpt_internal_DoChart(pRptData inf, pStructInf chart, pRptSession rs, int container_handle)
+    {
+    int rval;
+
+	/** Conditional rendering of the chart **/
+	rval = rpt_internal_CheckCondition(inf, chart);
+	if (rval <= 0) return rval;
+
+	mssError(1, "RPT", "Failed to print chart '%s': Centrallix was built without MathGL", chart->Name);
+    return -1;
+    }
+#endif
 
 #if 00
 /*** rpt_internal_DoFooter - generate a report footer on demand.  This is
@@ -6904,9 +6927,11 @@ rptInitialize()
 	xaInit(&RPT_INF.ChartDrivers,16);
 
 	/** Chart drivers **/
+#ifdef RPT_HAVE_MATHGL
 	rpt_internal_RegisterChartDriver("bar", rpt_internal_BarChart_PreProcess, rpt_internal_BarChart_Setup, rpt_internal_BarChart_Generate);
 	rpt_internal_RegisterChartDriver("line", rpt_internal_LineChart_PreProcess, rpt_internal_LineChart_Setup, rpt_internal_LineChart_Generate);
 	rpt_internal_RegisterChartDriver("pie", rpt_internal_PieChart_PreProcess, rpt_internal_PieChart_Setup, rpt_internal_PieChart_Generate);
+#endif
 
 	/** Setup the structure **/
 	strcpy(drv->Name,"RPT - Reporting Translation Driver");
