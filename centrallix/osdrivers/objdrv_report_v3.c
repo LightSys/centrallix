@@ -1541,7 +1541,7 @@ rpt_internal_PrepareQuery(pRptData inf, pStructInf object, pRptSession rs, int i
 		if (v == 0 || v > links.nItems)
 		    {
 		    mssError(1,"RPT","Parameter error in table/form '%s' source '%s' sql", object->Name, src);
-		    nmSysFree(newsql);
+		    xsFree(newsql);
 		    xsFree(sql_str);
 		    return NULL;
 		    }
@@ -3150,8 +3150,6 @@ rpt_internal_GraphToImage(pRptChartContext ctx)
     error:
 	if (img)
 	    prtFreeImage(img);
-	if (rawdata)
-	    free(rawdata);
 	return NULL;
     }
 
