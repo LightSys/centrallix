@@ -42,3 +42,5 @@ Attribute [truncate($-123.123,3)]:    money   -$123.123
 Attribute [truncate($-123.123,-3)]:    money   $0.00 
 Attribute [truncate($-123.123,4)]:    money   -$123.123 
 Attribute [truncate($-123.123,-4)]:    money   $0.00 
+Attribute [truncate(null)]:   string  NULL
+Attribute [truncate(123.123,null)]:   double  NULL

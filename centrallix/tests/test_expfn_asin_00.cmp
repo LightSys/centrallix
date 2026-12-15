@@ -28,3 +28,4 @@ Attribute [asin(sin(-4))]:   double  0.858407346410207
 Attribute [asin(sin(-5))]:   double  1.28318530717959
 Attribute [asin(sin(-6))]:   double  0.283185307179586
 Attribute [asin(sin(-7))]:   double  -0.716814692820413
+Attribute [asin(null)]:   double  NULL

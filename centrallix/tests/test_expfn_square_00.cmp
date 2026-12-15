@@ -5,3 +5,4 @@ Attribute [square(5)]:  integer  25
 Attribute [square(-5)]:  integer  25
 Attribute [square(2.2)]:   double  4.84
 Attribute [square(-2.2)]:   double  4.84
+Attribute [square(null)]:   string  NULL

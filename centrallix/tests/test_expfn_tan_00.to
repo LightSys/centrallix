@@ -69,3 +69,5 @@ query select 'tan(-7)' = tan(-7)
 
 
 
+
+query select 'tan(null)' = tan(null)

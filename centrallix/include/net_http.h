@@ -176,7 +176,7 @@ typedef struct
     pSemaphore	ControlMsgs;
     XArray	ControlMsgsList;
     pNhtUser	User;
-    int		LastAccess;
+    long long	LastAccess;
     pXHashTable	CachedApps;
     char	LastIPAddr[20];
     XArray	OsmlQueryList;	/* array of pNhtQuery */

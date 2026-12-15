@@ -30,3 +30,5 @@ query select 'degrees(-6.28318530717959)' = degrees(-6.28318530717959)
 
 query select 'degrees(-12.5663706143592)' = degrees(-12.5663706143592)
 
+
+query select 'degrees(null)' = degrees(null)

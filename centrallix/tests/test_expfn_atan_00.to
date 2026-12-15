@@ -64,3 +64,5 @@ query select 'atan(tan(-6))' = atan(tan(-6))
 
 query select 'atan(tan(-7))' = atan(tan(-7))
 
+
+query select 'atan(null)' = atan(null)

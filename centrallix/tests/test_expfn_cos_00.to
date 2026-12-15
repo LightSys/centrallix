@@ -59,3 +59,5 @@ query select 'cos(-5)' = cos(-5)
 query select 'cos(-6)' = cos(-6)
 
 query select 'cos(-7)' = cos(-7)
+
+query select 'cos(null)' = cos(null)

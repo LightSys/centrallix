@@ -1042,7 +1042,7 @@ nfsstat* nnfs_internal_nfsproc_rename(renameargs* param)
 	{
 	if(objWrite(newObj,buf,i,0,0)!=i)
 	    {
-	    mssError("NNFS",0,"problem copying file!");
+	    mssError(0,"NNFS","problem copying file!");
 	    }
 	if(NNFS_DEBUG & NNFS_DEBUG_READ_WRITE)
 	    printf("wrote %i bytes\n",i);
@@ -2572,7 +2572,7 @@ nnfsInitialize()
 	NNFS.threads = (pThreadInfo)nmMalloc(NNFS.numThreads*sizeof(ThreadInfo));
 	if(!NNFS.threads)
 	    {
-	    mssError("NNFS",1,"Unable to get memory for threads");
+	    mssError(1,"NNFS","Unable to get memory for threads");
 	    CXSEC_EXIT(NFS_FN_KEY);
 	    return -1;
 	    }

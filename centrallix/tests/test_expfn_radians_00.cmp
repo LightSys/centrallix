@@ -13,3 +13,4 @@ Attribute [radians(-180)]:   double  -3.14159265358979
 Attribute [radians(-270)]:   double  -4.71238898038469
 Attribute [radians(-360)]:   double  -6.28318530717959
 Attribute [radians(-720)]:   double  -12.5663706143592
+Attribute [radians(null)]:   double  NULL

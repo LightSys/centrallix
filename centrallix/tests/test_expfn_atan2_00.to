@@ -64,3 +64,7 @@ query select 'atan2(sin(-6),cos(-6))' = atan2(sin(-6),cos(-6))
 
 query select 'atan2(sin(-7)),cos(-7))' = atan2(sin(-7),cos(-7))
 
+
+query select 'atan2(null,1)' = atan2(null,1)
+
+query select 'atan2(1,null)' = atan2(1,null)

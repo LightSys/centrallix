@@ -30,3 +30,4 @@ Attribute [atan(tan(-4))]:   double  -0.858407346410207
 Attribute [atan(tan(-5))]:   double  1.28318530717959
 Attribute [atan(tan(-6))]:   double  0.283185307179586
 Attribute [atan(tan(-7))]:   double  -0.716814692820414
+Attribute [atan(null)]:   double  NULL

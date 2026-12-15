@@ -6,3 +6,4 @@ Attribute [sqrt(4)]:   double  2.0
 Attribute [sqrt(5.5)]:   double  2.34520787991171
 Attribute [sqrt(-2)]:   double  NULL
 Attribute [sqrt(-5.5)]:   double  NULL
+Attribute [sqrt(null)]:   double  NULL

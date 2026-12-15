@@ -13,3 +13,4 @@ Attribute [degrees(-3.14159265358979)]:   double  -180.0
 Attribute [degrees(-4.71238898038469)]:   double  -270.0
 Attribute [degrees(-6.28318530717959)]:   double  -360.0
 Attribute [degrees(-12.5663706143592)]:   double  -720.000000000002
+Attribute [degrees(null)]:   double  NULL
