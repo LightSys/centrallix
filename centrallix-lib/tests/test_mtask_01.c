@@ -117,11 +117,9 @@ test(char** tname)
 	    if (mt01_kill_blocked(mt01_read_victim) < 0)
 		return -1;
 
-#ifdef MTASK_USEPTHREADS
 	    /** Blocked in thMultiWait() via thSleep() (caller-owned requests). **/
 	    if (mt01_kill_blocked(mt01_sleep_victim) < 0)
 		return -1;
-#endif
 
 	    /** Killed while the locked scheduler keeps it from starting. **/
 	    thLock();

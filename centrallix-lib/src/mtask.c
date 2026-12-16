@@ -375,6 +375,29 @@ evAdd(pEventReq event)
     }
 
 
+/*** MT_INTERNAL_WITHDRAWWAITS removes a thread's waits from the event wait
+ *** table when the thread is killed while blocked.  Those wait requests
+ *** are either the caller-owned requests of a thMultiWait(), often on the
+ *** thread's stack, which are left alone, or the single request that a
+ *** thWait(), fd*, net*, or sy* call allocated, which is freed here since
+ *** that call will never resume.
+ ***/
+static void
+mt_internal_WithdrawWaits(pThread thr)
+    {
+    pEventReq event;
+    int i;
+
+	for(i=0;i<MTASK.nEvents;i++) if (MTASK.EventWaitTable[i]->Thr == thr)
+	    {
+	    event = evRemoveIdx(i);
+	    i--;
+	    if (!(thr->Flags & THR_F_MULTIWAIT))
+		nmFree(event, sizeof(EventReq));
+	    }
+    }
+
+
 /*** MTSIGPIPE processes broken-pipe signals for threads.  If current thread
  *** is set, we can assume that the thread in question caused the sigpipe.
  *** If so, we kill that thread.  Otherwise, we ignore it.
@@ -975,25 +998,12 @@ static pEventReq mt_internal_PollEvents[MT_MAX_EVENTS];
 
 #ifdef MTASK_USEPTHREADS
 /*** MT_INTERNAL_KILLSELF completes a pending thKill() on the current
- *** thread.  It withdraws the waits the thread was blocked in from the
- *** event wait table and then exits the thread.  Those wait requests were
- *** either the caller-owned requests of a thMultiWait(), which are left
- *** alone, or the single request that a thWait(), fd*, net*, or sy* call
- *** allocated, which is freed here since that call will never resume.
+ *** thread: it withdraws the waits the thread was blocked in and exits.
  ***/
 static void
 mt_internal_KillSelf()
     {
-    pEventReq event;
-    int i;
-
-	for(i=0;i<MTASK.nEvents;i++) if (MTASK.EventWaitTable[i]->Thr == MTASK.CurrentThread)
-	    {
-	    event = evRemoveIdx(i);
-	    i--;
-	    if (!(MTASK.CurrentThread->Flags & THR_F_MULTIWAIT))
-		nmFree(event, sizeof(EventReq));
-	    }
+	mt_internal_WithdrawWaits(MTASK.CurrentThread);
 	thExit();
     }
 #endif
@@ -1795,11 +1805,7 @@ thKill(pThread thr)
 	thr->Status = THR_S_RUNNABLE;
 #else
 	/** Thread has any waits in system event wait table? **/
-	for(i=0;i<MTASK.nEvents;i++) if (MTASK.EventWaitTable[i]->Thr == thr)
-	    {
-	    nmFree(evRemoveIdx(i),sizeof(EventReq));
-	    i--;
-	    }
+	mt_internal_WithdrawWaits(thr);
 
 	/** Any thread waiting on this thread? **/
 	for(i=0;i<MTASK.nEvents;i++) if (MTASK.EventWaitTable[i]->Object == thr)
@@ -2088,13 +2094,9 @@ thMultiWait(int event_cnt, pEventReq event_req[])
 		        }
 		    }
 		MTASK.CurrentThread->Status = THR_S_BLOCKED;
-#ifdef MTASK_USEPTHREADS
 		MTASK.CurrentThread->Flags |= THR_F_MULTIWAIT;
 		mtSched();
 		MTASK.CurrentThread->Flags &= ~THR_F_MULTIWAIT;
-#else
-		mtSched();
-#endif
 		for(i=0;i<event_cnt;i++) 
 		    {
 		    evRemoveIdx(event_req[i]->TableIdx);
