@@ -858,7 +858,9 @@ r_mtRun_Spacer()
 #endif
     if (!MTASK.CurrentThread->StackBottom) MTASK.CurrentThread->StackBottom = (unsigned char*)buf;
     r_newthr->StartFn(r_newthr->StartParam);
-    return 0; /* never returns */
+
+    /** A start function that returns ends its thread here; its carved stack frames may be gone. **/
+    thExit();
     }
 
 int
