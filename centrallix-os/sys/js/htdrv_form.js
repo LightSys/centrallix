@@ -360,7 +360,7 @@ function form_cb_object_available(data, osrc, why)
 	}
     if (data)
 	{
-	if ((this.mode == 'Modify' || this.mode == 'New') && this.allowmerge && why == 'refresh')
+	if ((this.mode == 'Modify' || this.mode == 'New') && this.allowmerge && (why == 'refresh' || why == 'realign'))
 	    {
 	    go_view = true;
 	    do_merge = true;

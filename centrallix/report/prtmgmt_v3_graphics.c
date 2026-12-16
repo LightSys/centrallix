@@ -799,7 +799,7 @@ svgSanityCheck(char* svg_data, int length)
     if (!rsvg) 
     {
 	mssError(1, "PRT", "SVG sanity check failed: %s", rsvg_err->message);
-        g_object_unref(rsvg_err);
+        g_error_free(rsvg_err);
         return -1;    
     }
 

@@ -38,7 +38,7 @@
 #include "cxlib/strtcpy.h"
 #include "cxlib/qprintf.h"
 #include "cxss/cxss.h"
-#include "json/json.h"
+#include "json-c/json.h"
 #include "application.h"
 
 /************************************************************************/

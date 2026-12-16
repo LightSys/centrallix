@@ -123,7 +123,7 @@ ptodFree(pTObjData ptod)
 
 	/** Ok, now free the ptod itself **/
 	if (ptod->Flags & DATA_TF_ATTACHED)
-	    nmSysFree(ptod);
+	    nmSysFree(ptod); /* ATTACHED ptods are nmSysMalloc()'d */
 	else
 	    nmFree(ptod, sizeof(TObjData));
 
@@ -240,7 +240,8 @@ ptodCopy(pTObjData src, pTObjData dst)
 
 
 /*** ptodDuplicate() - duplicate a ptod object by allocating a new one.  Flags
- *** indicate UNMANAGED/ATTACHED status.
+ *** indicate UNMANAGED/ATTACHED status.  An ATTACHED duplicate must be
+ *** allocated with nmSysMalloc(), since ptodFree() frees it with nmSysFree().
  ***/
 pTObjData
 ptodDuplicate(pTObjData ptod, int flags)
