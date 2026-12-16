@@ -42,7 +42,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Base Library						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* You may use these files and this library under the terms of the	*/
 /* GNU Lesser General Public License, Version 2.1, contained in the	*/
@@ -69,25 +69,30 @@
 #include "xringqueue.h"
 
 /** Internal stuff **/
+#ifndef MTASK_USEPTHREADS
 int mtRunStartFn(pThread new_thr, int idx);
 int r_mtRunStartFn();
+#endif
 int mtSched();
 
 #ifdef MTASK_USEPTHREADS
 static void* mt_internal_ThreadTrampoline(void* arg);
+static void mt_internal_KillSelf() __attribute__ ((noreturn));
 #endif
 
 #define MT_MAX_THREADS		256
 #define MT_MAX_EVENTS		(MT_MAX_THREADS * 4)
+#define MT_TICK_MAX		1
+
+#ifdef MTASK_USEPTHREADS
+#define MT_PTHREAD_STACKSIZE	(512 * 1024)	/* per-thread stack; replaces the carved MT_MAX_STACK regions (tunable) */
+#define MT_STACK_HIGHWATER	(MT_PTHREAD_STACKSIZE - 64 * 1024)	/* recursion limit, leaving a 64KB cushion */
+#else
 #define MT_MAX_STACK		(31 * 2048)
 #define MT_STACK_HIGHWATER	(24 * 2048)
 /*#define MT_MAX_STACK		(31 * 1024)
 #define MT_STACK_HIGHWATER	(24 * 1024)*/
 #define MT_TASKSEP		256
-#define MT_TICK_MAX		1
-
-#ifdef MTASK_USEPTHREADS
-#define MT_PTHREAD_STACKSIZE	(512 * 1024)	/* per-thread stack; replaces the carved MT_MAX_STACK regions (tunable) */
 #endif
 
 //#define dbg_write(x,y,z) write(x,y,z)
@@ -378,6 +383,11 @@ void
 mtSigPipe()
     {
     signal(SIGPIPE,mtSigPipe);
+#ifdef MTASK_USEPTHREADS
+    /** A SIGPIPE raised on a non-MTASK (e.g., library) thread is ignored. **/
+    if (!MTASK.CurrentThread || !pthread_equal(pthread_self(), MTASK.CurrentThread->PThread))
+	return;
+#endif
     if (MTASK.CurrentThread && !(MTASK.CurrentThread->Flags & THR_F_IGNPIPE)) 
         {
 	printf("Thread %s received SIGPIPE, exiting.\n",MTASK.CurrentThread->Name);
@@ -396,7 +406,12 @@ void
 mtSigSegv()
     {
     MTASK.MTFlags |= MT_F_SEGV;
+#ifdef MTASK_USEPTHREADS
+    /** A fault on any OS thread but the running MTASK thread ends the process. **/
+    if (MTASK.CurrentThread && pthread_equal(pthread_self(), MTASK.CurrentThread->PThread))
+#else
     if (MTASK.CurrentThread)
+#endif
         {
 	printf("Thread %s received SIGSEGV, terminating.\n", MTASK.CurrentThread->Name);
         signal(SIGSEGV,mtSigSegv);
@@ -415,6 +430,16 @@ mtSigSegv()
  ***/
 void mtTrapSignal(int signum)
     {
+#ifdef MTASK_USEPTHREADS
+    unsigned char sigbyte = (unsigned char)signum;
+    int saved_errno = errno;
+    ssize_t rval;
+
+    /** Queue the signal and wake the scheduler; a full pipe drops it. **/
+    rval = write(MTASK.WakeupPipe[1], &sigbyte, 1);
+    (void)rval;
+    errno = saved_errno;
+#else
     int* sig;
     sig = (int*)nmMalloc(sizeof(int));
     if(!sig)
@@ -424,6 +449,7 @@ void mtTrapSignal(int signum)
 	}
     *sig = signum;
     xrqEnqueue(&MTASK.PendingSignals,sig);
+#endif
     }
 
 
@@ -607,25 +633,22 @@ mtInitialize(int flags, void (*start_fn)())
 	xhInit(&MTASK.SignalHandlers,16,4);
 
 #ifdef MTASK_USEPTHREADS
-	/** Initialize the global lock ("GIL") and the scheduler wakeup
-	 ** self-pipe.  In this phase these are set up but not yet used; the
-	 ** setjmp/longjmp scheduler below remains the active context-switch
-	 ** mechanism.
-	 **/
+	/** Initialize the global lock ("GIL") and the signal wakeup pipe. **/
 	pthread_mutex_init(&MTASK.GIL, NULL);
-	if (pipe(MTASK.WakeupPipe) == 0)
+	if (pipe(MTASK.WakeupPipe) < 0)
 	    {
-	    int arg = 1;
-	    if (ioctl(MTASK.WakeupPipe[0], FIONBIO, &arg) < 0 || ioctl(MTASK.WakeupPipe[1], FIONBIO, &arg) < 0)
+	    perror("MTASK: could not create signal wakeup pipe");
+	    return NULL;
+	    }
+	for(i=0;i<2;i++)
+	    {
+	    if (fcntl(MTASK.WakeupPipe[i], F_SETFL, O_NONBLOCK) < 0 || fcntl(MTASK.WakeupPipe[i], F_SETFD, FD_CLOEXEC) < 0)
 		{
+		perror("MTASK: could not configure signal wakeup pipe");
 		close(MTASK.WakeupPipe[0]);
 		close(MTASK.WakeupPipe[1]);
-		MTASK.WakeupPipe[0] = MTASK.WakeupPipe[1] = -1;
+		return NULL;
 		}
-	    }
-	else
-	    {
-	    MTASK.WakeupPipe[0] = MTASK.WakeupPipe[1] = -1;
 	    }
 #endif
 
@@ -667,7 +690,7 @@ mtInitialize(int flags, void (*start_fn)())
 	MTASK.CurrentThread->SecContext.SecParamDestructor = NULL;
 	MTASK.CurrentThread->Stack = NULL;
 	MTASK.CurrentThread->StackBottom = NULL;
-#ifdef USING_VALGRIND
+#if defined(USING_VALGRIND) && !defined(MTASK_USEPTHREADS)
 	MTASK.CurrentThread->ValgrindStackID = 0;
 #endif
 #ifdef MTASK_USEPTHREADS
@@ -700,8 +723,10 @@ mtInitialize(int flags, void (*start_fn)())
 	MTASK.TicksPerSec = CLK_TCK;
 #endif
 	
+#ifndef MTASK_USEPTHREADS
 	/** Initialize the thread creation jmp buffer **/
 	mtRunStartFn(NULL,0);
+#endif
 
 	/** Initialize signals **/
 	signal(SIGPIPE, mtSigPipe);
@@ -720,6 +745,7 @@ mtInitialize(int flags, void (*start_fn)())
 	MTASK.RunningThread = MTASK.CurrentThread;
 	MTASK.CurrentThread->Flags &= ~THR_F_STARTING;
 	MTASK.CurrentThread->Status = THR_S_EXECUTING;
+	MTASK.CurrentThread->Stack = (unsigned char*)&flags;
 	MTASK.CurrentThread->StartFn(MTASK.CurrentThread->StartParam);
 	thExit();
 #else
@@ -732,6 +758,7 @@ mtInitialize(int flags, void (*start_fn)())
     }
 
 
+#ifndef MTASK_USEPTHREADS
 /*** MTRUNSTARTFN allocates stack space and starts a new thread's new
  *** function.  This is a bit strange.  We have to have some kind of
  *** platform independent way of creating stack area, so we call this
@@ -835,6 +862,7 @@ r_mtRunStartFn()
     /* thExit(); */
     return 0;	/* should never return */
     }
+#endif
 
 /*** mtProcessSignals is an internal-only function to process the list of pending signals
  ***   I had to add this, as there's three places to process signals, and I didn't want to put this code
@@ -843,6 +871,29 @@ r_mtRunStartFn()
 int mtProcessSignals()
     {
     int processed = 0;
+#ifdef MTASK_USEPTHREADS
+    unsigned char sigbytes[64];
+    int sig;
+    int n, j, i;
+    pXArray list;
+
+    /** Each byte in the wakeup pipe is one signal queued by mtTrapSignal(). **/
+    while((n = read(MTASK.WakeupPipe[0], sigbytes, sizeof(sigbytes))) > 0)
+	{
+	for(j=0;j<n;j++)
+	    {
+	    sig = sigbytes[j];
+	    list = (pXArray) xhLookup(&MTASK.SignalHandlers,(char*)&sig);
+	    if (!list) continue;
+	    for(i=0;i<xaCount(list);i++)
+		{
+		void (*start_fn)() = xaGetItem(list,i);
+		thCreate(start_fn,0,NULL);
+		processed++;
+		}
+	    }
+	}
+#else
     int *sig;
     while((sig = (int*)xrqDequeue(&MTASK.PendingSignals)))
 	{
@@ -860,6 +911,7 @@ int mtProcessSignals()
 	    }
 	nmFree(sig, sizeof(int));
 	}
+#endif
     return processed;
     }
 
@@ -913,8 +965,38 @@ mt_internal_SwitchToContext(pMTSecContext context)
  ** thread's small stack.  Only one scheduler pass uses them at a time; a
  ** nested pass (via signal-handler thread creation) abandons the outer one.
  **/
+#ifdef MTASK_USEPTHREADS
+static struct pollfd mt_internal_PollFds[MT_MAX_EVENTS + 1];	/* last slot: wakeup pipe */
+#else
 static struct pollfd mt_internal_PollFds[MT_MAX_EVENTS];
+#endif
 static pEventReq mt_internal_PollEvents[MT_MAX_EVENTS];
+
+
+#ifdef MTASK_USEPTHREADS
+/*** MT_INTERNAL_KILLSELF completes a pending thKill() on the current
+ *** thread.  It withdraws the waits the thread was blocked in from the
+ *** event wait table and then exits the thread.  Those wait requests were
+ *** either the caller-owned requests of a thMultiWait(), which are left
+ *** alone, or the single request that a thWait(), fd*, net*, or sy* call
+ *** allocated, which is freed here since that call will never resume.
+ ***/
+static void
+mt_internal_KillSelf()
+    {
+    pEventReq event;
+    int i;
+
+	for(i=0;i<MTASK.nEvents;i++) if (MTASK.EventWaitTable[i]->Thr == MTASK.CurrentThread)
+	    {
+	    event = evRemoveIdx(i);
+	    i--;
+	    if (!(MTASK.CurrentThread->Flags & THR_F_MULTIWAIT))
+		nmFree(event, sizeof(EventReq));
+	    }
+	thExit();
+    }
+#endif
 
 
 /*** MTSCHED is the main thread scheduling and blocking i/o processing
@@ -1113,7 +1195,15 @@ mtSched()
 	if(MTASK.DebugLevel & (MTASK_DEBUG_SHOW_IO_SELECT | MTASK_DEBUG_SHOW_NON_IO_SELECT))
 	    printf("poll (%i fds, timeout %i ms)\n", n_pfds, timeout_ms);
 #endif
+#ifdef MTASK_USEPTHREADS
+	/** The wakeup pipe follows the n_pfds event slots. **/
+	mt_internal_PollFds[n_pfds].fd = MTASK.WakeupPipe[0];
+	mt_internal_PollFds[n_pfds].events = POLLIN;
+	mt_internal_PollFds[n_pfds].revents = 0;
+	rval = poll(mt_internal_PollFds, (nfds_t)(n_pfds + 1), timeout_ms);
+#else
 	rval = poll(mt_internal_PollFds, (nfds_t)n_pfds, timeout_ms);
+#endif
 	eno = errno;
 #ifdef MTASK_DEBUG
 	if(MTASK.DebugLevel & (MTASK_DEBUG_SHOW_IO_SELECT | MTASK_DEBUG_SHOW_NON_IO_SELECT))
@@ -1142,6 +1232,15 @@ mtSched()
 		    mt_internal_PollFds[j].revents = POLLERR;
 		}
 	    }
+
+#ifdef MTASK_USEPTHREADS
+	/** A signal arrived: rebuild the poll set after handler threads are created. **/
+	if (rval > 0 && mt_internal_PollFds[n_pfds].revents)
+	    {
+	    tx = mtRealTicks();
+	    goto RETRY_SELECT;
+	    }
+#endif
 
 	/** Did the select() delay? **/
 	tx2 = mtRealTicks();
@@ -1269,6 +1368,16 @@ mtSched()
 		    lowest_run_thr = MTASK.ThreadTable[i];
 		    k = i;
 		    }
+#ifdef MTASK_USEPTHREADS
+		/** A thread with a pending thKill() runs first so it exits promptly. **/
+		if (MTASK.ThreadTable[i]->Status == THR_S_RUNNABLE &&
+		    (MTASK.ThreadTable[i]->Flags & THR_F_KILLED) && lowest_runnable >= 0)
+		    {
+		    lowest_runnable = -1;
+		    lowest_run_thr = MTASK.ThreadTable[i];
+		    k = i;
+		    }
+#endif
 		}
 	    }
 
@@ -1361,6 +1470,8 @@ mtSched()
 	    {
 	    while (MTASK.RunningThread != caller)
 		pthread_cond_wait(&caller->CondGo, &MTASK.GIL);
+	    if (caller->Flags & THR_F_KILLED)
+		mt_internal_KillSelf();
 	    }
 #else
 	/** Jump into the thread... **/
@@ -1401,6 +1512,9 @@ mt_internal_ThreadTrampoline(void* arg)
 	 ** scheduler set CurrentThread, our status, and credentials before
 	 ** signaling us.  Run the start function.
 	 **/
+	if (self->Flags & THR_F_KILLED)
+	    mt_internal_KillSelf();
+	self->Stack = (unsigned char*)&self;
 	self->StartFn(self->StartParam);
 
 	/** Start function returned normally; exit the thread. **/
@@ -1446,7 +1560,7 @@ thCreate(void (*start_fn)(), int priority, void* start_param)
 	memcpy(thr->SecContext.GroupList, MTASK.CurGroupList, MTASK.CurNGroups * sizeof(gid_t));
 	thr->Stack = NULL;
 	thr->StackBottom = NULL;
-#ifdef USING_VALGRIND
+#if defined(USING_VALGRIND) && !defined(MTASK_USEPTHREADS)
 	thr->ValgrindStackID = 0;
 #endif
 #ifdef MTASK_USEPTHREADS
@@ -1606,7 +1720,7 @@ thExit()
 	if (old_param && MTASK.CurrentThread->SecContext.ThrParamUnLink)
 	    MTASK.CurrentThread->SecContext.ThrParamUnLink(old_param);
 
-#ifdef USING_VALGRIND
+#if defined(USING_VALGRIND) && !defined(MTASK_USEPTHREADS)
 	VALGRIND_STACK_DEREGISTER(MTASK.CurrentThread->ValgrindStackID);
 #endif
 #ifdef MTASK_USEPTHREADS
@@ -1656,12 +1770,18 @@ thExit()
 /*** THKILL terminates another specified thread.  If a thread tries
  *** to "commit suicide" (i.e., thKill(NULL)), this function transfers
  *** control to thExit().
+ ***
+ *** With pthreads, the kill is cooperative: the target is marked and made
+ *** runnable, and it exits itself the next time it is scheduled, so its
+ *** waiters are released at that point rather than during this call.
  ***/
 int
 thKill(pThread thr)
     {
+#ifndef MTASK_USEPTHREADS
     register int i;
     void* old_param;
+#endif
 
     	/** Param check **/
 	if (!thr) thr = MTASK.CurrentThread;
@@ -1669,6 +1789,11 @@ thKill(pThread thr)
 	/** Current thread?  If so, do thExit. **/
 	if (thr == MTASK.CurrentThread) thExit();
 
+#ifdef MTASK_USEPTHREADS
+	/** The target runs mt_internal_KillSelf() when next scheduled. **/
+	thr->Flags |= THR_F_KILLED;
+	thr->Status = THR_S_RUNNABLE;
+#else
 	/** Thread has any waits in system event wait table? **/
 	for(i=0;i<MTASK.nEvents;i++) if (MTASK.EventWaitTable[i]->Thr == thr)
 	    {
@@ -1709,12 +1834,10 @@ thKill(pThread thr)
 #ifdef USING_VALGRIND
 	VALGRIND_STACK_DEREGISTER(thr->ValgrindStackID);
 #endif
-#ifdef MTASK_USEPTHREADS
-	pthread_cond_destroy(&thr->CondGo);
-#endif
 
 	/** Free the structure. **/
 	nmFree(thr, sizeof(Thread));
+#endif
 
 	/** Schedule next thread **/
 	mtSched();
@@ -1965,7 +2088,13 @@ thMultiWait(int event_cnt, pEventReq event_req[])
 		        }
 		    }
 		MTASK.CurrentThread->Status = THR_S_BLOCKED;
+#ifdef MTASK_USEPTHREADS
+		MTASK.CurrentThread->Flags |= THR_F_MULTIWAIT;
 		mtSched();
+		MTASK.CurrentThread->Flags &= ~THR_F_MULTIWAIT;
+#else
+		mtSched();
+#endif
 		for(i=0;i<event_cnt;i++) 
 		    {
 		    evRemoveIdx(event_req[i]->TableIdx);
