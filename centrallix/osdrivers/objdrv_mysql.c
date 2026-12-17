@@ -208,6 +208,7 @@ mysd_internal_GetConn(pMysdNode node)
     int min_access;
     char* username;
     char* password;
+    int err_mark;
 
         /** Is one available from the node's connection pool? **/
         conn_cnt = xaCount(&node->Conns);
@@ -326,13 +327,14 @@ mysd_internal_GetConn(pMysdNode node)
 		    /** Successfully connected using user default password.
 		     ** Now try to change the password.
 		     **/
+		    err_mark = mssErrorMark();
 		    result = mysd_internal_RunQuery_conn(conn, node, "SET PASSWORD = PASSWORD('?')", password);
 
 		    if (result == MYSD_RUNQUERY_ERROR)
 			{
 			mssWarn("MYSD", "could not update password for user [%s]: %s.",
 				username, mysql_error(&conn->Handle));
-			mssClearError();
+			mssClearErrorsTo(err_mark); /* Fallback: Keep the old password. */
 			}
 		    }
 		else
@@ -351,9 +353,11 @@ mysd_internal_GetConn(pMysdNode node)
             xaAddItem(&node->Conns, conn);
 
 	    /** get character set information **/
+	    err_mark = mssErrorMark();
 	    result = mysd_internal_RunQuery_conn(conn, node, "SELECT DEFAULT_CHARACTER_SET_NAME FROM information_schema.SCHEMATA  WHERE SCHEMA_NAME = '?'", node->Database);
 	    if (!result || result == MYSD_RUNQUERY_ERROR)
 		{
+		mssClearErrorsTo(err_mark); /* Fallback: Use no collation. */
 		/** just set to all NULLs **/
 		strcpy(node->DatabaseCollation, "");
 		}
@@ -786,6 +790,7 @@ mysd_internal_GetTData(pMysdNode node, char* tablename)
     pMysdTable tdata = NULL;
     int length;
     int rowcnt;
+    int err_mark;
 
         /** Value cached already? **/
         tdata = (pMysdTable)xhLookup(&node->Tables, tablename);
@@ -820,6 +825,7 @@ mysd_internal_GetTData(pMysdNode node, char* tablename)
 	/** Get annotation data **/
         if (result && result != MYSD_RUNQUERY_ERROR)
             mysql_free_result(result);
+	err_mark = mssErrorMark();
 	result = mysd_internal_RunQuery(node, "SELECT a,b,c FROM `?` WHERE a = '?'", node->AnnotTable, tablename);
         if (result && result != MYSD_RUNQUERY_ERROR)
 	    {
@@ -834,6 +840,10 @@ mysd_internal_GetTData(pMysdNode node, char* tablename)
 		    tdata->RowAnnotExpr = (pExpression)expCompileExpression((row[2])?(row[2]):"''", tdata->ObjList, MLX_F_ICASE | MLX_F_FILENAMES, 0);
 		    }
 		}
+	    }
+	else
+	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Use no annotation. */
 	    }
 
     error:
@@ -1767,6 +1777,7 @@ mysd_internal_TreeToClause(pExpression tree, pMysdTable *tdata, pXString where_c
     DateTime cmp_dt;
     int cmp_dt_side;
     int folded;
+    int err_mark;
 
 	/** Check recursion **/
 	if (thExcessiveRecursion())
@@ -2013,6 +2024,7 @@ mysd_internal_TreeToClause(pExpression tree, pMysdTable *tdata, pXString where_c
 		if (!strcmp(tree->Name,"convert") && tree->Children.nItems == 2 &&
 			mysd_internal_IsFoldable((pExpression)(tree->Children.Items[1])))
 		    {
+		    err_mark = mssErrorMark();
 		    if (expEvalTree(tree, NULL) >= 0)
 			{
 			/** Only fold results that can be written as SQL literals below. **/
@@ -2023,7 +2035,7 @@ mysd_internal_TreeToClause(pExpression tree, pMysdTable *tdata, pXString where_c
 		    else
 			{
 			mssWarn("MYSD", "could not evaluate constant convert(), passing it to MySQL instead");
-			mssClearError();
+			mssClearErrorsTo(err_mark); /* Fallback: Let MySQL evaluate it. */
 			}
 		    }
 

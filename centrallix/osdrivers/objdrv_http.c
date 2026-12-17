@@ -1937,6 +1937,7 @@ http_internal_StartConnection(pHttpData inf)
     int	redir_cnt = 0;
     int rval;
     char* ptr;
+    int err_mark;
 
 	while(1)
 	    {
@@ -1956,6 +1957,7 @@ http_internal_StartConnection(pHttpData inf)
 		}
 
 	    /** Try the connection **/
+	    err_mark = mssErrorMark();
 	    rval = http_internal_GetPageStream(inf);
 
 	    /** Basic result types **/
@@ -1986,6 +1988,7 @@ http_internal_StartConnection(pHttpData inf)
 		}
 	    else if (rval == HTTP_CONN_S_HTTP401 && !inf->SentAuth && inf->HadAuth)
 		{
+		mssClearErrorsTo(err_mark); /* Fallback: Retry with auth. */
 		inf->SendAuth++;
 		continue;
 		}
@@ -2018,6 +2021,7 @@ http_internal_StartConnection(pHttpData inf)
 		    }
 
 		/** Wait a delay and try again **/
+		mssClearErrorsTo(err_mark); /* Fallback: Retry after a delay. */
 		if (HTTP_OS_DEBUG)
 		    printf("http: retry #%d, waiting %dms\n", inf->RetryCount+1, (int)(inf->RetryDelay * 1000));
 		thSleep((int)(inf->RetryDelay * 1000 + 0.5));
@@ -3153,6 +3157,7 @@ httpInitialize()
     int retval;
     char temp[256];
     char* ptr;
+    int err_mark;
 
 	/** Allocate the driver **/
 	drv = (pObjDriver)nmMalloc(sizeof(ObjDriver));
@@ -3176,11 +3181,12 @@ httpInitialize()
 	xhInit(&HTTP_INF.ServerData, 255, 0);
 
 	/** Set up header nonce **/
+	err_mark = mssErrorMark();
 	HTTP_INF.NonceData = cxssKeystreamNew(NULL, 0);
 	if (!HTTP_INF.NonceData)
 	    {
 	    mssWarn("HTTP", "X-Nonce headers will not be emitted.");
-	    mssClearError();
+	    mssClearErrorsTo(err_mark); /* Fallback: Skip nonce headers. */
 	    }
 
 	/** Setup the structure **/

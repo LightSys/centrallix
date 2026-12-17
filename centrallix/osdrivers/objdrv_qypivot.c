@@ -22,7 +22,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2012 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -381,6 +381,7 @@ qyp_internal_LoadDatum(pQypData inf, pObject source_subobj)
     char* ptr;
     int given_type;
     int actual_type;
+    int err_mark;
 
 	/** allocate the datum **/
 	one_datum = (pQypDatum)nmMalloc(sizeof(QypDatum));
@@ -434,16 +435,23 @@ qyp_internal_LoadDatum(pQypData inf, pObject source_subobj)
 	    {
 	    if (given_type == DATA_T_UNAVAILABLE || given_type == inf->Node->ValueTypes[i])
 		{
+		err_mark = mssErrorMark();
 		actual_type = objGetAttrType(source_subobj, inf->Node->ValueNames[i]);
 		if (actual_type < 0 || actual_type == DATA_T_UNAVAILABLE)
+		    {
+		    mssClearErrorsTo(err_mark); /* Fallback: Try the next value field. */
 		    continue;
+		    }
 		if (given_type != DATA_T_UNAVAILABLE && actual_type != given_type)
 		    {
 		    mssError(1, "QYP", "Type mismatch on attribute value field '%s'", inf->Node->ValueNames[i]);
 		    goto error;
 		    }
 		if (objGetAttrValue(source_subobj, inf->Node->ValueNames[i], actual_type, &(one_datum->Data.Data)) != 0)
+		    {
+		    mssClearErrorsTo(err_mark); /* Fallback: Try the next value field. */
 		    continue;
+		    }
 		one_datum->Data.DataType = actual_type;
 		one_datum->Data.Flags = 0;
 		one_datum->SourceValueID = i;
@@ -1011,6 +1019,7 @@ qypOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
     char buf[1];
     pQypNode qyp_node;
     int rval;
+    int err_mark;
 
 	/** If CREAT and EXCL, we only create, failing if already exists. **/
 	if ((obj->Mode & O_CREAT) && (obj->Mode & O_EXCL) && (obj->SubPtr == obj->Pathname->nElements))
@@ -1027,12 +1036,14 @@ qypOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	if (!node)
 	    {
 	    objRead(obj->Prev, buf, 0, 0, OBJ_U_SEEK);
+	    err_mark = mssErrorMark();
 	    node = snReadNode(obj->Prev);
 	    }
 
 	/** If no node, and user said CREAT ok, try that. **/
 	if (!node && (obj->Mode & O_CREAT) && (obj->SubPtr == obj->Pathname->nElements))
 	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Create a new node. */
 	    node = snNewNode(obj->Prev, usrtype);
 	    }
 
