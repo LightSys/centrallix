@@ -26,6 +26,7 @@
 #define RPT_HAVE_MATHGL 1
 #endif
 #include "obj.h"
+#include "obj_private.h"
 #include "cxlib/expect.h"
 #include "cxlib/mtask.h"
 #include "cxlib/xarray.h"
