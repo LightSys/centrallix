@@ -25,6 +25,44 @@ Some files use CRLF line endings (e.g. `centrallix-doc/Widgets/widgets.xml`). Pr
 ## Searching
 Use `rg` (if available) instead of `grep`. It's faster, but skips gitignored, hidden, and binary files. The project symlinks files and directories, so add `-L`. `rg` treats structure files (e.g. `.app`, `.cmp`) as binary, so add `-a` for them. Combine flags as needed (e.g. `rg -La "pattern"`), or fall back to `grep`.
 
+# Committing Code
+
+## Committer Name
+When generating commits, include both the agent name and the name of the actual user in the commit message, for example "John Smith w. Claude".
+
+# Code Quality
+
+## Auditability
+In general, write code that is straightforward to audit and review.  Avoid particularly clever code unless it improves readability, significantly improves performance, or is required by the algorithm.
+
+## Error handling
+Functions that must roll back work from multiple error handling blocks should use an error: label or an end: label and transfer control there to do rollbacks prior to a failure return.
+
+## Checked builds
+Security-sensitive code can include assert() calls to ensure assumptions hold true.
+
+## Testing
+Relevant tests should be created, prioritizing existing testing frameworks in use, and requesting permission before adding new frameworks to the repository.
+
+## High-risk constructs to scrutinize
+The use of the following constructions should receive extra scrutiny, even though some may be necessary:
+- Functions with an integer (of any size) return value that can either return information (>= 0) or fail (< 0), such as snprintf(), or functions that have more than one failure mode with different return values depending on the platform or situation, such as snprintf().
+- Functions that write to a buffer or array but which are not aware of its size, such as strcpy().
+- Array or buffer use without clear evidence that out-of-bounds access is infeasible.
+- Memory size computations that do not adequately take into account integer overflows and underflows as failure modes.
+- Inconsistent or unclear object ownership that could result in a leak or a double free.
+- Filesystem race conditions that could expose data or result in I/O to the wrong object.
+- Sensitive data (keys, passwords, etc.) that may need to be scrubbed, for example with cxssShred() or cxsecShred().
+- Keeping state in a server process without adequate controls for mitigating excess state accumulation.
+- Construction of string data mixing data and control structures (mixed privilege) without adequate encoding or filtering to ensure separation of data and control.
+- Input sanitization that results in brittle coupling between distant code elements.
+- Security countermeasures that create unanticipated security vulnerabilities.
+- User-controlled data, code, or operations that result in unbounded resource consumption.
+- Supply-chain dependencies without credible verification and update.
+- Cryptographic routine misuse.
+- Security-sensitive operations without reasonable defaults.
+- Authentication and authorization decisions without reasonably auditable protection against bypass.
+- Ignored error conditions that could compromise security.
 
 # Terms
 

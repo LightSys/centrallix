@@ -5,7 +5,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Base Library						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* You may use these files and this library under the terms of the	*/
 /* GNU Lesser General Public License, Version 2.1, contained in the	*/
@@ -22,7 +22,6 @@
 /************************************************************************/
 
 
-#include <setjmp.h>
 #include <sys/types.h>
 #include <grp.h>
 #include <sys/socket.h>
@@ -45,6 +44,8 @@
 
 #ifdef MTASK_USEPTHREADS
 #include <pthread.h>
+#else
+#include <setjmp.h>
 #endif
 
 /** General **/
@@ -117,11 +118,13 @@ typedef struct _THR
     MTSecContext SecContext;			/* security context of thread */
     void	(*StartFn)();			/* start function */
     void*	StartParam;			/* Param to pass to start fn */
+#ifndef MTASK_USEPTHREADS
     int		BlkReturnCode;			/* Return code for longjmp */
     jmp_buf	SavedEnv;			/* for context switches */
+#endif
     unsigned char*  Stack;			/* approx. stack start ptr */
     unsigned char*  StackBottom;		/* stack ptr at last entry into mtSched */
-#ifdef USING_VALGRIND
+#if defined(USING_VALGRIND) && !defined(MTASK_USEPTHREADS)
     unsigned int    ValgrindStackID;
 #endif
 #ifdef MTASK_USEPTHREADS
@@ -137,6 +140,8 @@ typedef struct _THR
 
 #define THR_F_STARTING	1
 #define THR_F_IGNPIPE	2			/* ignore SIGPIPE */
+#define THR_F_KILLED	4			/* thKill() pending; exits at next scheduling */
+#define THR_F_MULTIWAIT	8			/* internal: blocked waits are thMultiWait()'s */
 
 
 /** File Descriptor data structure **/
