@@ -1,0 +1,12 @@
+Flags: can_have_subobjects cant_add_attrs cant_seek cant_have_content no_content 
+Attributes:
+            outer_type: "system/query" [Hints: ]
+            inner_type: "system/void" [Hints: ]
+          content_type: "system/void" [Hints: ]
+                  name: "testquery" [Hints: ]
+            annotation: "" [Hints: ]
+     last_modification: (no such attribute)
+
+Methods:
+  (no methods)
+
