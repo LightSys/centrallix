@@ -48,21 +48,30 @@ mt04_waiter(void* v)
     thExit();
     }
 
-/*** mt04_start_blocked - starts a thread and lets it block on the semaphore.
+/*** mt04_start_blocked - starts a named thread and lets it block on the
+ *** semaphore.  The scheduler stays locked until the name is set, so the
+ *** thread is always found by name rather than by a pointer that may be
+ *** stale once it exits.
  ***/
-static pThread
-mt04_start_blocked(void (*fn)())
+static int
+mt04_start_blocked(void (*fn)(), const char* name)
     {
     pThread thr;
 
+    thLock();
     thr = thCreate(fn, 0, NULL);
-    if (!thr)
-	return NULL;
-    if (thSleep(20) < 0)
-	return NULL;
-    if (thr->Status != THR_S_BLOCKED)
-	return NULL;
-    return thr;
+    if (thr && thSetName(thr, name) < 0)
+	{
+	thKill(thr);
+	thr = NULL;
+	}
+    thUnlock();
+    if (!thr || thSleep(20) < 0)
+	return -1;
+    thr = thGetByName(name);
+    if (!thr || thr->Status != THR_S_BLOCKED)
+	return -1;
+    return 0;
     }
 
 /*** mt04_wait_count - waits until only the given number of threads is left.
@@ -84,6 +93,26 @@ mt04_wait_count(int n_threads)
     return -1;
     }
 
+/*** mt04_stop_threads - kills the test's threads that are still running and
+ *** waits for them to exit.
+ ***/
+static int
+mt04_stop_threads()
+    {
+    pThread thr;
+    int rval = 0;
+
+    thr = thGetByName("mt04_victim");
+    if (thr && thKill(thr) < 0)
+	rval = -1;
+    thr = thGetByName("mt04_waiter");
+    if (thr && thKill(thr) < 0)
+	rval = -1;
+    if (mt04_wait_count(1) < 0)
+	rval = -1;
+    return rval;
+    }
+
 /*** mt04_kill_case - a victim and a waiter block on the semaphore, in that
  *** order; the victim is killed and one count is posted.  The waiter must
  *** get the count either way round.
@@ -96,13 +125,13 @@ mt04_kill_case(int post_first)
     int rval = 0;
 
     got = mt04_waiter_got;
-    victim = mt04_start_blocked(mt04_victim);
-    if (!victim || !mt04_start_blocked(mt04_waiter))
+    if (mt04_start_blocked(mt04_victim, "mt04_victim") < 0 || mt04_start_blocked(mt04_waiter, "mt04_waiter") < 0)
 	return -1;
     thLock();
     if (post_first && syPostSem(mt04_sem, 1, 0) < 0)
 	rval = -1;
-    if (thKill(victim) < 0)
+    victim = thGetByName("mt04_victim");
+    if (!victim || thKill(victim) < 0)
 	rval = -1;
     if (!post_first && syPostSem(mt04_sem, 1, 0) < 0)
 	rval = -1;
@@ -124,7 +153,7 @@ mt04_double_post_case()
     int rval = 0;
 
     got = mt04_waiter_got;
-    if (!mt04_start_blocked(mt04_waiter))
+    if (mt04_start_blocked(mt04_waiter, "mt04_waiter") < 0)
 	return -1;
     thLock();
     if (syPostSem(mt04_sem, 1, 0) < 0 || syPostSem(mt04_sem, 1, 0) < 0)
@@ -146,6 +175,7 @@ test(char** tname)
     struct tms t;
     clock_t start;
     volatile long long spin = 0;
+    long long rval = -1;
 
 	*tname = "mtask-04 semaphore counts survive thKill and repeated posts";
 
@@ -157,19 +187,19 @@ test(char** tname)
 	    {
 	    /** Count posted after the kill. **/
 	    if (mt04_kill_case(0) < 0)
-		return -1;
+		goto out;
 
 	    /** Count already granted to the victim when it is killed. **/
 	    if (mt04_kill_case(1) < 0)
-		return -1;
+		goto out;
 
 	    /** A second post must not be granted to the same wait. **/
 	    if (mt04_double_post_case() < 0)
-		return -1;
+		goto out;
 	    }
 
 	if (mt04_victim_returned != 0)
-	    return -1;
+	    goto out;
 
 	/** Use some CPU time so the driver's ops/sec figure is defined. **/
 	times(&t);
@@ -179,5 +209,14 @@ test(char** tname)
 	    times(&t);
 	    } while (t.tms_utime + t.tms_stime == start);
 
-    return 3 * MT04_ROUNDS;
+	rval = 3 * MT04_ROUNDS;
+
+    out:
+	/** Threads go first, so none is waiting when the semaphore goes. **/
+	if (mt04_stop_threads() < 0)
+	    rval = -1;
+	if (syDestroySem(mt04_sem, 0) < 0)
+	    rval = -1;
+
+    return rval;
     }
