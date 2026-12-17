@@ -16,13 +16,14 @@
 #include "st_node.h"
 #include "expression.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "hints.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2012 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -735,9 +736,9 @@ qyp_internal_ObjToObjname(pQypNode node, pObject obj, int maxlen, char* name, ch
 
 	    /** copy to the buffers **/
 	    keyptrs[i] = keyptrbuf+offset;
-	    strcpy(name+offset, strval);
+	    strtcpy(name+offset, strval, maxlen - offset);
 	    name[offset+len] = '|';
-	    strcpy(keyptrbuf+offset, strval);
+	    strtcpy(keyptrbuf+offset, strval, maxlen - offset);
 	    offset += (len+1);
 	    }
 	if (offset) name[offset-1] = '\0';
@@ -982,9 +983,9 @@ qyp_internal_New(pQypData inf, pObjTrxTree *oxt)
 			len = strlen(ptr);
 			if (offset + len + 1 + 1 >= sizeof(inf->ObjName))
 			    return -1;
-			strcpy(inf->ObjName + offset, ptr);
+			strtcpy(inf->ObjName + offset, ptr, sizeof(inf->ObjName) - offset);
 			offset += len;
-			strcpy(inf->ObjName + offset, "|");
+			strtcpy(inf->ObjName + offset, "|", sizeof(inf->ObjName) - offset);
 			offset++;
 			}
 		    }
@@ -1847,7 +1848,7 @@ qypInitialize()
 	xhInit(&QYP_INF.NodeCache, 255, 0);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"QYP - QueryPivot Translation Driver");
+	strtcpy(drv->Name, "QYP - QueryPivot Translation Driver", sizeof(drv->Name));
 	drv->Capabilities = OBJDRV_C_TRANS | OBJDRV_C_FULLQUERY;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/querypivot");

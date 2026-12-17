@@ -15,7 +15,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -120,7 +120,7 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	else
 	    shadow_radius = 0;
 	wgtrGetPropertyValue(tree, "shadow_radius", DATA_T_INTEGER, POD(&shadow_radius));
-	strcpy(shadow_color, "black");
+	strtcpy(shadow_color, "black", sizeof(shadow_color));
 	if (shadow_radius > 0)
 	    {
 	    if (wgtrGetPropertyValue(tree, "shadow_color", DATA_T_STRING, POD(&ptr)) == 0)
@@ -133,11 +133,11 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"border_radius",DATA_T_INTEGER,POD(&border_radius)) != 0)
 	    border_radius=0;
 	if (wgtrGetPropertyValue(tree,"border_color",DATA_T_STRING,POD(&ptr)) != 0)
-	    strcpy(border_color, "#ffffff");
+	    strtcpy(border_color, "#ffffff", sizeof(border_color));
 	else
 	    strtcpy(border_color, ptr, sizeof(border_color));
 	if (wgtrGetPropertyValue(tree,"border_style",DATA_T_STRING,POD(&ptr)) != 0)
-	    strcpy(border_style, "outset");
+	    strtcpy(border_style, "outset", sizeof(border_style));
 	else
 	    strtcpy(border_style, ptr, sizeof(border_style));
 	if (!strcmp(border_style, "none") || !strcmp(border_style, "hidden"))
@@ -186,7 +186,7 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	    }
 	else
 	    {
-	    strcpy(sel,"");
+	    strtcpy(sel, "", sizeof(sel));
 	    }
 	if (wgtrGetPropertyValue(tree,"selected_index", DATA_T_INTEGER, POD(&sel_idx)) != 0)
 	    {
@@ -214,9 +214,9 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"textcolor",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(tab_txt, ptr, sizeof(tab_txt));
 	else
-	    strcpy(tab_txt,"black");
+	    strtcpy(tab_txt, "black", sizeof(tab_txt));
 	if (strpbrk(tab_txt, "{};&<>\"\'"))
-	    strcpy(tab_txt,"black");
+	    strtcpy(tab_txt, "black", sizeof(tab_txt));
 
 	/** Determine offset to actual tab pages **/
 	switch(tloc)
@@ -261,11 +261,11 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 		wgtrGetPropertyValue(tabpage_obj,"name",DATA_T_STRING,POD(&ptr));
 
 		if(wgtrGetPropertyValue(tabpage_obj,"type",DATA_T_STRING,POD(&type)) != 0)
-		    strcpy(page_type,"static");
+		    strtcpy(page_type, "static", sizeof(page_type));
 		else if(!strcmp(type,"static") || !strcmp(type,"dynamic"))
-		    strcpy(page_type,type);
+		    strtcpy(page_type, type, sizeof(page_type));
 		else
-		    strcpy(page_type,"static");
+		    strtcpy(page_type, "static", sizeof(page_type));
 		is_selected = (i+1 == sel_idx || (!*sel && i == 0) || !strcmp(sel,ptr));
 		bg = is_selected?main_bg:inactive_bg;
 		if (wgtrGetPropertyValue(tabpage_obj,"title",DATA_T_STRING,POD(&tabname)) != 0)
@@ -314,12 +314,12 @@ httabRender(pHtSession s, pWgtrNode tree, int z)
 	    wgtrGetPropertyValue(tabpage_obj,"name",DATA_T_STRING,POD(&ptr));
 	    is_selected = (i+1 == sel_idx || (!*sel && i == 0) || !strcmp(sel,ptr));
 	    if(wgtrGetPropertyValue(tabpage_obj,"type",DATA_T_STRING,POD(&type)) != 0)
-		strcpy(page_type,"static");
+		strtcpy(page_type, "static", sizeof(page_type));
 	    else if(!strcmp(type,"static") || !strcmp(type,"dynamic"))
-		strcpy(page_type,type);
+		strtcpy(page_type, type, sizeof(page_type));
 	    else
-		strcpy(page_type,"static");
-	    strcpy(fieldname,"");
+		strtcpy(page_type, "static", sizeof(page_type));
+	    strtcpy(fieldname, "", sizeof(fieldname));
 	    if(!strcmp(page_type,"dynamic"))
 		{
 		if(wgtrGetPropertyValue(tabpage_obj,"fieldname",DATA_T_STRING,POD(&field)) == 0)
@@ -390,8 +390,8 @@ httabInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Tab Control Driver");
-	strcpy(drv->WidgetName,"tab");
+	strtcpy(drv->Name, "DHTML Tab Control Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "tab", sizeof(drv->WidgetName));
 	drv->Render = httabRender;
 	/*xaAddItem(&(drv->PseudoTypes), "tabpage");*/
 
@@ -402,8 +402,8 @@ httabInitialize()
 
 	drv = htrAllocDriver();
 	if (!drv) return -1;
-	strcpy(drv->Name,"DHTML Tab Page Driver");
-	strcpy(drv->WidgetName,"tabpage");
+	strtcpy(drv->Name, "DHTML Tab Page Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "tabpage", sizeof(drv->WidgetName));
 	drv->Render = httabRender_page;
 	htrRegisterDriver(drv);
 	htrAddSupport(drv, "dhtml");

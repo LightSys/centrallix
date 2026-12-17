@@ -13,6 +13,7 @@
 #include "prtmgmt_v3/prtmgmt_v3.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -297,7 +298,7 @@ prt_pagelm_Initialize()
 	lm->SetValue = NULL;
 	lm->Reflow = NULL;
 	lm->Finalize = NULL;
-	strcpy(lm->Name, "paged");
+	strtcpy(lm->Name, "paged", sizeof(lm->Name));
 
 	/** Register the layout manager **/
 	prtRegisterLayoutMgr(lm);

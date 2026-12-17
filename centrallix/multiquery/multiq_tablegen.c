@@ -11,6 +11,7 @@
 #include "multiquery.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 
 
 /************************************************************************/
@@ -835,7 +836,7 @@ mqtInitialize()
 	nmRegister(sizeof(MQTData), "MQTData");
 
 	/** Fill in the structure elements **/
-	strcpy(drv->Name, "MQT - MultiQuery Tabular Data Module");
+	strtcpy(drv->Name, "MQT - MultiQuery Tabular Data Module", sizeof(drv->Name));
 	drv->Precedence = 4000;
 	drv->Flags = 0;
 	drv->Analyze = mqtAnalyze;

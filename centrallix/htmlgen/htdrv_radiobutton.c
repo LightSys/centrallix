@@ -100,7 +100,7 @@ int htrbRender(pHtSession s, pWgtrNode tree, int z) {
    if (wgtrGetPropertyValue(tree,"textcolor",DATA_T_STRING,POD(&ptr)) == 0)
       strtcpy(textcolor,ptr,sizeof(textcolor));
    else
-      strcpy(textcolor,"black");
+      strtcpy(textcolor, "black", sizeof(textcolor));
 
    /** Outline color? **/
    htrGetBackground(tree,"outline",!s->Capabilities.Dom0NS,outline_background,sizeof(outline_background));
@@ -316,8 +316,8 @@ int htrbInitialize() {
    if (!drv) return -1;
 
    /** Fill in the structure. **/
-   strcpy(drv->Name,"DHTML RadioButton Driver");
-   strcpy(drv->WidgetName,"radiobuttonpanel");
+   strtcpy(drv->Name, "DHTML RadioButton Driver", sizeof(drv->Name));
+   strtcpy(drv->WidgetName, "radiobuttonpanel", sizeof(drv->WidgetName));
    drv->Render = htrbRender;
 
    /** Events **/ 

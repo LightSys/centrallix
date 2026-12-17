@@ -14,7 +14,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2007 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -198,8 +198,8 @@ htmsInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML MultiScroll Driver");
-	strcpy(drv->WidgetName,"multiscroll");
+	strtcpy(drv->Name, "DHTML MultiScroll Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "multiscroll", sizeof(drv->WidgetName));
 	drv->Render = htmsRender;
 
 	htrAddEvent(drv,"Click");
@@ -218,8 +218,8 @@ htmsInitialize()
 
 	drv = htrAllocDriver();
 	if (!drv) return -1;
-	strcpy(drv->Name,"DHTML MultiScroll Part Driver");
-	strcpy(drv->WidgetName,"multiscrollpart");
+	strtcpy(drv->Name, "DHTML MultiScroll Part Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "multiscrollpart", sizeof(drv->WidgetName));
 	drv->Render = htmsRender_part;
 	htrRegisterDriver(drv);
 	htrAddSupport(drv, "dhtml");

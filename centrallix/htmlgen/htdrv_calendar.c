@@ -103,7 +103,7 @@ htcaRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"textcolor",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(textcolor,ptr,sizeof(textcolor));
 	else
-	    strcpy(textcolor,"black");
+	    strtcpy(textcolor, "black", sizeof(textcolor));
 
 	/** Data source field names **/
 	if (wgtrGetPropertyValue(tree, "eventdatefield", DATA_T_STRING, POD(&ptr)) != 0)
@@ -186,8 +186,8 @@ htcaInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Calendar View Driver");
-	strcpy(drv->WidgetName,"calendar");
+	strtcpy(drv->Name, "DHTML Calendar View Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "calendar", sizeof(drv->WidgetName));
 	drv->Render = htcaRender;
 
 	/** Events **/ 

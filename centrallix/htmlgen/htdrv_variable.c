@@ -135,8 +135,8 @@ htvblInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"Variable Object Driver");
-	strcpy(drv->WidgetName,"variable");
+	strtcpy(drv->Name, "Variable Object Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "variable", sizeof(drv->WidgetName));
 	drv->Render = htvblRender;
 
 	/** Register. **/

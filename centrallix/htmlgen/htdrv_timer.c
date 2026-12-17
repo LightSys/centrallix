@@ -99,8 +99,8 @@ httmInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Nonvisual Timer Widget");
-	strcpy(drv->WidgetName,"timer");
+	strtcpy(drv->Name, "DHTML Nonvisual Timer Widget", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "timer", sizeof(drv->WidgetName));
 	drv->Render = httmRender;
 
 	/** Add an 'expired' event **/

@@ -116,8 +116,8 @@ htuawinInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"User-Agent Window Object Driver");
-	strcpy(drv->WidgetName,"window");
+	strtcpy(drv->Name, "User-Agent Window Object Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "window", sizeof(drv->WidgetName));
 	drv->Render = htuawinRender;
 
 	/** Register. **/

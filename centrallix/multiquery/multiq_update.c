@@ -11,6 +11,7 @@
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
 #include "cxlib/xarray.h"
+#include "cxlib/strtcpy.h"
 
 
 /************************************************************************/
@@ -375,7 +376,7 @@ mquInitialize()
 	memset(drv,0,sizeof(QueryDriver));
 
 	/** Fill in the structure elements **/
-	strcpy(drv->Name, "MQU - MultiQuery UPDATE Statement Module");
+	strtcpy(drv->Name, "MQU - MultiQuery UPDATE Statement Module", sizeof(drv->Name));
 	drv->Precedence = 5000;
 	drv->Flags = 0;
 	drv->Analyze = mquAnalyze;

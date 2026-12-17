@@ -9,6 +9,7 @@
 #include "stparse.h"
 #include "st_node.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 /** module definintions **/
 #include "centrallix.h"
 
@@ -438,7 +439,7 @@ lnkInitialize()
 	LNK_INF.ThisDriver = drv;
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"LNK - Symbolic Link");
+	strtcpy(drv->Name, "LNK - Symbolic Link", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/symbolic-link");

@@ -16,13 +16,14 @@
 #include "st_node.h"
 #include "expression.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "endorsement_utils.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -1614,6 +1615,7 @@ int
 qytSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrxTree oxt)
     {
     pQytData inf = QYT(inf_v);
+    char* ptr;
 
 	/** Choose the attr name **/
 	if (!strcmp(attrname,"name"))
@@ -1621,6 +1623,11 @@ qytSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 	    if (datatype != DATA_T_STRING)
 		{
 		mssError(1,"QYT","Type mismatch setting attribute '%s' (should be string)", attrname);
+		return -1;
+		}
+	    if (strlen(val->String) >= ST_NAME_STRLEN)
+		{
+		mssError(1, "QYT", "Failed to set name: '%s' exceeds %d characters", val->String, ST_NAME_STRLEN - 1);
 		return -1;
 		}
 	    if (inf->NodeData == inf->BaseNode->Data)
@@ -1633,12 +1640,13 @@ qytSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 		    mssError(1,"QYT","SetAttr 'name': name too long for internal representation");
 		    return -1;
 		    }
-	        strcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf);
-	        strcpy(strrchr(inf->Pathname,'/')+1,val->String);
+	        strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
+	        ptr = strrchr(inf->Pathname,'/')+1;
+	        strtcpy(ptr, val->String, sizeof(inf->Pathname) - (ptr - inf->Pathname));
 	        if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname) < 0) return -1;
-	        strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	        strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 		}
-	    strcpy(inf->NodeData->Name,val->String);
+	    strtcpy(inf->NodeData->Name, val->String, ST_NAME_STRLEN);
 	    return 0;
 	    }
 
@@ -1839,7 +1847,7 @@ qytInitialize()
 	xaInit(&QYT_INF.ObjAttrCacheList,QYT_MAX_CACHE);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"QYT - QueryTree Translation Driver");
+	strtcpy(drv->Name, "QYT - QueryTree Translation Driver", sizeof(drv->Name));
 	drv->Capabilities = OBJDRV_C_FULLQUERY;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/querytree");

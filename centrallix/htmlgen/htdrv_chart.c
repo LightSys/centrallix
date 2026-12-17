@@ -387,8 +387,8 @@ htchtInitialize()
         if (!drv) return -1;
 
         /** Fill in the structure. **/
-        strcpy(drv->Name, "DHTML Chart Driver");
-        strcpy(drv->WidgetName, "chart");
+        strtcpy(drv->Name, "DHTML Chart Driver", sizeof(drv->Name));
+        strtcpy(drv->WidgetName, "chart", sizeof(drv->WidgetName));
         drv->Render = htchtRender;
         xaAddItem(&(drv->PseudoTypes), "chart-axis");
         xaAddItem(&(drv->PseudoTypes), "chart-series");

@@ -569,8 +569,10 @@ http_internal_Cleanup(pHttpData inf)
  ** m = match #
  **/
 #define CPYPMATCH(b,p,m) \
-	memset((p),0,pmatch[(m)].rm_eo-pmatch[(m)].rm_so+1);\
-	strncpy((p),b+pmatch[(m)].rm_so,pmatch[(m)].rm_eo-pmatch[(m)].rm_so);
+	do { \
+	if (pmatch[(m)].rm_so < 0) (p)[0] = '\0';\
+	else strtcpy((p),b+pmatch[(m)].rm_so,pmatch[(m)].rm_eo-pmatch[(m)].rm_so+1); \
+	} while (0)
 /** s = value to assign to
  ** m = match #
  **/
@@ -1789,8 +1791,7 @@ http_internal_GetPageStream(pHttpData inf)
 		if (p) nmSysFree(p); \
 		(p)=(char*)nmSysMalloc(pmatch[(m)].rm_eo-pmatch[(m)].rm_so+1);\
 		if(!(p)) goto error;\
-		memset((p),0,pmatch[(m)].rm_eo-pmatch[(m)].rm_so+1);\
-		strncpy((p),ptr2+pmatch[(m)].rm_so,pmatch[(m)].rm_eo-pmatch[(m)].rm_so);
+		strtcpy((p),ptr2+pmatch[(m)].rm_so,pmatch[(m)].rm_eo-pmatch[(m)].rm_so+1);
 
 		/** Protocol **/
 		COPY_FROM_PMATCH(inf->Protocol, 1);
@@ -2448,7 +2449,12 @@ httpOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 
 	/** Set object params. **/
 	inf->Node = node;
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	ptr = obj_internal_PathPart(obj->Pathname,0,0);
+	if (strtcpy(inf->Pathname, ptr, sizeof(inf->Pathname)) < 0)
+	    {
+	    mssError(1,"HTTP","Failed to open object: path '%s' exceeds %d characters", ptr, (int)sizeof(inf->Pathname) - 1);
+	    goto error;
+	    }
 	inf->Node->OpenCnt++;
 
 	/** Create the expression eval param list **/
@@ -3184,7 +3190,7 @@ httpInitialize()
 	    }
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"HTTP - HTTP/HTTPS Protocol for objectsystem");
+	strtcpy(drv->Name, "HTTP - HTTP/HTTPS Protocol for objectsystem", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),1);
 	xaAddItem(&(drv->RootContentTypes),"application/http");

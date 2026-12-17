@@ -14,7 +14,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -112,17 +112,17 @@ htibtnRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"pointimage",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(p_img,ptr,sizeof(p_img));
 	else
-	    strcpy(p_img, n_img);
+	    strtcpy(p_img, n_img, sizeof(p_img));
 
 	if (wgtrGetPropertyValue(tree,"clickimage",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(c_img,ptr,sizeof(c_img));
 	else
-	    strcpy(c_img, p_img);
+	    strtcpy(c_img, p_img, sizeof(c_img));
 
 	if (wgtrGetPropertyValue(tree,"disabledimage",DATA_T_STRING,POD(&ptr)) == 0)
 	    strtcpy(d_img,ptr,sizeof(d_img));
 	else
-	    strcpy(d_img, n_img);
+	    strtcpy(d_img, n_img, sizeof(d_img));
 
 	if(wgtrGetPropertyValue(tree,"tooltip",DATA_T_STRING,POD(&ptr)) == 0)
 	    tooltip=nmSysStrdup(ptr);
@@ -196,8 +196,8 @@ htibtnInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"HTML ImageButton Widget Driver");
-	strcpy(drv->WidgetName,"imagebutton");
+	strtcpy(drv->Name, "HTML ImageButton Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "imagebutton", sizeof(drv->WidgetName));
 	drv->Render = htibtnRender;
 
 	htrAddAction(drv,"Enable");

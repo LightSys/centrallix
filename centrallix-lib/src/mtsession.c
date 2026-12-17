@@ -313,8 +313,7 @@ mssAuthenticate(char* username, char* password, int bypass_crypt)
 		pwd = spw->sp_pwdp;
 		}
 #endif
-	    strncpy(salt,pwd,2);
-	    salt[2]=0;
+	    strtcpy(salt, pwd, sizeof(salt));
 
 	    if (!bypass_crypt)
 		{
@@ -907,7 +906,7 @@ mssSetParam(char* paramname, void* value)
 	    {
 	    p->Value = (char*)nmSysMalloc(strlen(value)+1);
 	    }
-	strcpy(p->Value, value);
+	strtcpy(p->Value, value, strlen(value)+1);
 	if (is_new) xhAdd(&s->Params, p->Name, (void*)p);
 
     return 0;

@@ -441,7 +441,7 @@ mqisInitialize()
 	memset(drv,0,sizeof(QueryDriver));
 
 	/** Fill in the structure elements **/
-	strcpy(drv->Name, "MQIS - MultiQuery InsertSelect Data Module");
+	strtcpy(drv->Name, "MQIS - MultiQuery InsertSelect Data Module", sizeof(drv->Name));
 	drv->Precedence = 5000;
 	drv->Flags = 0;
 	drv->Analyze = mqisAnalyze;

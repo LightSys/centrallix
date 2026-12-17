@@ -1577,7 +1577,7 @@ tmpInitialize()
 	memset(drv, 0, sizeof(ObjDriver));
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"TMP - Temporary objects driver");
+	strtcpy(drv->Name, "TMP - Temporary objects driver", sizeof(drv->Name));
 	drv->Capabilities = OBJDRV_C_FULLQUERY;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/tempobj");

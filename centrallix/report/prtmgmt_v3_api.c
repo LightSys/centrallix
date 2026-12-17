@@ -17,6 +17,7 @@
 #include "prtmgmt_v3/prtmgmt_v3.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -741,8 +742,7 @@ prtWriteString(int handle_id, char* str)
 	    /** Format it and add it to the container **/
 	    string_obj->Content = nmSysMalloc(len+2);
 	    string_obj->ContentSize = len+2;
-	    strncpy((char*)string_obj->Content, str, len);
-	    string_obj->Content[len] = 0;
+	    strtcpy((char*)string_obj->Content, str, len + 1);
 	    prt_internal_CopyAttrs(prt_internal_GetStyleObj(obj),string_obj);
 	    string_obj->Width = prt_internal_GetStringWidth(prt_internal_GetStyleObj(obj), (char*)string_obj->Content, -1);
 	    string_obj->ConfigWidth = string_obj->Width;

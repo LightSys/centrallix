@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include "cxlib/mtask.h"
 #include "cxlib/mtlexer.h"
+#include "cxlib/strtcpy.h"
 #include "obj.h"
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -141,8 +142,7 @@ testprt_process_cmd(pObjSession s, char* cmd)
 	    mlxCloseSession(ls);
 	    return;
 	    }
-	strncpy(cmdname,ptr,80);
-	cmdname[79] = 0;
+	strtcpy(cmdname, ptr, sizeof(cmdname));
 
 	/** Process commands **/
 	if (!strcmp(cmdname,"help"))

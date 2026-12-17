@@ -654,7 +654,7 @@ nht_i_ConnHandler(void* conn_v)
 			/** This isn't 100% ideal -- it causes a couple seconds of clock drift **/
 			if (strftime(timestr, sizeof(timestr), "%Y %m %d %T", timeptr) <= 0)
 			    {
-			    strcpy(timestr, "OK");
+			    strtcpy(timestr, "OK", sizeof(timestr));
 			    }
 			}
 		    nht_i_WriteResponse(conn, 200, "OK", NULL);
@@ -963,7 +963,7 @@ nht_i_TLSHandler(void* v)
 	thSetName(NULL,"HTTPS Network Listener");
 
 	/** Get our configuration **/
-	strcpy(listen_port,"843");
+	strtcpy(listen_port, "843", sizeof(listen_port));
 	my_config = stLookup(CxGlobals.ParsedConfig, "net_http");
 	if (my_config)
 	    {
@@ -1139,7 +1139,7 @@ nht_i_Handler(void* v)
 	thSetName(NULL,"HTTP Network Listener");
 
 	/** Get our configuration **/
-	strcpy(listen_port,"800");
+	strtcpy(listen_port, "800", sizeof(listen_port));
 	my_config = stLookup(CxGlobals.ParsedConfig, "net_http");
 	if (my_config)
 	    {

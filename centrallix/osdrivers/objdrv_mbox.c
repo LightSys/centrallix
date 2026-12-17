@@ -11,12 +11,13 @@
 #include "cxlib/mtsession.h"
 #include "centrallix.h"
 #include "cxlib/mtlexer.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -141,7 +142,14 @@ mboxOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree
 	if(MBOX_DEBUG & MBOX_DEBUG_INIT) printf("%s took: (%i,%i,%i) %s\n",__FILE__,obj->SubPtr,
 		obj->SubCnt,obj->Pathname->nElements,obj_internal_PathPart(obj->Pathname,0,0));
 
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,obj->SubCnt+1));
+	node_path = obj_internal_PathPart(obj->Pathname,0,obj->SubCnt+1);
+	if (strtcpy(inf->Pathname, node_path, sizeof(inf->Pathname)) < 0)
+	    {
+	    mssError(1,"MBOX","Failed to open object: path '%s' exceeds %d characters", node_path, (int)sizeof(inf->Pathname) - 1);
+	    xaDeInit(&inf->arr);
+	    nmFree(inf,sizeof(MboxData));
+	    return NULL;
+	    }
 
 	if(MBOX_DEBUG & MBOX_DEBUG_INIT) printf("%s is: %s\n",__FILE__,inf->Pathname);
 
@@ -390,7 +398,7 @@ mboxQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	    return NULL;
 	    }
 	*(ptr++) = '/';
-	strcpy(ptr,name);
+	strtcpy(ptr, name, sizeof(obj->Pathname->Pathbuf) - (ptr - obj->Pathname->Pathbuf));
 	obj->Pathname->Elements[obj->Pathname->nElements++] = ptr;
 	obj->SubCnt++;
 
@@ -398,7 +406,12 @@ mboxQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	inf = (pMboxData)nmMalloc(sizeof(MboxData));
 	if (!inf) return NULL;
 	memset(inf,0,sizeof(MboxData));
-	strcpy(inf->Pathname, obj->Pathname->Pathbuf);
+	if (strtcpy(inf->Pathname, obj->Pathname->Pathbuf, sizeof(inf->Pathname)) < 0)
+	    {
+	    mssError(1,"MBOX","Failed to open message: path '%s' exceeds %d characters", obj->Pathname->Pathbuf, (int)sizeof(inf->Pathname) - 1);
+	    nmFree(inf,sizeof(MboxData));
+	    return NULL;
+	    }
 	inf->Obj = obj;
 
 	/** copy the array of offsets **/
@@ -561,6 +574,7 @@ mboxSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
     {
     pMboxData inf = MBOX(inf_v);
     pStructInf find_inf;
+    char* ptr;
 
 	/** Choose the attr name **/
 	/** Changing name of node object? **/
@@ -576,14 +590,15 @@ mboxSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTr
 		    mssError(1,"MBOX","SetAttr 'name': name too large for internal representation");
 		    return -1;
 		    }
-	        strcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf);
-	        strcpy(strrchr(inf->Pathname,'/')+1,val->String);
+	        strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
+	        ptr = strrchr(inf->Pathname,'/')+1;
+	        strtcpy(ptr, val->String, sizeof(inf->Pathname) - (ptr - inf->Pathname));
 	        if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname) < 0) 
 		    {
 		    mssError(1,"MBOX","SetAttr 'name': could not rename structure file node object");
 		    return -1;
 		    }
-	        strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	        strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 		}
 	    return 0;
 	    }
@@ -697,7 +712,7 @@ mboxInitialize()
 	MBOX_INF.dmy_global_variable = 0;
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"MBOX - a mailbox driver");		/** <--- PUT YOUR DESCRIPTION HERE **/
+	strtcpy(drv->Name, "MBOX - a mailbox driver", sizeof(drv->Name));		/** <--- PUT YOUR DESCRIPTION HERE **/
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/mailbox");	/** <--- PUT YOUR OBJECT/TYPE HERE **/

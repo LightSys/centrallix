@@ -8,6 +8,7 @@
 #include "cxlib/xarray.h"
 #include "cxlib/xhash.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "wgtr.h"
 
 /************************************************************************/
@@ -80,8 +81,8 @@ int htfbInitialize() {
    if (!drv) return -1;
 
    /** Fill in the structure. **/
-   strcpy(drv->Name,"DHTML Form Bar Driver");
-   strcpy(drv->WidgetName,"formbar");
+   strtcpy(drv->Name, "DHTML Form Bar Driver", sizeof(drv->Name));
+   strtcpy(drv->WidgetName, "formbar", sizeof(drv->WidgetName));
    drv->Render = htfbRender;
 
 /*

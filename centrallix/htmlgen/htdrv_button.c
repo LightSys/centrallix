@@ -95,17 +95,17 @@ htbtnRender(pHtSession s, pWgtrNode tree, int z)
         if (wgtrGetPropertyValue(tree,"pointimage",DATA_T_STRING,POD(&ptr)) == 0)
             strtcpy(p_img,ptr,sizeof(p_img));
         else
-            strcpy(p_img, n_img);
+            strtcpy(p_img, n_img, sizeof(p_img));
 
         if (wgtrGetPropertyValue(tree,"clickimage",DATA_T_STRING,POD(&ptr)) == 0)
             strtcpy(c_img,ptr,sizeof(c_img));
         else
-            strcpy(c_img, n_img);
+            strtcpy(c_img, n_img, sizeof(c_img));
 
         if (wgtrGetPropertyValue(tree,"disabledimage",DATA_T_STRING,POD(&ptr)) == 0)
             strtcpy(d_img,ptr,sizeof(d_img));
         else
-            strcpy(d_img, n_img);
+            strtcpy(d_img, n_img, sizeof(d_img));
 	
 		/** Threestate button or twostate? **/
 		if (wgtrGetPropertyValue(tree,"tristate",DATA_T_STRING,POD(&ptr)) == 0 && !strcmp(ptr,"no")) is_ts = 0;
@@ -125,15 +125,15 @@ htbtnRender(pHtSession s, pWgtrNode tree, int z)
 		if (wgtrGetPropertyValue(tree,"fgcolor1",DATA_T_STRING,POD(&ptr)) == 0)
 		    strtcpy(fgcolor1,ptr,sizeof(fgcolor1));
 		else
-		    strcpy(fgcolor1,"white");
+		    strtcpy(fgcolor1, "white", sizeof(fgcolor1));
 		if (wgtrGetPropertyValue(tree,"fgcolor2",DATA_T_STRING,POD(&ptr)) == 0)
 		    strtcpy(fgcolor2,ptr,sizeof(fgcolor2));
 		else
-		    strcpy(fgcolor2,"black");
+		    strtcpy(fgcolor2, "black", sizeof(fgcolor2));
 		if (wgtrGetPropertyValue(tree,"disable_color",DATA_T_STRING,POD(&ptr)) == 0)
 		    strtcpy(disable_color,ptr,sizeof(disable_color));
 		else
-		    strcpy(disable_color,"#808080");
+		    strtcpy(disable_color, "#808080", sizeof(disable_color));
 
 	/* spacing between image and text if both are supplied */
 	if (wgtrGetPropertyValue(tree,"spacing",DATA_T_INTEGER,POD(&spacing)) != 0)  spacing=5;
@@ -413,8 +413,8 @@ htbtnInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"HTML Button Widget Driver");
-	strcpy(drv->WidgetName,"button");
+	strtcpy(drv->Name, "HTML Button Widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "button", sizeof(drv->WidgetName));
 	drv->Render = htbtnRender;
 
 	/** Add the 'click' event **/

@@ -12,6 +12,7 @@
 #include "prtmgmt_v3/prtmgmt_v3.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "centrallix.h"
 
 /************************************************************************/
@@ -402,7 +403,7 @@ prt_strictfm_Initialize()
 	/** Allocate the formatter structure, and init it **/
 	fmtdrv = prtAllocFormatter();
 	if (!fmtdrv) return -1;
-	strcpy(fmtdrv->Name, "strict");
+	strtcpy(fmtdrv->Name, "strict", sizeof(fmtdrv->Name));
 	fmtdrv->Probe = prt_strictfm_Probe;
 	fmtdrv->GetOutputType = prt_strictfm_GetOutputType;
 	fmtdrv->Generate = prt_strictfm_Generate;

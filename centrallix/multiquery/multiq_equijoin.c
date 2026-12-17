@@ -9,6 +9,7 @@
 #include "cxlib/xstring.h"
 #include "multiquery.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 
 /************************************************************************/
@@ -1223,7 +1224,7 @@ mqjInitialize()
 	nmRegister(sizeof(MqjJoinExec), "MqjJoinExec");
 
 	/** Fill in the structure elements **/
-	strcpy(drv->Name, "MQJ - MultiQuery Join Module");
+	strtcpy(drv->Name, "MQJ - MultiQuery Join Module", sizeof(drv->Name));
 	drv->Precedence = 3000;
 	drv->Flags = 0;
 	drv->Analyze = mqjAnalyze;

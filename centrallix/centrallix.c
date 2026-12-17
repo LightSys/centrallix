@@ -17,6 +17,7 @@
 #include "cxlib/xhash.h"
 #include "stparse.h"
 #include "cxlib/mtlexer.h"
+#include "cxlib/strtcpy.h"
 #include <signal.h>
 #include "wgtr.h"
 #include "iface.h"
@@ -296,7 +297,7 @@ cxSetupGlobals(int argc, char* argv[])
 
 	/** Default global values **/
 	memset(&CxGlobals, 0, sizeof(CxGlobals));
-	strcpy(CxGlobals.ConfigFileName, CENTRALLIX_CONFIG);
+	strtcpy(CxGlobals.ConfigFileName, CENTRALLIX_CONFIG, sizeof(CxGlobals.ConfigFileName));
 	CxGlobals.QuietInit = 0;
 	CxGlobals.ParsedConfig = NULL;
 	CxGlobals.ModuleList = NULL;

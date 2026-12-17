@@ -11,6 +11,7 @@
 #include "st_node.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 /** module definintions **/
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -980,7 +981,7 @@ jsonInitialize()
 	xhInit(&JSON_INF.Cache,17,0);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"JSON - Javascript Object Notation OS Driver");
+	strtcpy(drv->Name, "JSON - Javascript Object Notation OS Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),1);
 	xaAddItem(&(drv->RootContentTypes),"text/json");

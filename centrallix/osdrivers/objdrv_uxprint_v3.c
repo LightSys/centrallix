@@ -29,7 +29,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1999-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1999-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -220,9 +220,9 @@ uxp_internal_LoadPrintQueue(char* nodepath, pSnNode nodeinfo)
 		strtcpy(e->User, user, sizeof(e->User));
 		e->Percent = 0;
 		if (cnt==0)
-		    strcpy(e->Status, "Printing");
+		    strtcpy(e->Status, "Printing", sizeof(e->Status));
 		else
-		    strcpy(e->Status, "Queued");
+		    strtcpy(e->Status, "Queued", sizeof(e->Status));
 		strtcpy(e->Pathname, filename, sizeof(e->Pathname));
 		strtcpy(e->Name, strrchr(filename,'/')+1, sizeof(e->Name));
 
@@ -856,6 +856,7 @@ uxpSetAttrValue(void* inf_v, char* attrname, int datatype, void* val, pObjTrxTre
     {
     pUxpData inf = UXP(inf_v);
     pStructInf attr_inf;
+    char* ptr;
 
 	/** Choose the attr name **/
 	if (!strcmp(attrname,"name"))
@@ -874,13 +875,14 @@ uxpSetAttrValue(void* inf_v, char* attrname, int datatype, void* val, pObjTrxTre
 		return -1;
 		}
 	    strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
-	    strcpy(strrchr(inf->Pathname,'/')+1,*(char**)(val));
+	    ptr = strrchr(inf->Pathname,'/')+1;
+	    strtcpy(ptr, *(char**)(val), sizeof(inf->Pathname) - (ptr - inf->Pathname));
 	    if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname) < 0) 
 	        {
 		mssErrorErrno(1,"UXP","Could not rename printer node object");
 		return -1;
 		}
-	    strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	    strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 	    }
 	else
 	    {
@@ -988,7 +990,7 @@ uxpInitialize()
 	xhInit(&UXP_INF.PrintQueues,255,0);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"UXP - UNIX Printer Interface Driver");
+	strtcpy(drv->Name, "UXP - UNIX Printer Interface Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/printer");

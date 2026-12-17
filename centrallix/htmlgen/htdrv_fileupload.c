@@ -118,8 +118,8 @@ htfuInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML File Upload Driver");
-	strcpy(drv->WidgetName,"fileupload");
+	strtcpy(drv->Name, "DHTML File Upload Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "fileupload", sizeof(drv->WidgetName));
 	drv->Render = htfuRender;
 	
 	/** Add actions **/
