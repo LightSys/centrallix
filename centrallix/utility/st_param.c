@@ -97,6 +97,7 @@ stp_internal_evaluate_parameter(pStpInf inf, pStructInf attr, pObject obj)
     int exprsuccess;
     pXString tmpxstring;
     pStructInf tmpinf;
+    int err_mark;
 	/* We only have to parse strings */
    	if (attr->StrVal[0] != 0)
 	    {
@@ -109,6 +110,7 @@ stp_internal_evaluate_parameter(pStpInf inf, pStructInf attr, pObject obj)
 	    /* Evaluate */
 	    exprsuccess= -1;
 	    ExpParamObjects = expCreateParamList();
+	    err_mark = mssErrorMark();
 	    expression = expCompileExpression(tstr, ExpParamObjects,
 					     MLX_F_ICASE, 0);
 	    if (expression && (expression->ObjCoverageMask == 0))
@@ -156,6 +158,7 @@ stp_internal_evaluate_parameter(pStpInf inf, pStructInf attr, pObject obj)
 	    else
 		{
 		/* the expression failed.  use tstr if needed */
+		mssClearErrorsTo(err_mark); /* Fallback: Use the unevaluated string. */
 		if (strcmp(tstr, attr->StrVal[0]))
 		    {
 	            tmpstring=(char*)malloc(sizeof(char*) * strlen(tstr) +1);

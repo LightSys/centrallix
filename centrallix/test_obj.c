@@ -33,7 +33,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -1522,6 +1522,7 @@ start(void* v)
     char* ptr;
     int alloc;
     pApplication app;
+    int err_mark;
 
 	/** Initialize. **/
 	if (cxInitialize() < 0) thExit();
@@ -1638,7 +1639,9 @@ start(void* v)
 	/** -C cmd provided on command line? **/
 	if (TESTOBJ.Command[0])
 	    {
+	    err_mark = mssErrorMark();
 	    rval = testobj_do_cmd(s, TESTOBJ.Command, 1, NULL);
+	    mssClearErrorsTo(err_mark); /* Fallback: Report and continue with the command file. */
 	    }
 
 	/** Command file provided? **/
@@ -1659,7 +1662,9 @@ start(void* v)
 		    ptr = mlxStringVal(input_lx, &alloc);
 		    if (ptr) 
 			{
+			err_mark = mssErrorMark();
 			rval = testobj_do_cmd(s, ptr, 1, input_lx);
+			mssClearErrorsTo(err_mark); /* Fallback: Report and read the next command. */
 			nmSysFree(ptr);
 			if (rval == 1) break;
 			}
@@ -1703,7 +1708,9 @@ start(void* v)
 		thExit();
 		}
 
+	    err_mark = mssErrorMark();
 	    rval = testobj_do_cmd(s, inbuf, 0, NULL);
+	    mssClearErrorsTo(err_mark); /* Fallback: Report and read the next command. */
 	    if (rval == 1) break;
 	    }
 

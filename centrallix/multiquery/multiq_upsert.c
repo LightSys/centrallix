@@ -446,6 +446,7 @@ mqusFinish(pQueryElement qe, pQueryStatement stmt)
     int id;
     char* path;
     pObjectInfo info;
+    int err_mark;
 
 	cld = (pQueryElement)(qe->Children.Items[0]);
 	pdata = (pMqusData)qe->PrivateData;
@@ -468,11 +469,16 @@ mqusFinish(pQueryElement qe, pQueryStatement stmt)
 			if (info && !(info->Flags & OBJ_INFO_F_TEMPORARY))
 			    {
 			    path = objGetPathname(upd_obj);
+			    err_mark = mssErrorMark();
 			    refresh_obj = objOpenWithScope(stmt->Query->SessionID, path, OBJ_O_RDWR, 0600, "system/object", pdata->IsScoped?stmt->Query->Scope:NULL);
 			    if (refresh_obj)
 				{
 				expModifyParamByID(objlist, id, refresh_obj);
 				objClose(upd_obj);
+				}
+			    else
+				{
+				mssClearErrorsTo(err_mark); /* Fallback: Keep the unrefreshed object. */
 				}
 			    }
 			}
@@ -520,6 +526,7 @@ mqusFinish(pQueryElement qe, pQueryStatement stmt)
 		    /** See if the value is already correct - avoid a needless update op **/
 		    need_update = 1;
 		    expBindExpression(assign_exp, stmt->Query->ObjList, EXPR_CMP_REVERSE);
+		    err_mark = mssErrorMark();
 		    if (expEvalTree(assign_exp, stmt->Query->ObjList) >= 0)
 			{
 			if (expCompareExpressionValues(assign_exp, exp) == 1)
@@ -527,6 +534,10 @@ mqusFinish(pQueryElement qe, pQueryStatement stmt)
 			    /** Values are already the same **/
 			    need_update = 0;
 			    }
+			}
+		    else
+			{
+			mssClearErrorsTo(err_mark); /* Fallback: Update the value anyway. */
 			}
 
 		    /** Set the attribute on the object **/
