@@ -104,9 +104,10 @@ function htutil_escape(s)
     return new_s.replace(re, "%2f").replace(re2, "%2b");
     }
 
+// Escapes a CSS declaration value, matching the server's %STR&CSSVAL.
 function htutil_escape_cssval(s)
     {
-    var escchars = "!$%&()*+,.:=?@[]^`|~;{}<>/\\\"'";
+    var escchars = ";{}<>/\\\"'";
     if (s == null)
 	return '';
     s = String(s);
@@ -278,7 +279,9 @@ function htutil_getstyle(widget, prefix, defaults)
 	str += 'text-decoration:underline; ';
     if (font)
 	str += 'font-family:"' + htutil_escape_cssval(font) + '"; ';
-    if (bgcolor)
+    if (htr_is_gradient(bgcolor))
+	str += 'background-image:' + htutil_escape_cssval(bgcolor) + '; ';
+    else if (bgcolor)
 	str += 'background-color:' + htutil_escape_cssval(bgcolor) + '; ';
     if (padding)
 	str += 'padding:' + htutil_escape_cssval(padding) + 'px; ';

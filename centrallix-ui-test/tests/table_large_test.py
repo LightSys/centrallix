@@ -54,6 +54,18 @@ window.__tl = {
 
     relY: function(el) { return parseFloat(el.style.top) || 0; },
 
+    // Scrollbar thumb, and its drawn geometry: avail is the track between the
+    // buttons, and top is 18 at the top of the track.
+    thumb: function(t) { return t.scroller.thumb; },
+    thumbGeom: function(t) {
+	var th = t.scroller.thumb;
+	return {avail: t.scroller.bar.clientHeight - 36, height: th.offsetHeight, top: parseFloat(getComputedStyle(th).top) || 0};
+    },
+    thumbMoving: function(t) {
+	var th = t.scroller.thumb;
+	return Math.abs(__tl.thumbGeom(t).top - (parseFloat(th.style.top) || 0)) > 0.5;
+    },
+
     // Fresh visibility scan using the same rule as tbld_is_row_visible.
     scanVis: function(t) {
 	var fv = null, lv = null, any = [];
@@ -88,7 +100,7 @@ window.__tl = {
     settled: function(t) {
 	var o = t.osrc;
 	return !t.osrc_busy && !o.pending && !(o.masters_pending && o.masters_pending.length) &&
-	    !$(t.scrolldiv).queue().length && !$(t.scrollbar.b).queue().length && !(window.pg_loadqueue && pg_loadqueue.length) &&
+	    !$(t.scrolldiv).queue().length && !__tl.thumbMoving(t) && !(window.pg_loadqueue && pg_loadqueue.length) &&
 	    t.target_y == null;
     },
 
@@ -100,7 +112,7 @@ window.__tl = {
 	    busy: t.osrc_busy, queue: t.osrc_request_queue.length, cr: t.cr,
 	    scroll_minrec: t.scroll_minrec, scroll_maxrec: t.scroll_maxrec,
 	    scroll_minheight: t.scroll_minheight, scroll_maxheight: t.scroll_maxheight,
-	    thumb_height: t.thumb_height, thumb_avail: t.thumb_avail, thumb_pos: t.thumb_pos,
+	    thumb: __tl.thumbGeom(t),
 	    oFirst: o.FirstRecord, oLast: o.LastRecord, oCur: o.CurrentRecord, oFinal: o.FinalRecord,
 	    oPending: o.pending};
     },
@@ -163,12 +175,13 @@ window.__tl = {
 	// I5: scrollbar thumb present and roughly where the visible records are.
 	var nvis = (scan.firstvis !== null) ? (scan.lastvis - scan.firstvis + 1) : 0;
 	var known_more = (o.FinalRecord !== null) ? (o.FinalRecord > nvis) : (o.LastRecord > nvis);
-	if (have_data && nvis > 0 && known_more && !(t.thumb_height < t.thumb_avail - 1))
-	    v.push('I5 thumb fills the track (' + t.thumb_height + '/' + t.thumb_avail + ') though more rows exist than fit');
-	if (o.FinalRecord !== null && o.FinalRecord > nvis && scan.firstvis !== null && t.thumb_avail > t.thumb_height) {
+	var g = __tl.thumbGeom(t);
+	if (have_data && nvis > 0 && known_more && !(g.height < g.avail - 1))
+	    v.push('I5 thumb fills the track (' + g.height + '/' + g.avail + ') though more rows exist than fit');
+	if (o.FinalRecord !== null && o.FinalRecord > nvis && scan.firstvis !== null && g.avail > g.height) {
 	    var expect_frac = (scan.firstvis - 1) / (o.FinalRecord - nvis);
 	    if (expect_frac > 1) expect_frac = 1;
-	    var frac = (__tl.relY(t.scrollbar.b) - 18) / (t.thumb_avail - t.thumb_height);
+	    var frac = (g.top - 18) / (g.avail - g.height);
 	    if (Math.abs(frac - expect_frac) > (opts.thumb_tolerance || 0.1))
 		v.push('I5 thumb at ' + frac.toFixed(3) + ' of track, expected ~' + expect_frac.toFixed(3) + ' (firstvis ' + scan.firstvis + ' of ' + o.FinalRecord + ')');
 	}
@@ -480,9 +493,9 @@ class Suite:
         s.click_button("first_btn")
         s.settle(30)
         self.check_invariants(s, 6, "invariants after Last+First (size known)")
-        avail, height, top = s.js("[t.thumb_avail, t.thumb_height, __tl.relY(t.scrollbar.b)]")
+        avail, height, top = s.js("(function(g){ return [g.avail, g.height, g.top]; })(__tl.thumbGeom(t))")
         target = 18 + 0.8 * (avail - height)
-        box = s.js("t.scrollbar.b")
+        box = s.js("__tl.thumb(t)")
         ActionChains(s.d).click_and_hold(box).move_by_offset(0, int(target - top)).release().perform()
         self.check_settled(s, 6, "after thumb drag", timeout=60)
         self.check_invariants(s, 6, "invariants after thumb drag", check_order=True)
@@ -966,7 +979,7 @@ class Suite:
 
     def thumb_target_record(self, s):
         """Record the thumb's current position points to."""
-        return s.js("Math.floor(((__tl.relY(t.scrollbar.b) - 18) / Math.max(1, t.thumb_avail - t.thumb_height)) * Math.max(0, t.thumb_total - t.thumb_per_view)) + 1")
+        return s.js("(function(g){ return Math.floor(((g.top - 18) / Math.max(1, g.avail - g.height)) * Math.max(0, t.thumb_total - t.thumb_per_view)) + 1; })(__tl.thumbGeom(t))")
 
     def check_jump(self, s, test_no, label, expect):
         self.check_settled(s, test_no, label, timeout=60)
@@ -981,10 +994,10 @@ class Suite:
         s = self.session()
         s.click_button("last_btn")
         self.check_settled(s, 23, "after Last", timeout=30)
-        avail, height, top = s.js("[t.thumb_avail, t.thumb_height, __tl.relY(t.scrollbar.b)]")
+        avail, height, top = s.js("(function(g){ return [g.avail, g.height, g.top]; })(__tl.thumbGeom(t))")
         target = 18 + 0.5 * (avail - height)
         steps = 25
-        chain = ActionChains(s.d).click_and_hold(s.js("t.scrollbar.b"))
+        chain = ActionChains(s.d).click_and_hold(s.js("__tl.thumb(t)"))
         for i in range(steps):
             chain = chain.move_by_offset(0, int(round((target - top) / steps))).pause(0.03)
         chain.release().perform()
@@ -1014,10 +1027,10 @@ class Suite:
         Returns (start_top, target_top, samples) where samples are the thumb's
         top every 15ms from just before the drag until the table settles.
         """
-        avail, height, top = s.js("[t.thumb_avail, t.thumb_height, __tl.relY(t.scrollbar.b)]")
+        avail, height, top = s.js("(function(g){ return [g.avail, g.height, g.top]; })(__tl.thumbGeom(t))")
         target = 18 + frac * (avail - height)
-        s.js("(__tl.samp = [], __tl.dragStarted = false, __tl.sampTimer = setInterval(function(){ __tl.samp.push(__tl.relY(t.scrollbar.b)); if (window.tbldx_current) __tl.dragStarted = true; }, 15), 0)")
-        chain = ActionChains(s.d).click_and_hold(s.js("t.scrollbar.b"))
+        s.js("(__tl.samp = [], __tl.dragStarted = false, __tl.sampTimer = setInterval(function(){ __tl.samp.push(__tl.thumbGeom(t).top); if (scr_drag) __tl.dragStarted = true; }, 15), 0)")
+        chain = ActionChains(s.d).click_and_hold(s.js("__tl.thumb(t)"))
         for i in range(steps):
             chain = chain.move_by_offset(0, int(round((target - top) / steps))).pause(0.04)
         chain.release().perform()
@@ -1034,7 +1047,7 @@ class Suite:
         back = [round(y) for y in samples[reached[0]:] if abs(y - target) > 30] if reached else []
         self.check(s, test_no, label + ": thumb reaches its drop position", bool(reached), "drop %d, samples %s" % (target, [round(y) for y in samples[-10:]]))
         self.check(s, test_no, label + ": thumb does not snap back", not back, "drop %d, later samples %s" % (target, back[:10]))
-        final = s.js("__tl.relY(t.scrollbar.b)")
+        final = s.js("__tl.thumbGeom(t).top")
         self.check(s, test_no, label + ": thumb ends at its drop position", abs(final - target) <= 10, "drop %d, final %d" % (target, final))
 
     def test24(self):
@@ -1062,7 +1075,10 @@ class Suite:
         s.click_button("first_btn")
         s.settle(30)
         # Slow enough that the press lands on the small moving thumb.
-        s.js("(setRelativeY(t.scrollbar.b, t.thumb_avail - t.thumb_height + 18), $(t.scrollbar.b).animate({top: '18px'}, 60000), 0)")
+        s.js("""(function(th, g){
+            th.style.transition = ''; th.style.top = (g.avail - g.height + 18) + 'px'; th.offsetHeight;
+            th.style.transition = 'top 60000ms linear'; th.style.top = '18px';
+            return 0; })(__tl.thumb(t), __tl.thumbGeom(t))""")
         time.sleep(0.3)
         start, target, samples = self.drag_thumb_sampled(s, 0.3)
         started = s.js("__tl.dragStarted")
@@ -1074,13 +1090,13 @@ class Suite:
     def check_at_end(self, s, test_no, label):
         """The content is scrolled to its end, the last record is fully shown, and the thumb is at the bottom."""
         gap, lastvis, thumb_gap = s.js("""[(function(){ var r = t.rows[t.rows.last]; return (0 - t.scroll_y + t.vis_height) - (__tl.relY(r) + $(r).height() + t.cellvspacing*2); })(),
-            __tl.scanVis(t).lastvis, (t.thumb_avail - t.thumb_height) - t.thumb_pos]""")
+            __tl.scanVis(t).lastvis, (function(g){ return g.avail - g.height - (g.top - 18); })(__tl.thumbGeom(t))]""")
         self.check(s, test_no, label + ": last record fully shown", lastvis == TOTAL_ROWS, "scan lastvis=%s" % lastvis)
         self.check(s, test_no, label + ": content at its end", abs(gap) <= 1, "space below the last row: %.1fpx" % gap)
         self.check(s, test_no, label + ": thumb at the bottom of its track", abs(thumb_gap) <= 0.25, "thumb %.2fpx above the bottom" % thumb_gap)
 
     def check_at_start(self, s, test_no, label):
-        first_y, firstvis, thumb_top = s.js("[__tl.relY(t.rows[1] || t.scrolldiv) + t.scroll_y, __tl.scanVis(t).firstvis, t.thumb_pos]")
+        first_y, firstvis, thumb_top = s.js("[__tl.relY(t.rows[1] || t.scrolldiv) + t.scroll_y, __tl.scanVis(t).firstvis, __tl.thumbGeom(t).top - 18]")
         self.check(s, test_no, label + ": record 1 at the top", firstvis == 1 and abs(first_y) <= 1, "firstvis=%s, record 1 at %.1fpx" % (firstvis, first_y))
         self.check(s, test_no, label + ": thumb at the top of its track", abs(thumb_top) <= 0.25, "thumb %.2fpx below the top" % thumb_top)
 
@@ -1113,7 +1129,7 @@ class Suite:
     def test26(self):
         reporter.add_test(26, "Thumb drag to the ends of the track")
         s = self.session()
-        box = s.js("t.scrollbar.b")
+        box = s.js("__tl.thumb(t)")
         chain = ActionChains(s.d).click_and_hold(box)
         for i in range(8):
             chain = chain.move_by_offset(0, 50).pause(0.04)
@@ -1122,7 +1138,7 @@ class Suite:
         self.check_at_end(s, 26, "dragged to the bottom")
         self.check_invariants(s, 26, "invariants at the bottom", check_order=True)
 
-        box = s.js("t.scrollbar.b")
+        box = s.js("__tl.thumb(t)")
         chain = ActionChains(s.d).click_and_hold(box)
         for i in range(8):
             chain = chain.move_by_offset(0, -50).pause(0.04)
@@ -1132,12 +1148,12 @@ class Suite:
         self.check_invariants(s, 26, "invariants at the top", check_order=True)
 
         # End already known: from part way up, drag back onto the last pixel of the track.
-        box = s.js("t.scrollbar.b")
+        box = s.js("__tl.thumb(t)")
         ActionChains(s.d).click_and_hold(box).move_by_offset(0, 300).pause(0.04).release().perform()
         s.settle(60)
-        box = s.js("t.scrollbar.b")
-        bottom = s.js("$(t.scrollbar).height() - 18 - 3 - $(t.box).height()")
-        step = (bottom - s.js("__tl.relY(t.scrollbar.b)")) / 4.0
+        box = s.js("__tl.thumb(t)")
+        bottom = s.js("(function(g){ return 18 + g.avail - g.height; })(__tl.thumbGeom(t))")
+        step = (bottom - s.js("__tl.thumbGeom(t).top")) / 4.0
         chain = ActionChains(s.d).click_and_hold(box)
         for i in range(4):
             chain = chain.move_by_offset(0, int(round(step))).pause(0.04)
@@ -1149,11 +1165,11 @@ class Suite:
         """After loading a different data set: its first record at the top of the view, thumb at the top."""
         self.check_settled(s, test_no, label, timeout=60)
         firstvis, name, first_y, thumb = s.js("""[__tl.scanVis(t).firstvis, __tl.replicaValue(t.osrc, 1, 'Name'),
-            t.rows[1] ? __tl.relY(t.rows[1]) + t.scroll_y : null, t.thumb_pos]""")
+            t.rows[1] ? __tl.relY(t.rows[1]) + t.scroll_y : null, __tl.thumbGeom(t).top - 18]""")
         self.check(s, test_no, label + ": first record of the new data is %s" % first_name, name == first_name, "record 1 is %s" % name)
         self.check(s, test_no, label + ": view at the top", firstvis == 1 and first_y is not None and abs(first_y) <= 1,
                    "firstvis=%s, record 1 at %s" % (firstvis, first_y))
-        self.check(s, test_no, label + ": thumb at the top", thumb is not None and abs(thumb) <= 0.25, "thumb_pos=%s" % thumb)
+        self.check(s, test_no, label + ": thumb at the top", thumb is not None and abs(thumb) <= 0.25, "thumb top=%s" % thumb)
         self.check_invariants(s, test_no, "invariants " + label)
 
     def query_charlie(self, s, also=""):
@@ -1522,12 +1538,12 @@ class Suite:
             s.wheel(dy)
             return "wheel %d" % dy
         if kind == "drag":
-            avail, height, top = s.js("[t.thumb_avail, t.thumb_height, __tl.relY(t.scrollbar.b)]")
+            avail, height, top = s.js("(function(g){ return [g.avail, g.height, g.top]; })(__tl.thumbGeom(t))")
             if avail - height < 4:
                 return "drag skipped"
             frac = rng.random()
             target = 18 + frac * (avail - height)
-            ActionChains(s.d).click_and_hold(s.js("t.scrollbar.b")).move_by_offset(0, int(target - top)).release().perform()
+            ActionChains(s.d).click_and_hold(s.js("__tl.thumb(t)")).move_by_offset(0, int(target - top)).release().perform()
             return "drag %.2f" % frac
         if kind == "click":
             vp = [r for r in s.viewport() if r["mode"] != "newselect"]

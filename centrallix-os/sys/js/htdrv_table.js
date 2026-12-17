@@ -10,8 +10,44 @@
 // GNU Lesser General Public License for more details.
 //
 
-window.tbld_touches = [];
 window.tbld_itemlist_drag_table = null;
+
+// Updates all table content after a table is resized.
+function tbld_resize(table)
+    {
+    // Set the new size.
+    const { width, height } = getPageRect(table);
+    table.param_width = width;
+    table.param_height = height;
+
+    // The columns and rows span the content width (inside the cell spacing).
+    const row_width = width - table.cellhspacing*2;
+
+    // Recompute the visible-area geometry: vis_height, scroll container, and
+    // scrollbar area.
+    table.UpdateGeom();
+
+    // Update the scroll thumb, no data message, and reflow the columns.
+    if (table.rows.first !== null) table.Scroll(table.scroll_y, false);
+    else table.UpdateThumb(false);
+    table.UpdateNDM($(table).children('#ndm'));
+    table.ReflowWidth(row_width);
+
+    // Resize all rows.
+    const { rows } = table;
+    for (let i = (table.has_header) ? 0 : rows.first; i <= rows.last; i++)
+	{
+	const row = rows[i];
+	if (!row) continue;
+	$(row).css({ width: (row.w = row_width) });
+	}
+    }
+
+function tbld_deinit()
+    {
+    htr_unwatch_size(this);
+    this.scroller.Destroy();
+    }
 
 function tbld_log_status()
     {
@@ -61,27 +97,33 @@ function tbld_format_cell(cell, color)
 		var bartext = wgtrGetServerProperty(wgtrFindDescendent(this, this.cols[cell.colnum].name, this.cols[cell.colnum].ns), 'bar_textcolor');
 		if (!bartext) bartext = 'black';
 		bartext = String(bartext).replace(/[^a-z0-9A-Z#]/g, "");
-		var actpct = '' + (100 * ((val < 0)?0:((val > 1)?1:val))) + '%';
-		actpct = String(actpct).replace(/[^0-9.%]/g, "");
-		var pct = '' + (Math.round(val * 100 / roundto) * roundto) + '%';
+		const width_percent = ('' + (100 * Math.clamp(0, val, 1)) + '%').replace(/[^0-9.%]/g, "");
+		const percent = '' + (Math.round(val * 100 / roundto) * roundto) + '%';
 		if (val >= 0.5)
 		    {
-		    innertxt = pct + ' ';
+		    innertxt = percent + ' ';
 		    outertxt = '';
 		    }
 		else
 		    {
 		    innertxt = ' ';
-		    outertxt = ' ' + pct;
+		    outertxt = ' ' + percent;
 		    }
-		txt = '<div style="display:inline-block; width:100%;">' +
-			  '<div style="display:inline-block; color:' + bartext + '; background-color:' + barcolor + '; padding:' + pad + 'px; text-align:right; min-width:1px; width:' + actpct + ';">' +
-			      htutil_encode(innertxt) + 
-			  '</div>' +
-			  (outertxt?('<span style="padding:' + pad + 'px;">' +
-			      htutil_encode(outertxt) + 
-			  '</span>'):'') + 
-		      '</div>';
+		txt =
+		    '<div style="display:inline-block; width:100%;">' +
+			'<div style="' +
+			    'display:inline-block; ' +
+			    `color:${bartext}; ` +
+			    `background-color:${barcolor}; ` +
+			    `padding:${pad}px; ` +
+			    'text-align:right; ' +
+			    'min-width:1px; ' +
+			    `width:${width_percent};`+
+			'">' +
+			    htutil_encode(innertxt) +
+			'</div>' +
+			((outertxt) ? ('<span style="padding:' + pad + 'px;">' + htutil_encode(outertxt) + '</span>') : '') +
+		    '</div>';
 		}
 	    else
 		txt = '';
@@ -251,10 +293,9 @@ function tbld_format_cell(cell, color)
 
 	// If an image, then test for final image loading, and readjust row
 	// height once the image is loaded.
-	//
-	if (cell.firstChild && cell.firstChild.firstChild && cell.firstChild.firstChild.tagName == 'IMG')
+	const img = cell?.firstChild?.firstChild;
+	if (img?.tagName === 'IMG')
 	    {
-	    var img = cell.firstChild.firstChild;
 	    img.layer = cell;
 	    $(img).one("load", function()
 		{
@@ -402,18 +443,10 @@ function tbld_redraw_all(dataobj, force_datafetch)
 	this.scroll_maxrec = null;
 	}
 
-    // "no data" message?
-    var ndm = $(this).children('#ndm');
-    if (max >= min)
-	{
-	ndm.hide();
-	}
-    else
-	{
-	ndm.show();
-	ndm.text(wgtrGetServerProperty(this,"nodata_message"));
-	ndm.css({"top":((this.param_height - ndm.height())/2) + "px", "color":wgtrGetServerProperty(this,"nodata_message_textcolor") });
-	}
+    // Redraw the no data message.
+    var $ndm = $(this).children('#ndm');
+    if (max >= min) $ndm.hide();
+    else { $ndm.show(); this.UpdateNDM($ndm); }
 
     // (re)draw the loaded records
     var selected_position_changed = false;
@@ -737,7 +770,7 @@ function tbld_get_selected_column_geom()
     if (t.last_clicked && t.last_clicked.cell && t.last_clicked.cell != t.last_clicked && this.colnum && t.cols[this.colnum].type == 'itemlist')
 	{
 	// Itemlist item geometry
-	return { x:getPageRect(t.last_clicked).left, y:getPageRect(t.last_clicked).top, width:$(t.last_clicked).width(), height:$(t.last_clicked).height() };
+	return { x:getPageX(t.last_clicked), y:getPageY(t.last_clicked), width:$(t.last_clicked).width(), height:$(t.last_clicked).height() };
 	}
     else
 	{
@@ -746,7 +779,7 @@ function tbld_get_selected_column_geom()
 	    var obj = this.table.rows[this.table.cr];
 	else
 	    var obj = this.table;
-	return { x:getPageRect(obj).left + this.col.xoffset, y:getPageRect(obj).top, width:this.col.width, height:$(obj).height() };
+	return { x:getPageX(obj) + this.col.xoffset, y:getPageY(obj), width:this.col.width, height:$(obj).height() };
 	}
     }
 
@@ -757,22 +790,15 @@ function tbld_get_selected_geom()
 	var obj = this.rows[this.cr];
     else
 	var obj = this;
-    return { x:getPageRect(obj).left, y:getPageRect(obj).top, width:$(obj).width(), height:$(obj).height() };
+    return { x:getPageX(obj), y:getPageY(obj), width:$(obj).width(), height:$(obj).height() };
     }
 
-
-function tbld_css_height(element, seth)
-    {
-    if (seth == null)
-	{
-	return parseFloat($(element).css("height"));
-	}
-    else
-	{
-	$(element).css("height",seth + "px");
-	}
-    }
-
+function tbld_get_height(node) {
+    return parseFloat($(node).css("height"));
+}
+function tbld_set_height(node, new_height) {
+    $(node).css("height", new_height + "px");
+}
 
 function tbld_update_height(row)
     {
@@ -791,8 +817,8 @@ function tbld_update_height(row)
 		h = this.max_rowheight - this.cellvspacing*2;
 	    if (h < this.min_rowheight - this.cellvspacing*2)
 		h = this.min_rowheight - this.cellvspacing*2;
-	    if (tbld_css_height(col) != h)
-		tbld_css_height(col,h);
+	    if (tbld_get_height(col) != h)
+		tbld_set_height(col, h);
 	    if (h > maxheight)
 		maxheight = h;
 	    }
@@ -811,10 +837,11 @@ function tbld_update_height(row)
 	}
 
     // No change?
-    if (tbld_css_height(row) == maxheight + this.innerpadding*2)
+    const new_height = maxheight + this.innerpadding*2;
+    if (tbld_get_height(row) === new_height)
 	return false;
 
-    tbld_css_height(row,maxheight + this.innerpadding*2);
+    tbld_set_height(row, new_height);
     return true;
     }
 
@@ -892,7 +919,6 @@ function tbld_format_row(id, selected, do_new)
 
 function tbld_bring_into_view(rownum)
     {
-    //this.log.push("tbld_bring_into_view(" + rownum + ")");
     this.bring_into_view = null;
 
     // Clamp the requested row to the available range
@@ -945,24 +971,14 @@ function tbld_bring_into_view(rownum)
     }
 
 
-function tbld_update_scrollbar()
-    {
-    $(this.scrollbar).stop(false, true);
-    if (this.thumb_height != this.thumb_avail)
-	htr_setvisibility(this.scrollbar, "inherit");
-    $(this.scrollbar).animate({"opacity": (this.thumb_height == this.thumb_avail)?0.0:(this.has_mouse?1.0:0.33)}, 150, "linear",
-	() => { if (this.thumb_height == this.thumb_avail) htr_setvisibility(this.scrollbar, "hidden"); } );
-    }
-
-
-// tbld_update_thumb (UpdateThumb) - size and place the scrollbar thumb by
-// record: its height is the share of the records that fit in the view, and
-// its position is the record at the top of the view.
+// tbld_update_thumb (UpdateThumb) - give the scroller the view's place among
+// the records: the content is the view's height times the number of views of
+// records, and the position is the share of records above the view out of all
+// records not in view.  Within the rows in view, one px of content is about
+// one px of rows.
 //
 function tbld_update_thumb(anim)
     {
-    this.thumb_avail = this.vis_height - 2*18 - 1;
-
     // Total records, estimated if the osrc has not reached the end.
     var total = this.rows.lastosrc;
     if (total === null || total === undefined)
@@ -1016,47 +1032,23 @@ function tbld_update_thumb(anim)
 	bottom_rec = top_rec + visible;
 	}
 
-    // Thumb geometry: its position is the share of records above the view
-    // out of all records not in view.
+    // Scroll geometry (see above).
     var above = top_rec;
     var below = Math.max(0, total - bottom_rec);
-    if (above + below <= 0)
+    this.thumb_total = total;
+    this.thumb_per_view = visible;
+    if (above + below <= 0 || visible <= 0)
 	{
-	this.thumb_height = this.thumb_avail;
-	this.thumb_pos = 0;
+	this.thumb_sh = 0;
+	this.thumb_sy = 0;
 	}
     else
 	{
-	this.thumb_height = this.thumb_avail * visible / total;
-	if (this.thumb_height < 10)
-	    this.thumb_height = 10;
-	if (this.thumb_height > this.thumb_avail)
-	    this.thumb_height = this.thumb_avail;
-	this.thumb_pos = (this.thumb_avail - this.thumb_height) * above / (above + below);
-	}
-    this.thumb_total = total;
-    this.thumb_per_view = visible;
-
-    // Move the scroll thumb, unless the user is dragging it.
-    var dragging = (window.tbldx_current && window.tbldx_current.table == this);
-    if (!dragging && anim)
-	{
-	$(this.scrollbar.b).stop(false, false);
-	$(this.scrollbar.b).animate({"top": (18+Math.round(this.thumb_pos))+"px", "height": (Math.round(this.thumb_height)-2)+"px"}, 250, anim, null);
-	}
-    else if (!dragging)
-	{
-	setRelativeY(this.scrollbar.b, 18 + Math.round(this.thumb_pos));
-	$(this.scrollbar.b).height(Math.round(this.thumb_height) - 2);
+	this.thumb_sh = this.vis_height * (above + below) / visible;
+	this.thumb_sy = this.vis_height * above / visible;
 	}
 
-    // Set scrollbar visibility
-    if (this.demand_scrollbar)
-	{
-	this.UpdateScrollbar();
-	}
-	//$(this.scrollbar).css({"opacity": (this.thumb_height == this.thumb_avail)?0.0:1.0});
-	//htr_setvisibility(this.scrollbar, (this.thumb_height == this.thumb_avail)?"hidden":"inherit");
+    this.scroller.Update(!!anim);
     }
 
 
@@ -1354,7 +1346,6 @@ function tbld_scroll_canceled(osrc)
     this.bring_into_view = null;
     if (this.rows.first !== null)
 	this.target_range = {start:this.rows.first, end:this.rows.last};
-    $(this.scrollbar.b).stop(true, false);
     this.RedrawAll(null, false);
     if (this.cr && this.rows.first !== null && this.cr >= this.rows.first && this.cr <= this.rows.last && this.rows[this.cr])
 	this.BringIntoView(this.cr);
@@ -1393,12 +1384,6 @@ function tbld_clear_rows(fromobj, why)
 
     // Drop scrolling still under way for the old data.
     $(this.scrolldiv).stop(true, false);
-    $(this.scrollbar.b).stop(true, false);
-    if (this.scroll_timeout)
-	{
-	pg_delsched(this.scroll_timeout);
-	this.scroll_timeout = null;
-	}
     this.osrc_request_queue = [];
     if (why != 'refresh')
 	this.scroll_to_end = false;
@@ -1475,10 +1460,10 @@ function tbld_detail_showcontainer()
 	}
     }
 
-
+/** @param dw The detail widget DOM node. **/
 function tbld_update_detail(dw)
     {
-    if (dw.display_for && (this.table.initselect !== 2 || (this.table.initselect == 2 && dw.on_new)) /* 2 = noexpand */ && (!dw.on_new || wgtrGetServerProperty(dw, 'show_on_new', 0)))
+    if (dw.display_for && ((dw.on_new) ? wgtrGetServerProperty(dw, 'show_on_new', 0) : (this.table.initselect !== 2)))
 	{
 	var found=false;
 	for(var j=0; j<this.detail.length; j++)
@@ -1492,8 +1477,9 @@ function tbld_update_detail(dw)
 
 	if (!found)
 	    {
-	    // already a part of another row?
-	    if ($(dw).css("visibility") == 'inherit' || $(dw).css("visibility") == 'visible')
+	    // Check if the detail widget is already in use for another row.
+	    const vis = $(dw).css("visibility");
+	    if (vis === 'inherit' || vis === 'visible')
 		{
 		if (dw.parentElement && dw.parentElement.detail)
 		    {
@@ -1506,16 +1492,16 @@ function tbld_update_detail(dw)
 			    }
 			}
 		    }
+
+		// Hide it so we can use it.
 		pg_reveal_event(dw, dw, 'Obscure');
 		dw.is_visible = 0;
 		dw.ifcProbe(ifEvent).Activate('Close', {});
 		}
 
-	    // Add to this row and show it.
+	    // Add the row detail.
 	    this.detail.push(dw);
-	    this.detail.sort(
-		(a,b)=>{return a.display_order - b.display_order}
-	    );
+	    this.detail.sort((a, b) => a.display_order - b.display_order);
 	    this.appendChild(dw);
 	    $(dw).css
 		({
@@ -1523,6 +1509,8 @@ function tbld_update_detail(dw)
 		"left": "0px",
 		"top": "0px",
 		});
+
+	    // Show the row detail.
 	    pg_reveal_event(dw, dw, 'Reveal');
 	    dw.is_visible = 1;
 	    dw.ifcProbe(ifEvent).Activate('Open', {});
@@ -1605,7 +1593,7 @@ function tbld_set_visible(attr, val)
 	    this.visible = 0;
 	    this.colhdr.ChangeWidth(-this.visible_width, true);
 	    }
-	this.table.ReflowWidth();
+	this.table.ReflowWidth(this.table.hdrrow.w);
 	}
     }
 
@@ -1717,32 +1705,11 @@ function tbld_domouseout()
     }
 
 
-function tbld_sched_scroll(y)
-    {
-    if (this.scroll_timeout)
-	pg_delsched(this.scroll_timeout);
-    $(this.scrolldiv).stop(false, true);
-    $(this.box).stop(false, true);
-    this.scroll_timeout = pg_addsched_fn(this, "Scroll", [y], 0);
-    }
-
-
-function tbld_sched_thumb_scroll(frac)
-    {
-    if (this.scroll_timeout)
-	pg_delsched(this.scroll_timeout);
-    $(this.scrolldiv).stop(false, true);
-    $(this.box).stop(true, false);
-    this.scroll_timeout = pg_addsched_fn(this, "ThumbScroll", [frac], 0);
-    }
-
-
 // tbld_thumb_scroll (ThumbScroll) - scroll so that the record at the given
-// fraction (0 to 1) of the scrollbar track is at the top of the view.
+// fraction (0 to 1) of the records not in view is at the top of the view.
 //
-function tbld_thumb_scroll(frac)
+function tbld_thumb_scroll(frac, animate)
     {
-    this.scroll_timeout = null;
     this.scroll_to_end = false;
 
     // Bottom of the track: show the last record, finding the end first if
@@ -1758,6 +1725,7 @@ function tbld_thumb_scroll(frac)
 	else
 	    {
 	    this.scroll_to_end = true;
+	    this.UpdateThumb(animate);
 	    this.OsrcRequest('ScrollTo', {start:Number.MAX_VALUE, end:Number.MAX_VALUE});
 	    }
 	return;
@@ -1775,7 +1743,7 @@ function tbld_thumb_scroll(frac)
     if (row && this.rows.first !== null && recnum >= this.rows.first && recnum <= this.rows.last)
 	{
 	this.scroll_to_rec = null;
-	this.Scroll(0 - (getRelativeY(row) + (pos - Math.floor(pos)) * ($(row).height() + this.cellvspacing*2)), false);
+	this.Scroll(0 - (getRelativeY(row) + (pos - Math.floor(pos)) * ($(row).height() + this.cellvspacing*2)), animate);
 	return;
 	}
 
@@ -1786,6 +1754,7 @@ function tbld_thumb_scroll(frac)
     if (this.rows.lastosrc !== null && end > this.rows.lastosrc)
 	end = this.rows.lastosrc;
     this.target_range = {start:Math.max(1, Math.min(recnum, end - this.rowcache_size)), end:end};
+    this.UpdateThumb(animate);
     this.OsrcRequest('ScrollTo', {start:this.target_range.start, end:this.target_range.end});
     }
 
@@ -1794,21 +1763,24 @@ function tbld_thumb_scroll(frac)
 function tbld_scroll(y, animate)
     {
     if (animate == true)
-	animate = 'swing';
-    //this.log.push("tbld_scroll(" + y + ")");
+	animate = 'scr_ease';
+
     this.target_y = null;
     this.scroll_to_end = false;
 
+    const first_row = this.rows[this.rows.first];
+    const last_row = this.rows[this.rows.last];
+
     // No rows currently accessible?
-    if (!this.rows.first || !this.rows.last || !this.rows[this.rows.first] || !this.rows[this.rows.last])
+    if (!this.rows.first || !this.rows.last || !first_row || !last_row)
 	{
 	this.OsrcDispatch();
 	return;
 	}
 
-    // Current start and end of scrollable content
-    var scroll_start = getRelativeY(this.rows[this.rows.first]);
-    var scroll_end = getRelativeY(this.rows[this.rows.last]) + $(this.rows[this.rows.last]).height() + this.cellvspacing*2;
+    // Current start and end of scrollable content (rows exist by now).
+    let scroll_start = getRelativeY(first_row);
+    let scroll_end = getRelativeY(last_row) + $(last_row).height() + this.cellvspacing*2;
     var at_end = (this.rows.lastosrc !== null && this.rows.last >= this.rows.lastosrc);
     if (this.newrow && this.newrow.placed)
 	{
@@ -1887,168 +1859,171 @@ function tbld_scroll(y, animate)
     }
 
 
-function tbld_up_click()
-    {
-    if (this.table.rows.firstvis !== null)
-	this.table.BringIntoView(this.table.rows.firstvis-1);
-    }
-
-
-function tbld_down_click()
-    {
-    if (this.table.rows.lastvis !== null)
-	this.table.BringIntoView(this.table.rows.lastvis+1);
-    }
-
-
-function tbld_bar_click(e)
-    {
-    var sb = e.layer;
-    var t = sb.table;
-    if (e.pageY > getPageRect(sb.b).top + $(sb.b).height() && t.rows.lastvis && t.rows[t.rows.lastvis])
-	{
-	// Down a page
-	var target_row = t.rows[t.rows.lastvis];
-	var target_y = 0 - (getRelativeY(target_row) + $(target_row).height() + t.cellvspacing*2);
-	t.Scroll(target_y, true);
-	}
-    else if (e.pageY < getPageRect(sb.b).top && t.rows.firstvis && t.rows[t.rows.firstvis])
-	{
-	// Up a page
-	var target_row = t.rows[t.rows.firstvis];
-	var target_y = t.vis_height - getRelativeY(target_row);
-	t.Scroll(target_y, true);
-	}
-    }
-
-
 function tbld_change_width(move, compensate)
     {
-    var l=this;
-    var t=l.row.table;
-    var rw = $(l.resizebdr).width();
-    var colinfo = t.cols[l.colnum];
+    const { colnum, resizebdr, table: t } = this;
+    const { colcount, cols, rows } = t;
+    const rw = $(resizebdr).width() ?? 0;
+    const { width: col_info_width, xoffset: col_info_xoffset } = cols[colnum];
 
     // Sanity checks on column resizing...
-    //if(colinfo.xoffset+colinfo.width+move+rw>l.row.w)
-    //	move = l.row.w - rw - colinfo.xoffset - colinfo.width;
-    if(colinfo.xoffset+colinfo.width+rw+move<0)
-	move=0-colinfo.xoffset-rw;
-    if (colinfo.width + move < 3)
-	move = 3-colinfo.width;
-    if(l.resizebdr.xoffset+move<0)
-	move=0-l.resizebdr.xoffset;
-    //if(getPageX(l.resizebdr) + t.colsep + t.bdr_width*2 + move >= getPageX(t) + t.param_width)
-    //	move = getPageX(t) + t.param_width - getPageX(l.resizebdr) - t.colsep - t.bdr_width*2;
+    if (col_info_xoffset + col_info_width + rw + move < 0)
+	move = 0 - col_info_xoffset - rw;
+    if (col_info_width + move < 3)
+	move = 3 - col_info_width;
+    if (resizebdr && resizebdr.xoffset + move < 0)
+	move = 0 - resizebdr.xoffset;
 
     // Figure how much space on the right of this resize handle we're adjusting, too...
-    var cols_right = t.colcount - l.colnum - 1;
-    var adj = [];
-    var total_right_width = 0;
-    for(var j=l.colnum+1; j<t.colcount; j++)
-	total_right_width += t.cols[j].width;
+    let total_right_width = 0;
+    for (let i = colnum + 1; i < colcount; i++)
+	total_right_width += cols[i].width;
 
-    // Adjust the column metadata
-    var total_move = move;
-    for(var j=l.colnum; j<t.colcount; j++)
+    // Adjust the column metadata.
+    for (let i = colnum, total_move = move; i < colcount; i++)
 	{
-	if (j == l.colnum)
+	const col = cols[i];
+	if (i === colnum) // First iteration
 	    {
 	    // Column to the left of adjustment
-	    t.cols[j].width += move;
+	    col.width += move;
 	    }
-	else
+	else if (compensate) // Later iterations
 	    {
 	    // Columns to the right of adjustment
-	    if (compensate)
-		adj[j] = t.cols[j].width/total_right_width*move;
-	    else
-		adj[j] = 0;
-	    t.cols[j].width -= adj[j];
-	    t.cols[j].xoffset += total_move;
-	    total_move -= adj[j];
+	    const adj = move * col.width / total_right_width;
+	    col.width -= adj;
+	    col.xoffset += total_move;
+	    total_move -= adj;
 	    }
+	else col.xoffset += total_move;
 
-	// Adjust the resize border lines
-	if (t.rows[0] && t.rows[0].cols[j].resizebdr)
+	// Adjust the resize border lines.
+	const resize_border = rows?.[0]?.cols?.[i]?.resizebdr;
+	if (resize_border)
 	    {
-	    var rb = t.rows[0].cols[j].resizebdr;
-	    rb.xoffset += total_move;
-	    setRelativeX(rb, rb.xoffset);
+	    resize_border.xoffset += total_move;
+	    setRelativeX(resize_border, resize_border.xoffset);
 	    }
 	}
 
-    // Adjust the actual header and data rows and columns
-    var upd_rows = [];
-    for(var i=0; i<=t.rows.last; i++)
-	{
-	if (i == 0 || i >= t.rows.first)
-	    {
-	    if (t.ApplyRowGeom(t.rows[i], l.colnum) && t.min_rowheight != t.max_rowheight)
-		{
-		// Need to update height of row?
-		if (t.UpdateHeight(t.rows[i]))
-		    {
-		    for(var j=i+1; j<=t.rows.last; j++)
-			{
-			if (t.rows[j].positioned)
-			    {
-			    t.rows[j].positioned = false;
-			    upd_rows.push(t.rows[j]);
-			    }
-			}
-		    }
-		}
-	    }
-	}
-    if (upd_rows.length)
-	{
-	t.PositionRows(upd_rows);
-	t.CheckBottom();
-	}
-
-    // Update overall table geometry based on header size changes
-    t.UpdateGeom();
+    t.ReflowRows(colnum);
 
     return move;
     }
 
 
-function tbld_reflow_width()
+// tbld_reflow_rows - Applies the settled column geometry to every rendered row,
+// repositioning any rows that a height change displaced.  Pass the leftmost
+// column whose geometry changed.
+//
+function tbld_reflow_rows(firstcol)
     {
-    if (this.hdrrow)
+    const t = this;
+    const { rows } = t;
+
+    // Adjust the actual header and data rows and columns
+    const updated_rows = [];
+    const { first, last } = rows;
+    const inflexible_row_height = (t.min_rowheight === t.max_rowheight);
+    for (let i = 0; i <= last; i++)
 	{
-	var logstr = 'Before reflow widths:';
-	var ttl = 0;
-	for(var i=0; i<this.colcount; i++)
+	if (i < first && i !== 0) continue;
+	
+	const rowi = rows[i];
+	if (!t.ApplyRowGeom(rowi, firstcol) || inflexible_row_height) continue;
+	
+	// Need to update height of row?
+	if (!t.UpdateHeight(rowi)) continue;
+	
+	for (let j = i + 1; j <= last; j++)
 	    {
-	    logstr += ' ' + this.cols[i].width;
-	    ttl += this.cols[i].width;
+	    const rowj = rows[j];
+	    if (rowj.positioned)
+		{
+		rowj.positioned = false;
+		updated_rows.push(rowj);
+		}
 	    }
-	console.log(logstr + ' (total ' + ttl + ')');
-
-	// What's our space excess or deficit?
-	var colinfo = this.cols[this.colcount - 1];
-	var total = this.hdrrow.w;
-	var curtotal = (colinfo.xoffset + colinfo.width);
-	var adj = total - curtotal;
-	console.log('Reflowing total ' + total + ', curtotal ' + curtotal + ', adj ' + adj);
-
-	// Go through the columns and proportion the excess/deficit to them
-	for(var i=0; i<this.colcount; i++)
-	    {
-	    this.hdrrow.cols[i].ChangeWidth(adj * this.cols[i].width / curtotal, false);
-	    }
-
-	var logstr = 'After reflow widths:';
-	var ttl = 0;
-	for(var i=0; i<this.colcount; i++)
-	    {
-	    logstr += ' ' + this.cols[i].width;
-	    ttl += this.cols[i].width;
-	    }
-	console.log(logstr + ' (total ' + ttl + ')');
 	}
+    
+    if (updated_rows.length)
+	{
+	t.PositionRows(updated_rows);
+	t.CheckBottom();
+	}
+
+    // Update overall table geometry based on header size changes
+    t.UpdateGeom();
+    }
+
+
+function tbld_reflow_width(new_width)
+    {
+    // Compute the width adjustment factor for each row, based on the space
+    // excess or deficit.  The columns currently span up to the right edge of
+    // the last column; scale them so that edge lands on new_width (the row's
+    // content width).
+    const table = this;
+    const { colcount, cols, rows } = table;
+    const last_col = cols[colcount - 1];
+    const cur_width = last_col.xoffset + last_col.width;
+    const adj = new_width - cur_width;
+    const adj_factor = adj / cur_width;
+
+    // Drop cached cell box adjustment because the cells may have been rebuilt.
+    table.cell_width_adj = undefined;
+    
+    // Go through the columns and proportion the excess/deficit to them.
+    let shift = 0;
+    for (let i = 0; i < colcount; i++)
+	{
+	const col = cols[i];
+	
+	// Slide the column to account for columns to the left widening.
+	col.xoffset += shift;
+
+	let move = col.width * adj_factor;
+
+	// Sanity checks on column resizing...
+	if (col.xoffset + col.width + move < 0)
+	    move = 0 - col.xoffset;
+	if (col.width + move < 3)
+	    move = 3 - col.width;
+
+	col.width += move;
+	shift += move;
+
+	// Adjust the resize border lines.
+	const resize_border = rows?.[0]?.cols?.[i]?.resizebdr;
+	if (resize_border)
+	    {
+	    resize_border.xoffset += shift;
+	    setRelativeX(resize_border, resize_border.xoffset);
+	    }
+	}
+
+    table.ReflowRows(0);
+    }
+
+
+// tbld_cell_width_adj - Returns the padding and border that jQuery's .width()
+// setter would add to a cell of this table.  This operation is expensive so
+// the value is cached in table.cell_width_adj.  If the padding or border of
+// the cells changes, this must be invalidated by setting it to undefined.
+//
+function tbld_cell_width_adj(table, cell)
+    {
+    if (table.cell_width_adj !== undefined) return table.cell_width_adj;
+    if (!cell) return 0;
+
+    // Get jQuery width to calculate the padding + border that it adds.
+    const probe = 1000, saved = cell.style.width;
+    $(cell).width(probe);
+    const adj = parseInt(cell.style.width) - probe;
+    cell.style.width = saved;
+
+    return table.cell_width_adj = (isNaN(adj)) ? 0 : adj;
     }
 
 
@@ -2057,19 +2032,24 @@ function tbld_reflow_width()
 //
 function tbld_apply_row_geom(row, firstcol)
     {
-    if (!row)
-	return false;
-    var change_wrapped_cell = false;
-    for(var j=firstcol; j<this.colcount; j++)
+    if (!row) return false;
+    
+    const { colcount, cols: this_cols, colsep, dragcols, bdr_width } = this;
+    const target_cols = row.cols;
+    const width_adj = tbld_cell_width_adj(this, target_cols[firstcol]);
+ 
+    let change_wrapped_cell = false;
+    for(let i = firstcol; i < colcount; i++)
 	{
-	var c=row.cols[j];
-	var new_w = this.cols[j].width; // - this.innerpadding*2;
-	if (this.colsep > 0 || this.dragcols)
-	    new_w -= (this.bdr_width*2 + this.colsep);
-	$(c).width(new_w);
-	setRelativeX(c, this.cols[j].xoffset);
-	if (this.cols[j].wrap != 'no' && this.cols[j].wrap != 'newline')
-	    change_wrapped_cell = true;
+	const target_col = target_cols[i], this_col = this_cols[i];
+	let new_w = this_col.width; // - this.innerpadding*2;
+
+	if (colsep > 0 || dragcols) new_w -= (bdr_width*2 + colsep);
+
+	target_col.style.width = (new_w + width_adj) + 'px';
+	setRelativeX(target_col, this_col.xoffset);
+	
+	change_wrapped_cell |= (this_col.wrap != 'no' && this_col.wrap != 'newline');
 	}
     return change_wrapped_cell;
     }
@@ -2221,7 +2201,6 @@ function tbld_remove_row(rowobj)
 	}
     if (this.rows.firstvis > this.rows.lastvis)
 	{
-	console.log('TABLE ' + this.__WgtrName + ': resetting firstvis/lastvis to null (firstvis > lastvis)');
 	this.rows.firstvis = null;
 	this.rows.lastvis = null;
 	}
@@ -2312,12 +2291,14 @@ function tbld_display_row(rowobj, rowslot)
 	    if (!this.rows.lastvis || this.rows.lastvis < rowslot)
 		this.rows.lastvis = rowslot;
 	    }
-	if (getRelativeY(rowobj) < this.scroll_minheight || this.scroll_minheight == null)
-	    this.scroll_minheight = getRelativeY(rowobj);
+	const rowY = getRelativeY(rowobj);
+	if (rowY < this.scroll_minheight || this.scroll_minheight == null)
+	    this.scroll_minheight = rowY;
 	if (rowslot < this.scroll_minrec || this.scroll_minrec == null)
 	    this.scroll_minrec = rowslot;
-	if (rowslot == this.rows.lastosrc || (getRelativeY(rowobj) + $(rowobj).height() + this.cellvspacing*2 > this.scroll_maxheight))
-	    this.scroll_maxheight = getRelativeY(rowobj) + $(rowobj).height() + this.cellvspacing*2;
+	const rowHeight = $(rowobj).height();
+	if (rowslot == this.rows.lastosrc || (rowY + rowHeight + this.cellvspacing*2 > this.scroll_maxheight))
+	    this.scroll_maxheight = rowY + rowHeight + this.cellvspacing*2;
 	if (rowslot > this.scroll_maxrec)
 	    this.scroll_maxrec = rowslot;
 	}
@@ -2553,7 +2534,6 @@ function tbld_update_geom()
     this.max_display = Math.ceil(this.vis_height / this.min_rowheight);
     if (this.rowcache_size < this.max_display*2)
 	this.rowcache_size = this.max_display*2;
-    this.target_range = {start:1, end:this.rowcache_size};
     $(this.scrollctr).css
 	({
 	"visibility": "inherit",
@@ -2563,31 +2543,26 @@ function tbld_update_geom()
 	"height": (this.param_height - this.vis_offset) + "px",
 	"width": this.param_width + "px"
 	});
-    $(this.scrollbar).css(
-	{
-	//"top": (((this.has_header)?($(this.hdrrow).height() + this.cellvspacing):0) + $(this).position().top) + "px",
-	"top": (((this.has_header)?(this.hdrrow.offsetHeight + this.cellvspacing):0) + getPosition(this).top) + "px",
-	});
-    $($(this.scrollbar).find('td')[1]).css(
-	{
-	"height": (this.vis_height - 2*18 - 1) + "px"
-	});
+    this.scroller.bar.style.top = this.vis_offset + "px";
     }
 
 
 function tbld_init(param)
     {
     var t = param.table;
-    var scroll = param.scroll;
+    
+    // Initialize table.
     ifc_init_widget(t);
     t.table = t;
+    t.name = param.name; // Debug value.
     t.param_width = param.width;
     t.param_height = param.height;
     t.dragcols = param.dragcols;
     t.colsep = param.colsep;
     t.colsepbg = param.colsep_bgnd;
     t.colsepmode = param.colsep_mode;
-    t.gridinemptyrows = param.gridinemptyrows;
+    t.gridinemptyrows = param.grid_in_empty_rows;
+    t.followcurrent = param.followcurrent;
     t.allowselect = param.allow_selection;
     t.showselect = param.show_selection;
     t.initselect = param.initial_selection;
@@ -2595,48 +2570,13 @@ function tbld_init(param)
     t.allowdeselect = param.allow_deselection;
     t.datamode = param.dm;
     t.has_header = param.hdr;
-    t.demand_scrollbar = param.demand_sb;
     t.rowcache_size = param.rcsize?param.rcsize:0;
     t.cr = 0;
     t.rowdivcache = [];
-    t.followcurrent = param.followcurrent>0?true:false;
     t.hdr_bgnd = param.hdrbgnd;
     htr_init_layer(t, t, "tabledynamic");
-    t.scrollbar = scroll;
-    htr_init_layer(t.scrollbar, t, "tabledynamic");
-    t.scrollbar.Click = tbld_bar_click;
-    var imgs = pg_images(t.scrollbar);
-    for(var img in imgs)
-	{
-	imgs[img].kind = 'tabledynamic';
-	imgs[img].layer = null;
-	if (imgs[img].name == 'u')
-	    t.up = imgs[img];
-	else if (imgs[img].name == 'd')
-	    t.down = imgs[img];
-	}
-    t.box=htr_subel(scroll,param.boxname);
-    htr_init_layer(t.box, t, "tabledynamic");
-    t.scrollbar.b=t.box;
-    t.up.Click=tbld_up_click;
-    t.down.Click=tbld_down_click;
-    t.box.Click = new Function( );
-    t.scrollbar.table = t.up.table = t.down.table = t.box.table = t;
-    t.up.subkind='up';
-    t.down.subkind='down';
-    t.box.subkind='box';
-    t.scrollbar.subkind='bar';
-    /*t.dispatch_queue = {};
-    t.dispatch_parallel_max = 1;
-    t.Dispatch = tbld_dispatch;
-    t.Request = tbld_request;*/
-    t.osrc_request_queue = [];
-    t.osrc_busy = false;
-    //t.log = [];
-    t.ttf_string = '';
-    t.selected_row = null;
-    t.selected = null;
     
+    // Initialize layout data.
     t.rowheight=param.min_rowheight>0?param.min_rowheight:15;
     t.min_rowheight = param.min_rowheight;
     t.max_rowheight = param.max_rowheight;
@@ -2647,9 +2587,6 @@ function tbld_init(param)
     t.textcolorhighlight=param.textcolorhighlight?param.textcolorhighlight:param.textcolor;
     t.textcolornew=param.newrow_textcolor;
     t.titlecolor=param.titlecolor;
-    t.row_bgnd1=param.rowbgnd1?param.rowbgnd1:"bgcolor='white'";
-    t.row_bgnd2=param.rowbgnd2?param.rowbgnd2:t.row_bgnd1;
-    t.row_bgndhigh=param.rowbgndhigh?param.rowbgndhigh:"bgcolor='black'";
     t.row_bgndnew=param.newrow_bgnd;
     t.cols=param.cols;
     t.colcount=0;
@@ -2660,17 +2597,28 @@ function tbld_init(param)
 	else
 	    delete t.cols[i];
 	}
-    if (param.osrc)
-	t.osrc = wgtrGetNode(t, param.osrc, "widget/osrc");
-    else
-	t.osrc = wgtrFindContainer(t, "widget/osrc");
-    if(!t.osrc || !(t.colcount>0))
+    if (t.colcount <= 0)
 	{
-	alert('table widget requires an objectsource and at least one column');
+	alert('The table widget requires at least one column');
 	return t;
 	}
-
-    // Main table widget methods
+    
+    // Initialize ObjectSource values.
+    t.osrc_request_queue = [];
+    t.osrc_busy = false;
+    t.ttf_string = '';
+    t.selected_row = null;
+    t.selected = null;
+    t.osrc = (param.osrc)
+	? wgtrGetNode(t, param.osrc, "widget/osrc")
+	: wgtrFindContainer(t, "widget/osrc");
+    if (!t.osrc)
+	{
+	alert('The table widget requires an ObjectSource');
+	return t;
+	}
+    
+    // Bind table widget functions.
     t.RedrawAll = tbld_redraw_all;
     t.InstantiateRow = tbld_instantiate_row;
     t.DisplayRow = tbld_display_row;
@@ -2681,7 +2629,6 @@ function tbld_init(param)
     t.RescanRowVisibility = tbld_rescan_row_visibility;
     t.RefreshRowVisibility = tbld_refresh_row_visibility;
     t.UpdateThumb = tbld_update_thumb;
-    t.UpdateScrollbar = tbld_update_scrollbar;
     t.FormatRow = tbld_format_row;
     t.FormatCell = tbld_format_cell;
     t.UpdateHeight = tbld_update_height;
@@ -2690,17 +2637,15 @@ function tbld_init(param)
     t.SetupRowData = tbld_setup_row_data;
     t.BringIntoView = tbld_bring_into_view;
     t.Scroll = tbld_scroll;
-    t.SchedScroll = tbld_sched_scroll;
     t.ThumbScroll = tbld_thumb_scroll;
     t.BeginNewRow = tbld_begin_newrow;
     t.EndNewRow = tbld_end_newrow;
     t.PlaceNewRow = tbld_place_newrow;
     t.PlaceNewRowY = tbld_place_newrow_y;
     t.NewrowGap = tbld_newrow_gap;
-    t.SchedThumbScroll = tbld_sched_thumb_scroll;
     t.CheckBottom = tbld_check_bottom;
     t.ApplyRowGeom = tbld_apply_row_geom;
-    t.InitBH = tbld_init_bh;
+    t.UpdateNDM = tbld_update_ndm;
     t.OsrcDispatch = tbld_osrc_dispatch;
     t.OsrcRequest = tbld_osrc_request;
     t.OsrcDispatchRetry = tbld_osrc_dispatch_retry;
@@ -2709,6 +2654,7 @@ function tbld_init(param)
     t.CheckHighlight = tbld_check_highlight;
     t.UpdateGeom = tbld_update_geom;
     t.ReflowWidth = tbld_reflow_width;
+    t.ReflowRows = tbld_reflow_rows;
     t.ShowSelection = tbld_show_selection;
     t.LogStatus = tbld_log_status;
     t.ParseItemlist = tbld_parse_itemlist;
@@ -2727,6 +2673,7 @@ function tbld_init(param)
     t.ObjectModified = tbld_object_modified;
     t.osrc.Register(t);
     
+    // Set the number of records visible in the table at one time.
     if (param.windowsize > 0)
 	{
 	t.windowsize = param.windowsize;
@@ -2746,12 +2693,15 @@ function tbld_init(param)
     if (t.datamode != 1 && t.windowsize > t.osrc.replicasize)
 	t.windowsize = t.osrc.replicasize;
 
+    // Handle header row.
     t.totalwindowsize = t.windowsize + 1;
     if (!t.has_header)
 	t.windowsize = t.totalwindowsize;
     t.firstdatarow = t.has_header?1:0;
 
-    // Handle column resizing and columns without widths
+    /*** Handle columns without widths by assigning a default and resizing other
+     *** columns proportionally.
+     ***/
     var total_w = 0;
     for (var i in t.cols)
 	{
@@ -2781,11 +2731,10 @@ function tbld_init(param)
 	    t.grpby = i;
 	}
 
+    // Set some other values.
     t.maxwindowsize = t.windowsize;
     t.maxtotalwindowsize = t.totalwindowsize;
     t.rows = {first:null, last:null, firstvis:null, lastvis:null, lastosrc:null};
-    setClipWidth(t, param.width);
-    setClipHeight(t, param.height);
     t.subkind='table';
     t.bdr_width = (t.colsep > 0)?3:0;
     t.target_y = null;
@@ -2817,7 +2766,7 @@ function tbld_init(param)
 	    l.resizebdr = htr_new_layer(t.bdr_width*2 + t.colsep, t);
 	    $(l.resizebdr).css
 		({
-		"cursor": "move", 
+		"cursor": "col-resize",
 		"height": (t.colsepmode == 0)?(((t.gridinemptyrows)?(t.param_height):t.rowheight) + "px"):(t.rowheight + "px"), 
 		"visibility": "inherit",
 		"width": t.colsep + t.bdr_width*2 + "px",
@@ -2831,7 +2780,7 @@ function tbld_init(param)
 	    l.resizebdr.subkind = "cellborder";
 	    l.resizebdr.cell = l;
 	    htr_setzindex(l.resizebdr, 2);
-	    $(l.resizebdr).html('<div style="height:100%; width:' + t.colsep + 'px; background-color:' + (t.colsepbg?t.colsepbg.substr(18, t.colsepbg.length-19):"black") + '"></div>');
+	    $(l.resizebdr).html('<div style="height:100%; width:' + t.colsep + 'px; background:' + (htr_extract_bgcolor(t.colsepbg) ?? "black") + '"></div>');
 	    htr_set_event_target(l.resizebdr.firstChild, l.resizebdr);
 	    }
 	}
@@ -2872,6 +2821,7 @@ function tbld_init(param)
 	    }
 	}
 
+    // Initialize scrollbar values.
     t.scroll_maxheight = null;
     t.scroll_maxrec = null;
     t.scroll_minheight = null;
@@ -2881,9 +2831,32 @@ function tbld_init(param)
     t.scrollctr = htr_new_layer(t.param_width, t);
     htr_init_layer(t.scrollctr, t, "tabledynamic");
 
+    // Create the scrollbar, which scrolls the rows by scroll_y.
+    t.thumb_sh = t.thumb_sy = 0;
+    t.scroller = scr_new({
+	widget: t,
+	root: t,
+	viewport: t.scrollctr,
+	bar_css: (param.overlap_sb) ? { right: '0px', bottom: '0px', zIndex: 2 } : { left: '100%', bottom: '0px' }, // rows use z-index 1
+	content: {
+	    height: () => t.thumb_sh + t.scrollctr.clientHeight,
+	    pos: () => t.thumb_sy,
+	    move: (pos, animate) => t.ThumbScroll((t.thumb_sh > 0) ? pos / t.thumb_sh : 0, animate),
+	    },
+	line_height: t.min_rowheight + t.cellvspacing*2,
+	show_bar: (param.hide_sb) ? 'never' : (param.demand_sb) ? 'demand' : 'always',
+	});
+    t.showcontainer = (l) => { t.scroller.Reveal(l); return true; };
+    if (!$.easing.scr_ease)
+	$.easing.scr_ease = scr_ease;
+
     // set working area height and scrollbar size
     t.UpdateGeom();
 
+    // Initially display the first cache-worth of records.
+    t.target_range = { start: 1, end: t.rowcache_size };
+
+    // Create the scrolling content div.
     t.scrolldiv = htr_new_layer(t.param_width, t.scrollctr);
     htr_init_layer(t.scrolldiv, t, "tabledynamic");
     t.scrolldiv.subkind = "scrolldiv";
@@ -2895,18 +2868,27 @@ function tbld_init(param)
 	"left": "0px",
 	});
 
-    // Scrollbar styling
-    //$(t.scrollbar).find('td:has(img),div').css({'background-color':'rgba(128,128,128,0.2)'});
-    if (t.demand_scrollbar)
-	$(t.scrollbar).css({"opacity": 0.0, "visibility": "hidden"});
     if (window.tbld_mcurrent == undefined)
 	window.tbld_mcurrent = null;
 
+    // Handle resizing.
+    htr_watch_size(t, tbld_resize);
+    t.destroy_widget = tbld_deinit;
+
     // No data message
-    var ndm = document.createElement("div");
-    $(ndm).css({"position":"absolute", "width":"100%", "text-align":"center", "left":"0px"});
-    $(ndm).attr({"id":"ndm"});
-    $(t).append(ndm);
+    var $ndm = $('<div id="ndm"></div>');
+    $ndm[0].table = t;
+    $ndm.text(wgtrGetServerProperty(t, "nodata_message"));
+    $ndm.css({
+	position: 'absolute',
+	width: '100%',
+	left: '0px',
+	textAlign: 'center',
+	color: wgtrGetServerProperty(t, "nodata_message_textcolor"),
+    });
+    $ndm.show();
+    $(t).append($ndm);
+    t.UpdateNDM($ndm);
 
     // Events
     var ie = t.ifcProbeAdd(ifEvent);
@@ -2919,12 +2901,15 @@ function tbld_init(param)
     ie.Add("DragStartItem");
     ie.Add("DragDropItem");
     ie.Add("DragCancelItem");
+    ie.Add("Scroll");
+    ie.Add("Wheel");
 
     // Actions
     var ia = t.ifcProbeAdd(ifAction);
     ia.Add("Clear", tbld_clear_rows);
     ia.Add("ShowSelection", tbld_show_selection);
     ia.Add("Refresh", tbld_refresh);
+    ia.Add("ScrollTo", (aparam) => scr_action_scroll_to(t.scroller, aparam));
 
     // Request reveal/obscure notifications
     t.Reveal = tbld_cb_reveal;
@@ -2935,106 +2920,38 @@ function tbld_init(param)
 
     // Locate any row detail subwidgets
     t.detail_widgets = wgtrFindMatchingDescendents(t, 'widget/table-row-detail');
-    for(var i=0; i<t.detail_widgets.length; i++)
+    for (let i = 0; i < t.detail_widgets.length; i++)
 	{
-	var dw = t.detail_widgets[i];
+	const dw = t.detail_widgets[i];
+	
+	// Initialize row detail data.
 	dw.table = t;
-	dw.Reveal = tbld_cb_dw_reveal;
-	pg_reveal_register_triggerer(dw);
 	dw.display_for = 1;
 	dw.is_visible = 0;
 	dw.display_order = i;
+	dw.showcontainer = tbld_detail_showcontainer;
+	dw.Reveal = tbld_cb_dw_reveal;
+	pg_reveal_register_triggerer(dw);
 	ifc_init_widget(dw);
-	var ie = dw.ifcProbeAdd(ifEvent);
+	
+	// Add events.
+	const ie = dw.ifcProbeAdd(ifEvent);
 	ie.Add("Open");
 	ie.Add("Close");
-	var iv = dw.ifcProbeAdd(ifValue);
+	
+	// Add values.
+	const iv = dw.ifcProbeAdd(ifValue);
 	iv.Add("display_for", tbld_get_displayfor, tbld_set_displayfor);
-	dw.showcontainer = tbld_detail_showcontainer;
 	}
-
-    // Easing function for touch drag
-    if (!$.easing.tostop)
-	{
-	$.easing.tostop = function(x,t,b,c,d)
-	    {
-	    var pct = t/d;
-	    return b + c*Math.pow(pct,1/4);
-	    }
-	}
-
-    t.InitBH();
 
     return t;
     }
 
-function tbld_init_bh()
+function tbld_update_ndm($ndm)
     {
-    var ndm = $(this).children('#ndm');
-    ndm.show();
-    ndm.text(wgtrGetServerProperty(this,"nodata_message"));
-    ndm.css({"top":((this.param_height - ndm.height())/2) + "px", "color":wgtrGetServerProperty(this,"nodata_message_textcolor") });
-    }
-
-function tbld_touchstart(e)
-    {
-    if (!e.layer || !e.layer.table) return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    var t = e.layer.table;
-    var touches = e.Dom2Event.changedTouches;
-    tbld_mcurrent = t;
-    for(var i=0; i<touches.length; i++)
-	tbld_touches.push({pageX:toLayoutPx(touches[i].pageX), pageY:toLayoutPx(touches[i].pageY), table:t, identifier:touches[i].identifier, ts:pg_timestamp()});
-    return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    }
-
-function tbld_touchmove(e)
-    {
-    var touches = e.Dom2Event.changedTouches;
-    for(var i=0; i<touches.length; i++)
-	{
-	for(var j=0; j<tbld_touches.length; j++)
-	    {
-	    if (tbld_touches[j].identifier == touches[i].identifier)
-		{
-		var t = tbld_touches[j].table;
-		if (tbld_touches[j].pageY)
-		    {
-		    var ydiff = toLayoutPx(touches[i].pageY) - tbld_touches[j].pageY;
-		    var new_ts = pg_timestamp();
-		    tbld_touches[j].speed = ydiff / (new_ts - tbld_touches[j].ts + 1);
-		    tbld_touches[j].ts = new_ts;
-		    tbld_touches[j].pageY = toLayoutPx(touches[i].pageY);
-		    t.Scroll(t.scroll_y + ydiff, false);
-		    }
-		}
-	    }
-	}
-    return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    }
-
-function tbld_touchend(e)
-    {
-    //tbld_touchmove(e);
-    var touches = e.Dom2Event.changedTouches;
-    for(var i=0; i<touches.length; i++)
-	{
-	for(var j=0; j<tbld_touches.length; j++)
-	    {
-	    if (tbld_touches[j].identifier == touches[i].identifier)
-		{
-		var t = tbld_touches[j].table;
-		t.Scroll(t.scroll_y + tbld_touches[j].speed * 200, "tostop");
-		tbld_touches.splice(j, 1);
-		break;
-		}
-	    }
-	}
-    return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    }
-
-function tbld_touchcancel(e)
-    {
-    return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
+    $ndm.css({
+	top: ((this.param_height - $ndm.height()) / 2) + "px",
+    });
     }
 
 function tbld_mouseover(e)
@@ -3042,24 +2959,8 @@ function tbld_mouseover(e)
     var ly = e.layer;
     if(ly.kind && ly.kind=='tabledynamic')
         {
-	if (ly.table && !ly.table.has_mouse)
-	    {
-	    var t = ly.table;
-	    t.has_mouse = true;
-	    if (tbld_mcurrent && tbld_mcurrent != t)
-		{
-		tbld_mcurrent.has_mouse = false;
-		if (tbld_mcurrent.demand_scrollbar)
-		    {
-		    tbld_mcurrent.UpdateScrollbar();
-		    }
-		}
-	    tbld_mcurrent = t;
-	    if (t.demand_scrollbar)
-		{
-		t.UpdateScrollbar();
-		}
-	    }
+	if (ly.table)
+	    tbld_mcurrent = ly.table;
         if(ly.subkind=='cellborder')
             {
             ly=ly.cell.row;
@@ -3124,38 +3025,6 @@ function tbld_mouseout(e)
 		pg_canceltip(ly.tipid);
 		ly.tipid = null;
 		}
-	    }
-	}
-    return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
-    }
-
-function tbld_wheel(e)
-    {
-    /*var ly = e.layer;
-    if (ly.kind && ly.kind == 'tabledynamic' && ly.table)
-	ly = ly.table;
-    if (ly && wgtrIsNode(ly) && wgtrGetType(ly) != 'widget/table')
-	ly = wgtrGlobalFindContainer(ly, 'widget/table');
-    if (ly && wgtrIsNode(ly) && wgtrGetType(ly) != 'widget/table')*/
-	ly = tbld_mcurrent;
-    if (ly && wgtrIsNode(ly) && wgtrGetType(ly) == 'widget/table')
-	{
-	if (e.pageX >= getPageRect(ly).left &&
-	    e.pageX < getPageRect(ly).left + ly.param_width &&
-	    e.pageY >= getPageRect(ly).top &&
-	    e.pageY < getPageRect(ly).top + ly.param_height)
-	    {
-	    if (e.Dom2Event.deltaMode == 0)
-		var multiplier = 1;
-	    else if (e.Dom2Event.deltaMode == 1)
-		var multiplier = (ly.has_header)?($(ly.rows[0]).height()):16;
-	    else if (e.Dom2Event.deltaMode == 2)
-		var multiplier = ly.vis_height;
-	    else
-		var multiplier = 1;
-	    var amt_to_move = e.Dom2Event.deltaY * multiplier;
-	    ly.Scroll(ly.scroll_y - amt_to_move, true);
-	    return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
 	    }
 	}
     return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
@@ -3320,45 +3189,13 @@ function tbld_keydown(e)
 	    ttf = true;
 	else
 	    ttf = false;
-	if (e.keyCode == e.DOM_VK_HOME || e.key == 'Home')
+	if (['Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown'].includes(e.key))
 	    {
-	    var target_row = t.rows[t.rows.first];
-	    var target_y = t.vis_height - getRelativeY(target_row);
-	    t.Scroll(target_y, true);
+	    // The scroller handles these.
 	    }
-	else if (e.keyCode == e.DOM_VK_END || e.key == 'End')
+	else if (e.key == ' ' && !t.ttf_string)
 	    {
-	    var target_row = t.rows[t.rows.last];
-	    var target_y = 0 - (getRelativeY(target_row) + $(target_row).height() + t.cellvspacing*2);
-	    t.Scroll(target_y, true);
-	    }
-	else if (e.keyCode == e.DOM_VK_PAGE_UP || e.key == 'PageUp')
-	    {
-	    var target_row = t.rows[t.rows.firstvis];
-	    if (target_row)
-		{
-		var target_y = t.vis_height - getRelativeY(target_row);
-		t.Scroll(target_y, true);
-		}
-	    }
-	else if (e.keyCode == e.DOM_VK_PAGE_DOWN || e.key == 'PageDown' || (e.key == ' ' && !t.ttf_string))
-	    {
-	    var target_row = t.rows[t.rows.lastvis];
-	    if (target_row)
-		{
-		var target_y = 0 - (getRelativeY(target_row) + $(target_row).height() + t.cellvspacing*2);
-		t.Scroll(target_y, true);
-		}
-	    }
-	else if (e.keyCode == e.DOM_VK_UP || e.key == 'ArrowUp')
-	    {
-	    if (t.rows.firstvis !== null)
-		t.BringIntoView(t.rows.firstvis-1);
-	    }
-	else if (e.keyCode == e.DOM_VK_DOWN || e.key == 'ArrowDown')
-	    {
-	    if (t.rows.lastvis !== null)
-		t.BringIntoView(t.rows.lastvis+1);
+	    t.scroller.Page(1);
 	    }
 	else if (ttf && e.which)
 	    {
@@ -3379,7 +3216,9 @@ function tbld_keydown(e)
 		    for(var c in row.cols)
 			{
 			var col = row.cols[c];
-			if (t.cols[col.colnum].type != 'check' && t.cols[col.colnum].type != 'image' && t.cols[col.colnum].type != 'checkbox')
+			if (t.cols[col.colnum].type != 'check' &&
+			    t.cols[col.colnum].type != 'image' &&
+			    t.cols[col.colnum].type != 'checkbox')
 			    {
 			    if (t.CheckHighlight(col, t.ttf_string))
 				{
@@ -3471,15 +3310,6 @@ function tbld_mousedown(e)
                 ly=ly.cell.row;
                 }
             }
-	if (ly.subkind == 'box')
-	    {
-	    $(ly).stop(true, false);
-	    tbldx_current = ly;
-	    tbldx_start = e.pageY;
-	    tbldx_tstart = getPosition(ly).top;
-	    return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
-	    }
-
         if(ly.subkind=='row' || ly.subkind=='cell')
             {
 	    var orig_ly = ly;
@@ -3658,10 +3488,6 @@ function tbld_mousedown(e)
                 }
 	    ly.row.table.osrc.ifcProbe(ifAction).Invoke("OrderObject", {orderobj:neworder});
             }
-        if(ly.subkind=='up' || ly.subkind=='bar' || ly.subkind=='down' || ly.subkind=='box')
-            {
-	    ly.Click(e);
-            }
         }
     return EVENT_CONTINUE | EVENT_ALLOW_DEFAULT_ACTION;
     }
@@ -3673,13 +3499,7 @@ function tbld_mousemove(e)
 	var t_offs = getPageRect(tbld_mcurrent);
 	if (e.pageX < t_offs.left || e.pageX > t_offs.left + tbld_mcurrent.param_width || e.pageY < t_offs.top || e.pageY > t_offs.top + tbld_mcurrent.param_height)
 	    {
-	    var t = tbld_mcurrent;
 	    tbld_mcurrent = null;
-	    t.has_mouse = false;
-	    if (t.demand_scrollbar)
-		{
-		t.UpdateScrollbar();
-		}
 	    }
 	}
     if (tbldb_current != null)
@@ -3692,27 +3512,6 @@ function tbld_mousemove(e)
 	tbldb_start += (realmove-move);
 	return EVENT_HALT | EVENT_PREVENT_DEFAULT_ACTION;
         }
-    if (tbldx_current)
-	{
-	var incr = e.pageY - tbldx_start;
-	var t = tbldx_current.table;
-	if (tbldx_tstart + incr < 18)
-	    incr = 18 - tbldx_tstart;
-	if (tbldx_tstart + incr + $(t.box).height() > $(t.scrollbar).height() - 18 - 3)
-	    incr = $(t.scrollbar).height() - 18 - 3 - tbldx_tstart - $(t.box).height();
-	setRelativeY(t.box, tbldx_tstart + incr);
-	if (t.thumb_avail > t.thumb_height)
-	    {
-	    // Within a pixel of either end of its travel counts as that end.
-	    var box_top = tbldx_tstart + incr;
-	    var frac = (box_top - 18) / (t.thumb_avail - t.thumb_height);
-	    if (box_top <= 18 + 1)
-		frac = 0;
-	    else if (box_top >= $(t.scrollbar).height() - 18 - 3 - $(t.box).height() - 1)
-		frac = 1;
-	    t.SchedThumbScroll(frac);
-	    }
-	}
 
     // Check for itemlist drag operation
     var t = window.tbld_itemlist_drag_table;
@@ -3742,8 +3541,8 @@ function tbld_mousemove(e)
 	    // Track active drag
 	    t.itemlist_drag_active = t.itemlist_drag_pending;
 	    t.itemlist_drag_active.outline = outline;
-	    t.itemlist_drag_active.offset_x = e.pageX - getPageRect(outline).left;
-	    t.itemlist_drag_active.offset_y = e.pageY - getPageRect(outline).top;
+	    t.itemlist_drag_active.offset_x = e.pageX - getPageX(outline);
+	    t.itemlist_drag_active.offset_y = e.pageY - getPageY(outline);
 	    t.itemlist_drag_pending = null;
 	    }
 	}
@@ -3770,13 +3569,6 @@ function tbld_mouseup(e)
         tbldb_current=null;
         tbldb_start=null;
         }
-    if (tbldx_current)
-	{
-	// End of a thumb drag: size and place the thumb for the current view.
-	var t = tbldx_current.table;
-	tbldx_current = null;
-	t.UpdateThumb(false);
-	}
     if(ly.kind && ly.kind=='tabledynamic')
         {
         if(ly.subkind=='cellborder')
@@ -3801,7 +3593,7 @@ function tbld_mouseup(e)
 		if (t.colsep > 0 || t.dragcols)
 		    maxw += (t.bdr_width*2 + t.colsep);
                 l.ChangeWidth(maxw-t.cols[l.colnum].width, true);
-		t.ReflowWidth();
+		t.ReflowWidth(t.hdrrow.w);
                 }
             else
                 {
