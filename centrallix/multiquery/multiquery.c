@@ -5375,7 +5375,10 @@ mqPresentationHints(void* inf_v, char* attrname, pObjTrxTree* otx)
 		obj = p->ObjList->Objects[objid];
 		if (obj && p->ObjList->GetTypeFn[objid] == objGetAttrType)
 		    {
-		    ph = objPresentationHints(obj, attrname);
+		    /** Use the referenced column's name, not the output name **/
+		    if (e->NodeType == EXPR_N_OBJECT)
+			e = (pExpression)e->Children.Items[0];
+		    ph = objPresentationHints(obj, e->Name);
 		    return ph;
 		    }
 		}
