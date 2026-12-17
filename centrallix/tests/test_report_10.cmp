@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Test of a Child Area Inheriting Its Parent's Font Size</title>
+<meta charset="utf-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="pragma" content="no-cache">
+<meta name="referrer" content="same-origin">
+<meta name="generator" content="Centrallix PRTMGMT v3.0">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<style>
+:root { color-scheme: light; }
+td { vertical-align: top; line-height: 1; mso-line-height-rule: exactly; }
+table { border-collapse: collapse; }
+</style>
+</head>
+<body style="background-color: #ffffff; color: #000;">
+<div style="background-color: #ffffff; color: #000; font-family: Courier New,Courier,monospace; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: light; ">
+<table role="presentation" cellpadding="0" width="100%" style="max-width:612px;"><colgroup><col width="0*"><col width="612*"><col width="0*"></colgroup><tr><td style="height:36px;width:0px;"></td><td style="height:36px;width:612px;"></td><td style="height:36px;width:0px;"></td></tr><tr><td style="width:0px;"></td><td style="overflow-wrap:anywhere;">
+<table role="presentation" cellpadding="0" width="100%"><col width="612*">
+<tr><td><table role="presentation" cellpadding="0">
+<tr><td width="576"><span style="font-size:20px">before<br>
+<table role="presentation" cellpadding="0" width="100%">
+<tr><td width="576"><span style="font-size:20px">inner<br>
+</span></td></tr>
+</table>
+after<br>
+</span></td></tr>
+</table>
+</td></tr></table>
+</td><td></td></tr><tr><td height="36"></td><td></td><td></td></tr></table>
+</div>
+</body>
+</html>
+

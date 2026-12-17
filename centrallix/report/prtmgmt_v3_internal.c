@@ -1016,11 +1016,20 @@ prt_internal_Duplicate(pPrtObjStream obj, int with_content)
     {
     pPrtObjStream new_obj = NULL;
     pPrtObjStream child_obj;
+    pPrtObjStream new_child;
 
-	/** Duplicate the object itself **/
+	/** Check recursion **/
+	if (thExcessiveRecursion())
+	    {
+	    mssError(1,"PRT","Could not duplicate object: resource exhaustion occurred");
+	    return NULL;
+	    }
+
+	/** Duplicate the object itself, with an area's current style if its content isn't copied, and its own background **/
 	new_obj = prt_internal_AllocObjByID(obj->ObjType->TypeID);
 	if (!new_obj) return NULL;
-	prt_internal_CopyAttrs(obj, new_obj);
+	prt_internal_CopyAttrs((!with_content && obj->ObjType->TypeID == PRT_OBJ_T_AREA)?prt_internal_GetStyleObj(obj):obj, new_obj);
+	new_obj->BGColor = obj->BGColor;
 	prt_internal_CopyGeom(obj, new_obj);
 	new_obj->Justification = obj->Justification;
 	if (!with_content)
@@ -1058,7 +1067,13 @@ prt_internal_Duplicate(pPrtObjStream obj, int with_content)
 		}
 	    while(child_obj)
 		{
-		prt_internal_Add(new_obj, prt_internal_Duplicate(child_obj, 1));
+		new_child = prt_internal_Duplicate(child_obj, 1);
+		if (!new_child)
+		    {
+		    prt_internal_FreeTree(new_obj);
+		    return NULL;
+		    }
+		prt_internal_Add(new_obj, new_child);
 		child_obj = child_obj->Next;
 		}
 	    }
