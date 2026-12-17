@@ -28,15 +28,17 @@ static const char* volatile failing_fmts[] =
     "0123456%ls",
     };
 
-/*** Text already in dst when a conversion fails.  The last one leaves just
- *** one byte of room, so vsnprintf() gets a size of 2 and can emit a single
- *** character before hitting the conversion it cannot perform.
+/*** Text already in dst when a conversion fails.  "123456" leaves just one
+ *** byte of room, so vsnprintf() gets a size of 2 and can emit a single
+ *** character before hitting the conversion it cannot perform.  "1234567"
+ *** fills dst, so there is no room for any output at all.
  ***/
 static const char* prefixes[] =
     {
     "",
     "hi",
     "123456",
+    "1234567",
     };
 
 /*** Positions at or past the end of dst, as a caller with corrupt state
