@@ -34,6 +34,7 @@ static pFile mt00_rd, mt00_wr;
 static pSemaphore mt00_done;
 static int mt00_handled;
 static int mt00_received;
+static int mt00_errors;
 
 /*** mt00_handler - started by MTASK for each SIGUSR1; unblocks the reader.
  ***/
@@ -41,7 +42,8 @@ void
 mt00_handler(void* v)
     {
     mt00_handled++;
-    fdWrite(mt00_wr, "x", 1, 0, 0);
+    if (fdWrite(mt00_wr, "x", 1, 0, 0) != 1)
+	mt00_errors++;
     thExit();
     }
 
@@ -57,7 +59,8 @@ mt00_reader(void* v)
     int status;
 
 	/** Let the main thread block first, leaving this thread to poll(). **/
-	thSleep(20);
+	if (thSleep(20) < 0)
+	    mt00_errors++;
 
 	for(i=0;i<MT00_ROUNDS;i++)
 	    {
@@ -67,16 +70,19 @@ mt00_reader(void* v)
 	    if (pid == 0)
 		{
 		usleep(30000);
-		kill(getppid(), SIGUSR1);
+		if (kill(getppid(), SIGUSR1) < 0)
+		    _exit(1);
 		_exit(0);
 		}
 	    if (fdRead(mt00_rd, &ch, 1, 0, 0) != 1)
 		break;
-	    waitpid(pid, &status, 0);
+	    if (waitpid(pid, &status, 0) != pid || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+		break;
 	    mt00_received++;
 	    }
 
-	syPostSem(mt00_done, 1, 0);
+	if (syPostSem(mt00_done, 1, 0) < 0)
+	    mt00_errors++;
 	thExit();
     }
 
@@ -102,9 +108,10 @@ test(char** tname)
 
 	if (!thCreate(mt00_reader, 0, NULL))
 	    return -1;
-	syGetSem(mt00_done, 1, 0);
+	if (syGetSem(mt00_done, 1, 0) < 0)
+	    return -1;
 
-	if (mt00_received != MT00_ROUNDS || mt00_handled != MT00_ROUNDS)
+	if (mt00_received != MT00_ROUNDS || mt00_handled != MT00_ROUNDS || mt00_errors != 0)
 	    return -1;
 
 	/** Use some CPU time so the driver's ops/sec figure is defined. **/

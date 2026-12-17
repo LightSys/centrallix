@@ -58,7 +58,8 @@ mt04_start_blocked(void (*fn)())
     thr = thCreate(fn, 0, NULL);
     if (!thr)
 	return NULL;
-    thSleep(20);
+    if (thSleep(20) < 0)
+	return NULL;
     if (thr->Status != THR_S_BLOCKED)
 	return NULL;
     return thr;
@@ -77,7 +78,8 @@ mt04_wait_count(int n_threads)
 	{
 	if (thGetThreadList(0, NULL, NULL, NULL, NULL) == n_threads)
 	    return 0;
-	thSleep(20);
+	if (thSleep(20) < 0)
+	    return -1;
 	}
     return -1;
     }
@@ -91,19 +93,21 @@ mt04_kill_case(int post_first)
     {
     pThread victim;
     int got;
+    int rval = 0;
 
     got = mt04_waiter_got;
     victim = mt04_start_blocked(mt04_victim);
     if (!victim || !mt04_start_blocked(mt04_waiter))
 	return -1;
     thLock();
-    if (post_first)
-	syPostSem(mt04_sem, 1, 0);
-    thKill(victim);
-    if (!post_first)
-	syPostSem(mt04_sem, 1, 0);
+    if (post_first && syPostSem(mt04_sem, 1, 0) < 0)
+	rval = -1;
+    if (thKill(victim) < 0)
+	rval = -1;
+    if (!post_first && syPostSem(mt04_sem, 1, 0) < 0)
+	rval = -1;
     thUnlock();
-    if (mt04_wait_count(1) < 0)
+    if (rval < 0 || mt04_wait_count(1) < 0)
 	return -1;
     if (mt04_waiter_got != got + 1 || mt04_sem->Count != 0)
 	return -1;
@@ -117,15 +121,16 @@ static int
 mt04_double_post_case()
     {
     int got;
+    int rval = 0;
 
     got = mt04_waiter_got;
     if (!mt04_start_blocked(mt04_waiter))
 	return -1;
     thLock();
-    syPostSem(mt04_sem, 1, 0);
-    syPostSem(mt04_sem, 1, 0);
+    if (syPostSem(mt04_sem, 1, 0) < 0 || syPostSem(mt04_sem, 1, 0) < 0)
+	rval = -1;
     thUnlock();
-    if (mt04_wait_count(1) < 0)
+    if (rval < 0 || mt04_wait_count(1) < 0)
 	return -1;
     if (mt04_waiter_got != got + 1)
 	return -1;

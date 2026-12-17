@@ -28,6 +28,7 @@
 
 static pSemaphore mt02_done;
 static int mt02_thread_depth;
+static int mt02_errors;
 
 /*** mt02_recurse - recurses until thExcessiveRecursion() reports true and
  *** returns the depth reached.
@@ -52,7 +53,8 @@ mt02_thread(void* v)
     {
     if (!thExcessiveRecursion())
 	mt02_thread_depth = mt02_recurse(0);
-    syPostSem(mt02_done, 1, 0);
+    if (syPostSem(mt02_done, 1, 0) < 0)
+	mt02_errors++;
     thExit();
     }
 
@@ -84,8 +86,9 @@ test(char** tname)
 	    mt02_thread_depth = 0;
 	    if (!thCreate(mt02_thread, 0, NULL))
 		return -1;
-	    syGetSem(mt02_done, 1, 0);
-	    if (mt02_thread_depth < MT02_MIN_DEPTH)
+	    if (syGetSem(mt02_done, 1, 0) < 0)
+		return -1;
+	    if (mt02_thread_depth < MT02_MIN_DEPTH || mt02_errors != 0)
 		return -1;
 	    }
 

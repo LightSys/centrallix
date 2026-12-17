@@ -71,7 +71,8 @@ mt01_wait_count(int n_threads)
 	{
 	if (thGetThreadList(0, NULL, NULL, NULL, NULL) == n_threads)
 	    return 0;
-	thSleep(5);
+	if (thSleep(5) < 0)
+	    return -1;
 	}
     return -1;
     }
@@ -86,10 +87,12 @@ mt01_kill_blocked(void (*victim_fn)())
     victim = thCreate(victim_fn, 0, NULL);
     if (!victim)
 	return -1;
-    thSleep(10);
+    if (thSleep(10) < 0)
+	return -1;
     if (thGetThreadList(0, NULL, NULL, NULL, NULL) != 2)
 	return -1;
-    thKill(victim);
+    if (thKill(victim) < 0)
+	return -1;
     return mt01_wait_count(1);
     }
 
@@ -98,6 +101,7 @@ test(char** tname)
     {
     int pipefd[2];
     int i;
+    int rval;
     pThread victim;
     struct tms t;
     clock_t start;
@@ -129,16 +133,17 @@ test(char** tname)
 		thUnlock();
 		return -1;
 		}
-	    thKill(victim);
+	    rval = thKill(victim);
 	    thUnlock();
-	    if (mt01_wait_count(1) < 0)
+	    if (rval < 0 || mt01_wait_count(1) < 0)
 		return -1;
 	    }
 
 	/** Data written now must not wake a killed reader. **/
 	if (write(pipefd[1], "x", 1) != 1)
 	    return -1;
-	thSleep(10);
+	if (thSleep(10) < 0)
+	    return -1;
 
 	if (mt01_ran_past_wait != 0 || mt01_started != 0)
 	    return -1;
