@@ -28,6 +28,7 @@
 
 static pSemaphore mt02_done;
 static int mt02_thread_depth;
+static int mt02_errors;
 
 /*** mt02_recurse - recurses until thExcessiveRecursion() reports true and
  *** returns the depth reached.
@@ -52,8 +53,27 @@ mt02_thread(void* v)
     {
     if (!thExcessiveRecursion())
 	mt02_thread_depth = mt02_recurse(0);
-    syPostSem(mt02_done, 1, 0);
+    if (syPostSem(mt02_done, 1, 0) < 0)
+	mt02_errors++;
     thExit();
+    }
+
+/*** mt02_wait_threads - waits for created threads, which always exit on
+ *** their own, so that none is still using the semaphore.
+ ***/
+static int
+mt02_wait_threads()
+    {
+    int tries;
+
+    for(tries=0;tries<100;tries++)
+	{
+	if (thGetThreadList(0, NULL, NULL, NULL, NULL) == 1)
+	    return 0;
+	if (thSleep(20) < 0)
+	    return -1;
+	}
+    return -1;
     }
 
 long long
@@ -64,6 +84,7 @@ test(char** tname)
     struct tms t;
     clock_t start;
     volatile long long spin = 0;
+    long long rval = -1;
 
 	*tname = "mtask-02 thExcessiveRecursion trips before stack overflow";
 
@@ -75,18 +96,19 @@ test(char** tname)
 	    {
 	    /** Initial thread. **/
 	    if (thExcessiveRecursion())
-		return -1;
+		goto out;
 	    depth = mt02_recurse(0);
 	    if (depth < MT02_MIN_DEPTH)
-		return -1;
+		goto out;
 
 	    /** Created thread. **/
 	    mt02_thread_depth = 0;
 	    if (!thCreate(mt02_thread, 0, NULL))
-		return -1;
-	    syGetSem(mt02_done, 1, 0);
-	    if (mt02_thread_depth < MT02_MIN_DEPTH)
-		return -1;
+		goto out;
+	    if (syGetSem(mt02_done, 1, 0) < 0)
+		goto out;
+	    if (mt02_thread_depth < MT02_MIN_DEPTH || mt02_errors != 0)
+		goto out;
 	    }
 
 	/** Use some CPU time so the driver's ops/sec figure is defined. **/
@@ -97,5 +119,13 @@ test(char** tname)
 	    times(&t);
 	    } while (t.tms_utime + t.tms_stime == start);
 
-    return MT02_ROUNDS;
+	rval = MT02_ROUNDS;
+
+    out:
+	if (mt02_wait_threads() < 0)
+	    rval = -1;
+	if (syDestroySem(mt02_done, 0) < 0)
+	    rval = -1;
+
+    return rval;
     }

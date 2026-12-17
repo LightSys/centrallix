@@ -77,7 +77,6 @@ int mtSched();
 
 #ifdef MTASK_USEPTHREADS
 static void* mt_internal_ThreadTrampoline(void* arg);
-static void mt_internal_KillSelf() __attribute__ ((noreturn));
 #endif
 
 #define MT_MAX_THREADS		256
@@ -375,12 +374,43 @@ evAdd(pEventReq event)
     }
 
 
+/*** MT_INTERNAL_SEMGRANT gives counts to a semaphore's waiting threads, in
+ *** the order they began waiting, and keeps on the semaphore whatever is
+ *** left.  A wait that was already granted its counts is passed over.
+ *** Returns the number of waits completed.
+ ***/
+static int
+mt_internal_SemGrant(pSemaphore sem, int cnt)
+    {
+    pEventReq event;
+    int totalcnt;
+    int i, activate_cnt;
+
+	totalcnt = cnt + sem->Count;
+	for(activate_cnt=i=0;i<MTASK.nEvents && totalcnt>0;i++)
+	    {
+	    event = MTASK.EventWaitTable[i];
+	    if (event->Object == (void*)sem && event->Status == EV_S_INPROC && event->ReqLen <= totalcnt)
+		{
+		event->Status = EV_S_COMPLETE;
+		event->Thr->Status = THR_S_RUNNABLE;
+		totalcnt -= event->ReqLen;
+		activate_cnt++;
+		}
+	    }
+	sem->Count = totalcnt;
+
+    return activate_cnt;
+    }
+
+
 /*** MT_INTERNAL_WITHDRAWWAITS removes a thread's waits from the event wait
- *** table when the thread is killed while blocked.  Those wait requests
- *** are either the caller-owned requests of a thMultiWait(), often on the
- *** thread's stack, which are left alone, or the single request that a
- *** thWait(), fd*, net*, or sy* call allocated, which is freed here since
- *** that call will never resume.
+ *** table when the thread is killed.  Those wait requests are either the
+ *** caller-owned requests of a thMultiWait(), often on the thread's stack,
+ *** which are left alone, or the single request that a thWait(), fd*,
+ *** net*, or sy* call allocated, which is freed here since that call will
+ *** never resume.  Semaphore counts already granted to a withdrawn wait
+ *** are posted back to the semaphore.
  ***/
 static void
 mt_internal_WithdrawWaits(pThread thr)
@@ -392,6 +422,8 @@ mt_internal_WithdrawWaits(pThread thr)
 	    {
 	    event = evRemoveIdx(i);
 	    i--;
+	    if (event->ObjType == OBJ_T_SEM && event->EventType == EV_T_SEM_GET && event->Status == EV_S_COMPLETE)
+		mt_internal_SemGrant((pSemaphore)event->Object, event->ReqLen);
 	    if (!(thr->Flags & THR_F_MULTIWAIT))
 		nmFree(event, sizeof(EventReq));
 	    }
@@ -998,19 +1030,6 @@ static struct pollfd mt_internal_PollFds[MT_MAX_EVENTS];
 static pEventReq mt_internal_PollEvents[MT_MAX_EVENTS];
 
 
-#ifdef MTASK_USEPTHREADS
-/*** MT_INTERNAL_KILLSELF completes a pending thKill() on the current
- *** thread: it withdraws the waits the thread was blocked in and exits.
- ***/
-static void
-mt_internal_KillSelf()
-    {
-	mt_internal_WithdrawWaits(MTASK.CurrentThread);
-	thExit();
-    }
-#endif
-
-
 /*** MTSCHED is the main thread scheduling and blocking i/o processing
  *** piece of the MTASK system.  This routine is internal-only and not
  *** exposed to the "outside world".
@@ -1483,7 +1502,7 @@ mtSched()
 	    while (MTASK.RunningThread != caller)
 		pthread_cond_wait(&caller->CondGo, &MTASK.GIL);
 	    if (caller->Flags & THR_F_KILLED)
-		mt_internal_KillSelf();
+		thExit();
 	    }
 #else
 	/** Jump into the thread... **/
@@ -1525,7 +1544,7 @@ mt_internal_ThreadTrampoline(void* arg)
 	 ** signaling us.  Run the start function.
 	 **/
 	if (self->Flags & THR_F_KILLED)
-	    mt_internal_KillSelf();
+	    thExit();
 	self->Stack = (unsigned char*)&self;
 	self->StartFn(self->StartParam);
 
@@ -1783,7 +1802,8 @@ thExit()
  *** to "commit suicide" (i.e., thKill(NULL)), this function transfers
  *** control to thExit().
  ***
- *** With pthreads, the kill is cooperative: the target is marked and made
+ *** With pthreads, the target's waits are withdrawn during this call, but
+ *** the kill is otherwise cooperative: the target is marked and made
  *** runnable, and it exits itself the next time it is scheduled, so its
  *** waiters are released at that point rather than during this call.
  ***/
@@ -1802,7 +1822,8 @@ thKill(pThread thr)
 	if (thr == MTASK.CurrentThread) thExit();
 
 #ifdef MTASK_USEPTHREADS
-	/** The target runs mt_internal_KillSelf() when next scheduled. **/
+	/** The target never resumes its waits; it exits when next scheduled. **/
+	mt_internal_WithdrawWaits(thr);
 	thr->Flags |= THR_F_KILLED;
 	thr->Status = THR_S_RUNNABLE;
 #else
@@ -4562,29 +4583,10 @@ syDestroySem(pSemaphore sem, int flags)
 int
 syPostSem(pSemaphore sem, int cnt, int flags)
     {
-    int totalcnt;
-    register int i,activate_cnt;
+    int activate_cnt;
 
-    	/** So how many total counts do we have to give away? **/
-	totalcnt = cnt + sem->Count;
-
-	/** See if we can free up any waiting threads. **/
-	for(activate_cnt=i=0;i<MTASK.nEvents && totalcnt>0;i++)
-	    {
-	    if (MTASK.EventWaitTable[i]->Object == (void*)sem)
-	        {
-		if (MTASK.EventWaitTable[i]->ReqLen <= totalcnt)
-		    {
-		    MTASK.EventWaitTable[i]->Status = EV_S_COMPLETE;
-		    MTASK.EventWaitTable[i]->Thr->Status = THR_S_RUNNABLE;
-		    totalcnt -= MTASK.EventWaitTable[i]->ReqLen;
-		    activate_cnt++;
-		    }
-		}
-	    }
-
-	/** Ok, set the semaphore count to what remains. **/
-	sem->Count = totalcnt;
+	/** Grant counts to waiting threads; the rest stay on the semaphore. **/
+	activate_cnt = mt_internal_SemGrant(sem, cnt);
 
 	/** IF we freed up processes or noyield isn't turned on, call mtsched **/
 	if (activate_cnt > 0 || !(MTASK.MTFlags & MT_F_NOYIELD)) mtSched();
