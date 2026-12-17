@@ -1377,6 +1377,7 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
     char nodefile[OBJSYS_MAX_PATH];
     char* dot_pos = NULL;
     char* slash_pos = NULL;
+    char* spec_pos;
     int is_datafile = 0;
     char* ptr;
     int i,n;
@@ -1395,13 +1396,19 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 		}
 	    else
 		{
-		/** Determine specfile name from object name **/
+		/** Determine specfile name from object name, replacing its extension if it has one **/
 		slash_pos = strrchr(nodefile,'/');
 		dot_pos = strrchr(nodefile,'.');
 		if (!dot_pos || (slash_pos > dot_pos && slash_pos != NULL))
-		    strcat(nodefile,".spec");
+		    spec_pos = strchr(nodefile,'\0');
 		else
-		    strcpy(dot_pos,".spec");
+		    spec_pos = dot_pos;
+		if ((spec_pos - nodefile) + 5 >= sizeof(nodefile))
+		    {
+		    mssError(1,"DAT","Failed to name .spec file for '%s': path too long",filename);
+		    return NULL;
+		    }
+		strcpy(spec_pos,".spec");
 		}
 	    is_datafile = 1;
 	    }
@@ -1489,7 +1496,8 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 		    }
 		else if (!ptr && is_datafile)
 		    {
-		    ptr = dot_pos+1;
+		    /** Data file's extension (nodefile now ends in .spec) **/
+		    ptr = filename + (dot_pos - nodefile) + 1;
 		    }
 		if (strlen(ptr) > 7)
 		    {
@@ -1522,7 +1530,7 @@ dat_internal_OpenNode(pDatData context, pObject obj, char* filename, int mode, i
 		else
 		    {
 		    strcpy(dn->DataPath, dn->SpecPath);
-		    sprintf(strstr(dn->DataPath,".spec"),".%s",ptr);
+		    sprintf(dn->DataPath + (dn->EndSpecPath - dn->SpecPath) - 5,".%s",ptr);
 		    }
 		dn->EndDataPath = strchr(dn->DataPath, '\0');
 		strcpy(dn->EndDataPath, "?ls__type=application%2foctet-stream");
@@ -2269,6 +2277,8 @@ datOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 		if (!inf->Row && !(obj->Mode & O_CREAT))
 		    {
 		    mssError(0,"DAT","Open: Row id '%s' not found.", inf->RowColPtr);
+		    if (inf->SpecObj != NULL) objClose(inf->SpecObj);
+		    if (inf->DataObj != NULL) objClose(inf->DataObj);
 		    obj_internal_FreePathStruct(&inf->Pathname);
 		    nmFree(inf,sizeof(DatData));
 		    return NULL;
@@ -2277,6 +2287,8 @@ datOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 		    {
 		    mssError(1,"DAT","Create: Row id '%s' already exists", inf->RowColPtr);
 		    dat_internal_ReleaseRow(inf->Row);
+		    if (inf->SpecObj != NULL) objClose(inf->SpecObj);
+		    if (inf->DataObj != NULL) objClose(inf->DataObj);
 		    obj_internal_FreePathStruct(&inf->Pathname);
 		    nmFree(inf,sizeof(DatData));
 		    return NULL;
