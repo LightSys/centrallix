@@ -3950,6 +3950,8 @@ objcanvas_test "widget/template"
 		<events>
 			
 			<event name="BeforeKeyPress">This event occurs before the key press event is fired and can stop the key press event.</event>
+
+			<event name="BeforeDataChange">This event occurs before the data changes and can stop the data change event.</event>
 			
 			<event name="DataChange">This event occurs when the user has modified the data value of the widget (clicked or unclicked it).</event>
 

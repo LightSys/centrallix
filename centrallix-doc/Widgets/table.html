@@ -38,6 +38,11 @@
 <td class="description">Whether to permit the user to select rows in the table.  Default "yes".</td>
 </tr>
 <tr>
+<td class="name">allow_sorting</td>
+<td class="type">yes/no</td>
+<td class="description">Whether clicking a column header sorts the table by that column.  Acts as the default for all columns; individual columns may override via their own "allow_sorting" property.  Default "yes".</td>
+</tr>
+<tr>
 <td class="name">background</td>
 <td class="type">string</td>
 <td class="description">A background image for the table. This "shows through" between table cells.</td>
@@ -80,7 +85,7 @@
 <tr>
 <td class="name">followcurrent</td>
 <td class="type">yes/no</td>
-<td class="description">Set to 'yes' to cause the table's current row to follow the currently selected object in the ObjectSource, and 'no' to disable this behavior.  Default is 'yes'.</td>
+<td class="description">Set to 'yes' to cause the table to scroll the ObjectSource's current object into view whenever the current object changes, and 'no' to disable this behavior.  The table does not scroll back to the current object merely because the user scrolled away from it.  Default is 'yes'.</td>
 </tr>
 <tr>
 <td class="name">gridinemptyrows</td>
@@ -151,6 +156,11 @@
 <td class="name">newrow_bgcolor</td>
 <td class="type">string</td>
 <td class="description">A color, RGB or named, for the "new row" placeholder that is visible when a new object is being created.</td>
+</tr>
+<tr>
+<td class="name">newrow_position</td>
+<td class="type">string</td>
+<td class="description">Where the "new row" placeholder appears, and where the new object stays once it is saved (until the data is refreshed): 'start' (before the first loaded row), 'end' (after the last loaded row), or 'auto' (in the visible area: after the selected row, or before the last visible row).  When only part of a large result set is loaded, 'start' and 'end' refer to the loaded rows.  The table scrolls at most once to show the placeholder, and 'auto' does not scroll.  Default is 'end'.</td>
 </tr>
 <tr>
 <td class="name">objectsource</td>
@@ -300,6 +310,11 @@
 <td class="name">align</td>
 <td class="type">string</td>
 <td class="description">The alignment of the column:  "left" or "right".</td>
+</tr>
+<tr>
+<td class="name">allow_sorting</td>
+<td class="type">yes/no</td>
+<td class="description">Whether clicking this column's header sorts the table by this column.  Defaults to the table's "allow_sorting" value (which defaults to "yes").</td>
 </tr>
 <tr>
 <td class="name">caption_fieldname</td>
