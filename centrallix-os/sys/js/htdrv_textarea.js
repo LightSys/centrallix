@@ -348,6 +348,7 @@ function tx_init(param)
     ie.Add("MouseMove");
     ie.Add("GetFocus");
     ie.Add("LoseFocus");
+    ie.Add("BeforeDataChange");
     ie.Add("DataChange");
     ie.Add("DataModify");
     ie.Add("TabPressed");
