@@ -212,6 +212,7 @@ gzip_internal_ParseHeaders(pGzipData inf)
     pDateTime dt;
     struct tm time;
     struct tm *ptime;
+    int err_mark;
 
     /** if the header has already been read, don't read it again.... **/
     if(inf->Header[0]==0x1f && inf->Header[1]==0x8b && inf->Header[2]==0x08)
@@ -289,6 +290,7 @@ gzip_internal_ParseHeaders(pGzipData inf)
     /** use parent last_modification attribute if it exists,
      **  otherwise use the one from the gzip header
      **/
+    err_mark = mssErrorMark();
     i=objGetAttrValue(inf->Obj->Prev,"last_modification",DATA_T_DATETIME,POD(&dt));
     if(i==0)
 	{
@@ -296,6 +298,7 @@ gzip_internal_ParseHeaders(pGzipData inf)
 	}
     else
 	{
+	mssClearErrorsTo(err_mark); /* Fallback: Use the gzip header's date. */
 	i=inf->Header[4] | inf->Header[5]<<8 | inf->Header[6]<<16 | inf->Header[7]<<24;
 	/** use the reentrant version, incase we ever go to pthreads **/
 	if((ptime=gmtime_r(&i,&time)))
