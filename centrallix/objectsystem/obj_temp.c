@@ -250,15 +250,17 @@ tmp_internal_RecordTypes(pObjTempIndex idx, pStructInf tuple)
     {
     pExpression exp;
     int i;
+    int err_mark;
 
 	for(i=0; i<idx->Fields.nItems; i++)
 	    {
 	    exp = stGetExpression(stLookup(tuple, (char*)idx->Fields.Items[i]), 0);
 	    if (!exp)
 		continue;
+	    err_mark = mssErrorMark();
 	    if (expEvalTree(exp, idx->OneObjList) < 0)
 		{
-		mssClearError();
+		mssClearErrorsTo(err_mark); /* Fallback: Mark the field type as mixed. */
 		idx->Types[i] = TMP_TYPE_MIXED;
 		}
 	    else if (exp->Flags & EXPR_F_NULL)
@@ -459,7 +461,9 @@ tmp_internal_CreateIndex(pObjTemp tmp, pXArray fields)
     pObjTempIndex idx;
     char* name;
     int order, i;
+    int err_mark;
 
+	err_mark = mssErrorMark();
 	idx = (pObjTempIndex)nmMalloc(sizeof(ObjTempIndex));
 	if (!idx)
 	    return NULL;
@@ -526,7 +530,7 @@ tmp_internal_CreateIndex(pObjTemp tmp, pXArray fields)
 	    }
 	if (idx->Types != NULL)
 	    nmSysFree(idx->Types);
-	mssClearError();
+	mssClearErrorsTo(err_mark); /* Fallback: Return no index. */
 	nmFree(idx, sizeof(ObjTempIndex));
 	return NULL;
     }
@@ -605,10 +609,12 @@ int
 tmp_internal_IsKeyUsable(pObjTempIndex idx, int field, pExpression value)
     {
     int type = idx->Types[field];
+    int err_mark;
 
+	err_mark = mssErrorMark();
 	if (expEvalTree(value, idx->OneObjList) < 0)
 	    {
-	    mssClearError();
+	    mssClearErrorsTo(err_mark); /* Fallback: Treat the key as unusable. */
 	    return 0;
 	    }
 
@@ -971,6 +977,7 @@ tmpOpenQuery(void* inf_v, pObjQuery query, pObjTrxTree* oxt)
     pXArray propnames = NULL;
     int i;
     pExpression* values;
+    int err_mark;
 
 	/** By default, no query criteria support **/
 	query->Flags &= ~OBJ_QY_F_FULLQUERY;
@@ -1019,8 +1026,12 @@ tmpOpenQuery(void* inf_v, pObjQuery query, pObjTrxTree* oxt)
 		    /** Add our items to the index **/
 		    if (qy->UsingIndex)
 			{
+			err_mark = mssErrorMark();
 			if (tmp_internal_AddAllToIndex(qy->TempObj, qy->UsingIndex) < 0)
+			    {
+			    mssClearErrorsTo(err_mark); /* Fallback: Scan without the index. */
 			    qy->UsingIndex = NULL;
+			    }
 			}
 		    }
 
