@@ -1513,6 +1513,7 @@ int exp_fn_substitute(pExpression tree, pParamObjects objlist, pExpression i0, p
     int fn_rval = -1;
     int (*getfn)();
     int (*typefn)();
+    int err_mark;
 
     xsInit(&dest);
 
@@ -1697,6 +1698,7 @@ int exp_fn_substitute(pExpression tree, pParamObjects objlist, pExpression i0, p
 				{
 				typefn = objlist->GetTypeFn[j];
 				if (!typefn) typefn = objGetAttrType;
+				err_mark = mssErrorMark();
 				t = typefn(objlist->Objects[j], fieldname);
 				if (t > 0)
 				    {
@@ -1704,6 +1706,10 @@ int exp_fn_substitute(pExpression tree, pParamObjects objlist, pExpression i0, p
 				    getfn = objlist->GetAttrFn[j];
 				    found=1;
 				    break;
+				    }
+				else
+				    {
+				    mssClearErrorsTo(err_mark); /* Fallback: Try the next remapped object. */
 				    }
 				}
 			    }
@@ -1720,12 +1726,17 @@ int exp_fn_substitute(pExpression tree, pParamObjects objlist, pExpression i0, p
 			    {
 			    typefn = objlist->GetTypeFn[i];
 			    if (!typefn) typefn = objGetAttrType;
+			    err_mark = mssErrorMark();
 			    t = typefn(objlist->Objects[i], fieldname);
 			    if (t > 0)
 				{
 				obj = objlist->Objects[i];
 				getfn = objlist->GetAttrFn[i];
 				break;
+				}
+			    else
+				{
+				mssClearErrorsTo(err_mark); /* Fallback: Try the next object. */
 				}
 			    }
 			}
@@ -4576,6 +4587,7 @@ int exp_fn_argon2id(pExpression tree, pParamObjects objlist, pExpression passwor
 int exp_fn_linksign(pExpression tree, pParamObjects objlist, pExpression i0, pExpression i1, pExpression i2)
     {
     pXString xs = NULL;
+    int err_mark;
 
 	/** NULL result because 1st param is null? **/
 	if (i0 && i0->Flags & EXPR_F_NULL)
@@ -4601,6 +4613,7 @@ int exp_fn_linksign(pExpression tree, pParamObjects objlist, pExpression i0, pEx
 	tree->DataType = DATA_T_STRING;
 
 	/** Try to sign it **/
+	err_mark = mssErrorMark();
 	xs = cxssLinkSign(i0->String);
 
 	/** Signed? **/
@@ -4617,6 +4630,7 @@ int exp_fn_linksign(pExpression tree, pParamObjects objlist, pExpression i0, pEx
 	    }
 	else
 	    {
+	    mssClearErrorsTo(err_mark); /* Fallback: Return NULL instead of a signed link. */
 	    tree->Flags |= EXPR_F_NULL;
 	    }
 

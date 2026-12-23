@@ -87,6 +87,7 @@ cx_internal_LoadModules(char* type)
     pCxModule moduledata;
     int i,j,found;
     int n_loaded = 0;
+    int err_mark;
 
 	/** Find the modules section in the configuration file.  It is not
 	 ** an error if the section is not there - just no module loading
@@ -187,12 +188,13 @@ cx_internal_LoadModules(char* type)
 		}
 
 	    /** Attempt to initialize the module **/
+	    err_mark = mssErrorMark();
 	    if (moduledata->InitFn() < 0)
 		{
 		dlclose(moduledata->dlhandle);
 		nmFree(moduledata, sizeof(CxModule));
 		mssWarn("CX", "Module '%s' load failed.",modpath);
-		mssClearError();
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this module. */
 		if (!CxGlobals.QuietInit) printf("mod: %s %s failed\n", modtype, one_module->Name);
 		continue;
 		}
@@ -760,6 +762,7 @@ cxLinkSigningSetup(pStructInf my_config)
     char key[256];
     char* strval;
     int i;
+    int err_mark;
 
 	/** Create our sites list **/
 	sites = xaNew(16);
@@ -791,10 +794,11 @@ cxLinkSigningSetup(pStructInf my_config)
 	/** Set up link signing **/
 	if (*key)
 	    {
+	    err_mark = mssErrorMark();
 	    if (cxssLinkInitialize((unsigned char*)key, strlen(key), sites) < 0)
 		{
 		mssWarn("CX", "Link signing initialization failed, disabling link signing.");
-		mssClearError();
+		mssClearErrorsTo(err_mark); /* Fallback: Disable link signing. */
 		}
 	    }
 

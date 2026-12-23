@@ -1268,6 +1268,7 @@ nnfs_internal_create_inode_map()
     pStructInf stInode;
     pStructInf nextHandle;
     int i;
+    int err_mark;
 
     syGetSem(NNFS.inodeFileSemaphore,1,0);
 
@@ -1287,11 +1288,12 @@ nnfs_internal_create_inode_map()
 	return;
 	}
     
+    err_mark = mssErrorMark();
     stInode = stParseMsg(inFile,0);
     if(!stInode)
 	{
 	mssWarn("NNFS", "Cannot parse %s.",NNFS.inodeFile);
-	mssClearError();
+	mssClearErrorsTo(err_mark); /* Fallback: Start with an empty inode map. */
 	syPostSem(NNFS.inodeFileSemaphore,1,0);
 	CXSEC_EXIT(NFS_FN_KEY);
 	return;
@@ -1545,6 +1547,7 @@ nnfs_internal_request_handler(void* v)
     int threadNum = *(int*)v;
     pThreadInfo cThread = &NNFS.threads[threadNum];
     char name[32];
+    int err_mark;
 
     nmFree(v,sizeof(int));
 
@@ -1647,7 +1650,9 @@ nnfs_internal_request_handler(void* v)
 	    msg_out.rm_direction = REPLY;
 	    msg_out.rm_reply.rp_stat = MSG_ACCEPTED;
 	    msg_out.rm_reply.rp_acpt.ar_stat = SUCCESS;
+	    err_mark = mssErrorMark();
 	    msg_out.rm_reply.rp_acpt.ar_results.where = nfs_program[entry->procedure].func(entry->param);
+	    mssClearErrorsTo(err_mark); /* Fallback: Send the procedure's status reply. */
 	    msg_out.rm_reply.rp_acpt.ar_results.proc = nfs_program[entry->procedure].ret;
 
 	    if(NNFS_DEBUG & NNFS_DEBUG_REQUEST)
@@ -1968,6 +1973,7 @@ nnfs_internal_mount_listener(void* v)
     char *remotehost;
     int remoteport;
     struct sockaddr_in remoteaddr;
+    int err_mark;
 
 	/** Set the thread's name **/
 	thSetName(NULL,"MOUNTD Listener");
@@ -2070,7 +2076,9 @@ nnfs_internal_mount_listener(void* v)
 				memset(param,0,mount_program[procnum].param_size);
 				if(mount_program[procnum].param(&xdr_in,param))
 				    {
+				    err_mark = mssErrorMark();
 				    ret = mount_program[procnum].func(param);
+				    mssClearErrorsTo(err_mark); /* Fallback: Send the procedure's status reply. */
 				    ret_size = mount_program[procnum].ret_size;
 				    msg_out.rm_reply.rp_acpt.ar_stat = SUCCESS;
 				    msg_out.rm_reply.rp_acpt.ar_results.where = ret;
@@ -2260,6 +2268,7 @@ fattr nnfs_internal_get_attributes(pObject obj, fhandle fh)
     int size;
     fattr attributes;
     int i;
+    int err_mark;
 
     info = objInfo(obj);
     if(info)
@@ -2282,8 +2291,10 @@ fattr nnfs_internal_get_attributes(pObject obj, fhandle fh)
 	attributes.mode = 0100777;
 	}
 
+    err_mark = mssErrorMark();
     if((i=objGetAttrValue(obj,"size",DATA_T_INTEGER,POD(&size))) < 0)
 	{
+	mssClearErrorsTo(err_mark); /* Fallback: Report a size of zero. */
 	size = 0;
 	}
     
