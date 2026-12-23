@@ -4,7 +4,7 @@
 Match the surrounding style when editing a file, but keep in mind that many files are styled badly or incorrectly. If user instructions, coding best practices, or your memory conflict with styles in a file, they take precedence over the file. If styling is unclear, read `centrallix-sysdoc/BeeleyCodingStyle.md` for clarification.
 
 ### Comments
-Inline comments are one short line, not blocks. They say what the code does now: never history ("used to"), alternatives ("rather than"), or other things it does not do. Function preambles are the only multi-line comments.
+Keep inline comments clear but concise. They are to make code skimmable, not to exhaustively describe every detail (the code is right there to provide details). Multi-line inline comments should generally be avoided unless they offer a substantive gain in clarity.
 
 ### Errors vs warnings
 `mssError()` is only for failures that propagate up the call chain. A condition the program continues past is a warning: use `mssWarn()`.
