@@ -499,7 +499,7 @@ nht_i_RestGet(pNhtConn conn, pStruct url_inf, pObject obj)
 	if (objGetAttrValue(obj, "inner_type", DATA_T_STRING, POD(&ptr)) == 0)
 	    strtcpy(mime_type, ptr, sizeof(mime_type));
 	else
-	    strcpy(mime_type, "system/void");
+	    strtcpy(mime_type, "system/void", sizeof(mime_type));
 
 	/** Can the object have content? **/
 	if ((info = objInfo(obj)) != NULL)

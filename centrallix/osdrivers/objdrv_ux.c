@@ -20,6 +20,7 @@
 #include "cxlib/xarray.h"
 #include "cxlib/xhash.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "stparse.h"
 #include "st_node.h"
 
@@ -287,7 +288,7 @@ uxd_internal_LoadAnnot(char* dirpath)
 	/** Now add an entry for this directory. **/
 	/** The way that loop worked, we have a leftover unused 'ua' struct **/
 	snprintf(ua->Filename, 256, "%s", sbuf);
-	strcpy(ua->Annotation, "");
+	strtcpy(ua->Annotation, "", sizeof(ua->Annotation));
 	xhAdd(&UXD_INF.LoadedAnnot, ua->Filename, (void*)ua);
 
 	/** Close the file and tail on outta here... **/
@@ -332,7 +333,8 @@ uxd_internal_ModifyAnnot(pUxdData inf, char* new_annotation)
 	     ** so that we can tack on the .annotation to the end.
 	     **/
 	    snprintf(sbuf,300,"%s",ua->Filename);
-	    strcpy(strrchr(sbuf,'/'),"/.annotation");
+	    ptr = strrchr(sbuf,'/');
+	    strtcpy(ptr, "/.annotation", sizeof(sbuf) - (ptr - sbuf));
 	    cnt = 0;
 	    ptr = strrchr(inf->RealPathname,'/')+1;
 	    fd = fdOpen(sbuf, O_RDWR, 0600);
@@ -355,6 +357,13 @@ uxd_internal_ModifyAnnot(pUxdData inf, char* new_annotation)
 	/** Otherwise, create new ua structure and append/create .annotation file. **/
 	else
 	    {
+	    /** Check that the annotation record can hold the path. **/
+	    if (strlen(inf->RealPathname) >= sizeof(ua->Filename))
+		{
+		mssError(1, "UXD", "Failed to add annotation: '%s' exceeds %d characters", inf->RealPathname, (int)sizeof(ua->Filename) - 1);
+		return -1;
+		}
+
 	    /** Create the structure. **/
 	    ua = (pUxdAnnotation)nmMalloc(sizeof(UxdAnnotation));
 	    if (!ua) return -1;
@@ -362,11 +371,18 @@ uxd_internal_ModifyAnnot(pUxdData inf, char* new_annotation)
 	    ua->Annotation[255] = 0;
 
 	    /** Open the file for append/create, with same mode as its directory **/
-	    strcpy(sbuf, inf->RealPathname);
+	    strtcpy(sbuf, inf->RealPathname, sizeof(sbuf));
 	    *((char*)strrchr(sbuf,'/')) = '\0';
 	    stat(sbuf, &fileinfo);
-	    strcpy(memchr(sbuf,'\0',256),"/.annotation");
+	    ptr = memchr(sbuf,'\0',256);
+	    strtcpy(ptr, "/.annotation", sizeof(sbuf) - (ptr - sbuf));
 	    d_ua = (pUxdAnnotation)xhLookup(&UXD_INF.LoadedAnnot, sbuf);
+	    if (d_ua == NULL && strlen(sbuf) >= sizeof(ua->Filename))
+		{
+		mssError(1, "UXD", "Failed to add annotation: '%s' exceeds %d characters", sbuf, (int)sizeof(ua->Filename) - 1);
+		nmFree(ua,sizeof(UxdAnnotation));
+		return -1;
+		}
 	    fd = fdOpen(sbuf, O_RDWR | O_APPEND | O_CREAT, fileinfo.st_mode);
 	    if (!fd) 
 	        {
@@ -376,12 +392,13 @@ uxd_internal_ModifyAnnot(pUxdData inf, char* new_annotation)
 
 	    /** Copy correct relative path to ua structure **/
 	    *((char*)strrchr(sbuf,'/')) = '\0';
-	    strcpy(ua->Filename, strrchr(inf->RealPathname,'/')+1);
+	    ptr = strrchr(inf->RealPathname,'/')+1;
+	    strtcpy(ua->Filename, ptr, sizeof(ua->Filename));
 	    fdWrite(fd, (void*)ua, sizeof(UxdAnnotation), 0,0);
 	    fdClose(fd,0);
 
 	    /** Get centrallix-filename and add the ua struct to hash table **/
-	    strcpy(ua->Filename, inf->RealPathname);
+	    strtcpy(ua->Filename, inf->RealPathname, sizeof(ua->Filename));
 	    xhAdd(&UXD_INF.Annotations, ua->Filename, (void*)ua);
 
 	    /** Set file as loaded if it didn't exist before. **/
@@ -389,9 +406,10 @@ uxd_internal_ModifyAnnot(pUxdData inf, char* new_annotation)
 	        {
 	        ua = (pUxdAnnotation)nmMalloc(sizeof(UxdAnnotation));
 	        if (!ua) return -1;
-		strcpy(memchr(sbuf,'\0',256), "/.annotation");
-		strcpy(ua->Filename, sbuf);
-		strcpy(ua->Annotation, "");
+		ptr = memchr(sbuf,'\0',256);
+		strtcpy(ptr, "/.annotation", sizeof(sbuf) - (ptr - sbuf));
+		strtcpy(ua->Filename, sbuf, sizeof(ua->Filename));
+		strtcpy(ua->Annotation, "", sizeof(ua->Annotation));
 		xhAdd(&UXD_INF.LoadedAnnot, ua->Filename, (void*)ua);
 		}
 	    }
@@ -455,7 +473,7 @@ uxdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	    node = (pUxdNode)nmMalloc(sizeof(UxdNode));
 	    node->SnNode = snnode;
 	    path = obj_internal_PathPart(obj->Pathname,0,obj->SubPtr);
-	    strcpy(node->OSPath, path);
+	    strtcpy(node->OSPath, path, sizeof(node->OSPath));
 	    node->LastSerialID = snGetSerial(snnode);
 	    node->Flags = 0;
 	    is_new_node = 1;
@@ -509,7 +527,7 @@ uxdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	    node = (pUxdNode)nmMalloc(sizeof(UxdNode));
 	    node->SnNode = snnode;
 	    path = obj_internal_PathPart(obj->Pathname,0,obj->SubPtr);
-	    strcpy(node->OSPath, path);
+	    strtcpy(node->OSPath, path, sizeof(node->OSPath));
 	    node->LastSerialID = snGetSerial(snnode);
 	    node->Flags = 0;
 
@@ -559,7 +577,7 @@ uxdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 	    if (is_new_node) nmFree(node, sizeof(UxdNode));
 	    return NULL;
 	    }
-	strcpy(inf->RealPathname, obj_internal_PathPart(tmp_path,0,0));
+	strtcpy(inf->RealPathname, obj_internal_PathPart(tmp_path,0,0), sizeof(inf->RealPathname));
 	/*basecnt = tmp_path->nElements - (obj->Pathname->nElements-1);*/
 	basecnt = tmp_path->nElements - 1 - (obj->Pathname->nElements - obj->SubPtr - 1);
 	obj_internal_PathPart(obj->Pathname,0,0);
@@ -580,7 +598,7 @@ uxdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 		{
 		/** wait to actually create it **/
 		obj->SubCnt = 1 + i - basecnt;
-		strcpy(inf->RealPathname, path);
+		strtcpy(inf->RealPathname, path, sizeof(inf->RealPathname));
 		if (strcmp(usrtype, "system/directory") == 0)
 		    inf->Flags |= UXD_F_ISDIR;
 		obj->Flags |= OBJ_F_CREATED;
@@ -651,7 +669,7 @@ uxdOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 
 		    /** Set the count of elements we "consumed" **/
 		    obj->SubCnt = 1 + i - basecnt;
-		    strcpy(inf->RealPathname, path);
+		    strtcpy(inf->RealPathname, path, sizeof(inf->RealPathname));
 
 		    /** Exit the search loop. **/
 		    break;
@@ -1248,7 +1266,11 @@ uxdGetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 	    /*ptr = obj_internal_PathPart(inf->Obj->Pathname,inf->Obj->SubPtr + inf->Obj->SubCnt - 1, 1);*/
 	    if (ptr)
 	        {
-		strcpy(inf->Buffer,ptr+1);
+		if (strtcpy(inf->Buffer, ptr+1, sizeof(inf->Buffer)) < 0)
+		    {
+		    mssError(1, "UXD", "Failed to get name: '%s' exceeds %d characters", ptr+1, (int)sizeof(inf->Buffer) - 1);
+		    return -1;
+		    }
 	        val->String = inf->Buffer;
 		}
 	    else
@@ -1477,6 +1499,7 @@ int
 uxdSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrxTree oxt)
     {
     pUxdData inf = UXD(inf_v);
+    char* ptr;
 
 	/** Choose the attr name **/
 	if (!strcmp(attrname,"name"))
@@ -1496,7 +1519,8 @@ uxdSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 
 		if (strrchr(inf->RealPathname, '*') == inf->RealPathname + strlen(inf->RealPathname) - 1)
 		    {
-		    strcpy(strrchr(inf->RealPathname, '*'), val->String);
+		    ptr = strrchr(inf->RealPathname, '*');
+		    strtcpy(ptr, val->String, sizeof(inf->RealPathname) - (ptr - inf->RealPathname));
 		    }
 		else
 		    {
@@ -1715,7 +1739,7 @@ uxdInitialize()
 	xhInit(&UXD_INF.DirTypes,255,0);
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"UXD - UNIX Filesystem Driver");
+	strtcpy(drv->Name, "UXD - UNIX Filesystem Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/file");

@@ -88,7 +88,7 @@ int htmapRender(pHtSession s, pWgtrNode map_node, int z)
 
 	/** objectsource specified? **/
 	if (wgtrGetPropertyValue(map_node, "source", DATA_T_STRING, POD(&ptr)) != 0)
-		strcpy(osrc, "");
+		strtcpy(osrc, "", sizeof(osrc));
 	else
 		strtcpy(osrc, ptr, sizeof(osrc));
 
@@ -151,8 +151,8 @@ int htmapInitialize()
 		return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name, "DHTML Map Driver");
-	strcpy(drv->WidgetName, "map");
+	strtcpy(drv->Name, "DHTML Map Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "map", sizeof(drv->WidgetName));
 	drv->Render = htmapRender;
 
 	htrAddEvent(drv, "MouseUp");

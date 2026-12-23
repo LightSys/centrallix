@@ -141,8 +141,8 @@ int htcbInitialize() {
    if (!drv) return -1;
 
    /** Fill in the structure. **/
-   strcpy(drv->Name,"DHTML Checkbox Driver");
-   strcpy(drv->WidgetName,"checkbox");
+   strtcpy(drv->Name, "DHTML Checkbox Driver", sizeof(drv->Name));
+   strtcpy(drv->WidgetName, "checkbox", sizeof(drv->WidgetName));
    drv->Render = htcbRender;
 
    /** Events **/

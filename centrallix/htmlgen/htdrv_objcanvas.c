@@ -90,7 +90,7 @@ htocRender(pHtSession s, pWgtrNode oc_node, int z)
 
 	/** objectsource specified? **/
 	if (wgtrGetPropertyValue(oc_node, "source", DATA_T_STRING, POD(&ptr)) != 0)
-	    strcpy(osrc, "");
+	    strtcpy(osrc, "", sizeof(osrc));
 	else
 	    strtcpy(osrc, ptr, sizeof(osrc));
 
@@ -155,8 +155,8 @@ htocInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Pane Driver");
-	strcpy(drv->WidgetName,"objcanvas");
+	strtcpy(drv->Name, "DHTML Pane Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "objcanvas", sizeof(drv->WidgetName));
 	drv->Render = htocRender;
 
 	htrAddEvent(drv,"Click");

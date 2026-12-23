@@ -12,6 +12,7 @@
 #include "cxlib/cxsec.h"
 #include "stparse_ne.h"
 #include "cxlib/qprintf.h"
+#include "cxlib/strtcpy.h"
 #include "cxss/cxss.h"
 
 /************************************************************************/
@@ -460,8 +461,8 @@ htcmpInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Component Instance Driver");
-	strcpy(drv->WidgetName,"component");
+	strtcpy(drv->Name, "DHTML Component Instance Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "component", sizeof(drv->WidgetName));
 	drv->Render = htcmpRender;
 
 	htrAddEvent(drv,"Click");

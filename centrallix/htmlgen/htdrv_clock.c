@@ -14,7 +14,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -114,7 +114,7 @@ htclRender(pHtSession s, pWgtrNode tree, int z)
 	if (wgtrGetPropertyValue(tree,"fgcolor1",DATA_T_STRING,POD(&ptr)) == 0)
 	   strtcpy(fgcolor1,ptr,sizeof(fgcolor1));
 	else
-	   strcpy(fgcolor1,"black");
+	   strtcpy(fgcolor1, "black", sizeof(fgcolor1));
 
 	/* Shadowed text? */
 	if (wgtrGetPropertyValue(tree,"shadowed",DATA_T_STRING,POD(&ptr)) == 0 && (!strcasecmp(ptr,"true") || !strcasecmp(ptr,"yes")))
@@ -123,7 +123,7 @@ htclRender(pHtSession s, pWgtrNode tree, int z)
 	    if (wgtrGetPropertyValue(tree,"fgcolor2",DATA_T_STRING,POD(&ptr)) == 0)
 		strtcpy(fgcolor2,ptr,sizeof(fgcolor2));
 	    else
-	        strcpy(fgcolor2,"#777777");
+	        strtcpy(fgcolor2, "#777777", sizeof(fgcolor2));
 	    if (wgtrGetPropertyValue(tree,"shadowx",DATA_T_INTEGER,POD(&ptr)) == 0)
 	        shadowx = (intptr_t)ptr;
 	    else
@@ -222,8 +222,8 @@ htclInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Local Time Clock Driver");
-	strcpy(drv->WidgetName,"clock");
+	strtcpy(drv->Name, "DHTML Local Time Clock Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "clock", sizeof(drv->WidgetName));
 	drv->Render = htclRender;
 
 	/** Events **/ 

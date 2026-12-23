@@ -13,6 +13,7 @@
 #include "prtmgmt_v3/prtmgmt_v3.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -520,8 +521,8 @@ prt_textod_Initialize()
 
 	/** Register the driver **/
 	drv = prt_strictfm_AllocDriver();
-	strcpy(drv->Name,"text");
-	strcpy(drv->ContentType,"text/plain");
+	strtcpy(drv->Name, "text", sizeof(drv->Name));
+	strtcpy(drv->ContentType, "text/plain", sizeof(drv->ContentType));
 	drv->Flags = PRT_DRV_F_NOZ;
 
 	drv->Open = prt_textod_Open;

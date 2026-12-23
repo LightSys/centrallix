@@ -14,7 +14,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -116,7 +116,7 @@ htpnRender(pHtSession s, pWgtrNode tree, int z)
 	    if (wgtrGetPropertyValue(tree, "shadow_color", DATA_T_STRING, POD(&ptr)) == 0)
 		strtcpy(shadow_color, ptr, sizeof(shadow_color));
 	    else
-		strcpy(shadow_color, "black");
+		strtcpy(shadow_color, "black", sizeof(shadow_color));
 	    }
 
 	/** Get name **/
@@ -148,7 +148,7 @@ htpnRender(pHtSession s, pWgtrNode tree, int z)
 	else if (style == 3) /* bordered */
 	    {
 	    if (wgtrGetPropertyValue(tree,"border_color",DATA_T_STRING,POD(&ptr)) != 0)
-		strcpy(bdr, "black");
+		strtcpy(bdr, "black", sizeof(bdr));
 	    else
 		strtcpy(bdr,ptr,sizeof(bdr));
 	    }
@@ -218,8 +218,8 @@ htpnInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Pane Driver");
-	strcpy(drv->WidgetName,"pane");
+	strtcpy(drv->Name, "DHTML Pane Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "pane", sizeof(drv->WidgetName));
 	drv->Render = htpnRender;
 
 	htrAddEvent(drv,"Click");

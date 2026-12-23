@@ -16,6 +16,7 @@
 #include "prtmgmt_v3/prtmgmt_v3_lm_col.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -692,7 +693,7 @@ prt_collm_Initialize()
 	lm->SetValue = prt_collm_SetValue;
 	lm->Reflow = NULL;
 	lm->Finalize = prt_collm_Finalize;
-	strcpy(lm->Name, "columnar");
+	strtcpy(lm->Name, "columnar", sizeof(lm->Name));
 
 	/** Register the layout manager **/
 	prtRegisterLayoutMgr(lm);

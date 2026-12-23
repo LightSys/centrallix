@@ -16,6 +16,7 @@
 #include "prtmgmt_v3/prtmgmt_v3_lm_table.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -1536,7 +1537,7 @@ prt_tablm_Initialize()
 	lm->SetValue = prt_tablm_SetValue;
 	lm->Reflow = NULL;
 	lm->Finalize = prt_tablm_Finalize;
-	strcpy(lm->Name, "tabular");
+	strtcpy(lm->Name, "tabular", sizeof(lm->Name));
 
 	/** Register the layout manager **/
 	prtRegisterLayoutMgr(lm);

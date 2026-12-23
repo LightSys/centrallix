@@ -12,6 +12,7 @@
 #include "st_node.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 /** module definintions **/
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -30,7 +31,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 1998-2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 1998-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -566,7 +567,13 @@ xmlOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree*
 
 
 	/** Set object params. **/
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	node_path = obj_internal_PathPart(obj->Pathname,0,0);
+	if (strtcpy(inf->Pathname, node_path, sizeof(inf->Pathname)) < 0)
+	    {
+	    mssError(1,"XML","Failed to open object: path '%s' exceeds %d characters", node_path, (int)sizeof(inf->Pathname) - 1);
+	    nmFree(inf,sizeof(XmlData));
+	    return NULL;
+	    }
 
 	if (!(inf->CacheObj=xml_internal_ReadDoc(obj)))
 	    {
@@ -1327,6 +1334,7 @@ xmlSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
     {
     pXmlData inf = XML(inf_v);
     pStructInf find_inf;
+    char* ptr;
 
     return -1;
 
@@ -1349,14 +1357,15 @@ xmlSetAttrValue(void* inf_v, char* attrname, int datatype, pObjData val, pObjTrx
 		    mssError(1,"XML","SetAttr 'name': name too large for internal representation");
 		    return -1;
 		    }
-	        strcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf);
-	        strcpy(strrchr(inf->Pathname,'/')+1,val->String);
+	        strtcpy(inf->Pathname, inf->Obj->Pathname->Pathbuf, sizeof(inf->Pathname));
+	        ptr = strrchr(inf->Pathname,'/')+1;
+	        strtcpy(ptr, val->String, sizeof(inf->Pathname) - (ptr - inf->Pathname));
 	        if (rename(inf->Obj->Pathname->Pathbuf, inf->Pathname) < 0) 
 		    {
 		    mssError(1,"XML","SetAttr 'name': could not rename structure file node object");
 		    return -1;
 		    }
-	        strcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname);
+	        strtcpy(inf->Obj->Pathname->Pathbuf, inf->Pathname, sizeof(inf->Obj->Pathname->Pathbuf));
 		}
 	    return 0;
 	    }
@@ -1470,7 +1479,7 @@ xmlInitialize()
 	    }
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"XML - XML OS Driver");
+	strtcpy(drv->Name, "XML - XML OS Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),1);
 	xaAddItem(&(drv->RootContentTypes),"text/xml");

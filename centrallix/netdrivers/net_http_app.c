@@ -54,7 +54,7 @@ nht_i_GetGeom(pObject target_obj, pNhtConn output)
 	if (objGetAttrValue(target_obj, "font_name", DATA_T_STRING, POD(&ptr)) == 0 && ptr)
 	    strtcpy(font_name, ptr, sizeof(font_name));
 	else
-	    strcpy(font_name, "");
+	    strtcpy(font_name, "", sizeof(font_name));
 
 	/** Do we have a bgcolor / background? **/
 	if (objGetAttrValue(target_obj, "bgcolor", DATA_T_STRING, POD(&ptr)) == 0)
@@ -67,7 +67,7 @@ nht_i_GetGeom(pObject target_obj, pNhtConn output)
 	    }
 	else
 	    {
-	    strcpy(bgnd, "bgcolor='white'");
+	    strtcpy(bgnd, "bgcolor='white'", sizeof(bgnd));
 	    }
 
 	/** Generate the snippet **/

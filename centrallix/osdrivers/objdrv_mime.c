@@ -13,6 +13,7 @@
 #include "cxlib/xarray.h"
 #include "cxlib/xhash.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #include "stparse.h"
 #include "st_node.h"
 #include "centrallix.h"
@@ -590,7 +591,7 @@ mimeInitialize()
     drv->ExecuteMethod = mimeExecuteMethod;
     drv->Info = mimeInfo;
 
-    strcpy(drv->Name, "MIME - MIME Parsing Driver");
+    strtcpy(drv->Name, "MIME - MIME Parsing Driver", sizeof(drv->Name));
     drv->Capabilities = 0;
     xaInit(&(drv->RootContentTypes), 16);
     xaAddItem(&(drv->RootContentTypes), "message/rfc822");

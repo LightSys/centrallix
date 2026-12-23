@@ -10,6 +10,7 @@
 #include "multiquery.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 
 
 /************************************************************************/
@@ -369,7 +370,7 @@ mqdInitialize()
 	nmRegister(sizeof(MqdDeletable), "MqdDeletable");
 
 	/** Fill in the structure elements **/
-	strcpy(drv->Name, "MQD - MultiQuery DELETE Statement Module");
+	strtcpy(drv->Name, "MQD - MultiQuery DELETE Statement Module", sizeof(drv->Name));
 	drv->Precedence = 5000;
 	drv->Flags = 0;
 	drv->Analyze = mqdAnalyze;

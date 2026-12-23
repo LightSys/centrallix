@@ -95,8 +95,8 @@ htexInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Method-Execution Widget");
-	strcpy(drv->WidgetName,"execmethod");
+	strtcpy(drv->Name, "DHTML Method-Execution Widget", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "execmethod", sizeof(drv->WidgetName));
 	drv->Render = htexRender;
 
 	/** Add a 'executemethod' action **/

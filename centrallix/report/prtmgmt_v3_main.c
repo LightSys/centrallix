@@ -17,6 +17,7 @@
 #include "centrallix.h"
 #include "htmlparse.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 #ifdef HAVE_RSVG_H
 #include "librsvg/rsvg.h"
 #include "assert.h"
@@ -26,7 +27,7 @@
 /* Centrallix Application Server System 				*/
 /* Centrallix Core       						*/
 /* 									*/
-/* Copyright (C) 2001 LightSys Technology Services, Inc.		*/
+/* Copyright (C) 2001-2026 LightSys Technology Services, Inc.		*/
 /* 									*/
 /* This program is free software; you can redistribute it and/or modify	*/
 /* it under the terms of the GNU General Public License as published by	*/
@@ -630,73 +631,73 @@ prtInitialize()
 	/** Setup list of object types **/
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_DOCUMENT;
-	strcpy(ot->TypeName,"document");
+	strtcpy(ot->TypeName, "document", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = NULL;
 	prtRegisterType(ot);
 
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_PAGE;
-	strcpy(ot->TypeName,"page");
+	strtcpy(ot->TypeName, "page", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = prtLookupLayoutMgr("paged");
 	prtRegisterType(ot);
 	
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_AREA;
-	strcpy(ot->TypeName,"area");
+	strtcpy(ot->TypeName, "area", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = prtLookupLayoutMgr("textflow");
 	prtRegisterType(ot);
 	
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_STRING;
-	strcpy(ot->TypeName,"string");
+	strtcpy(ot->TypeName, "string", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = NULL;
 	prtRegisterType(ot);
 	
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_IMAGE;
-	strcpy(ot->TypeName,"image");
+	strtcpy(ot->TypeName, "image", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = NULL;
 	prtRegisterType(ot);
         
         ot = prtAllocType();
         ot->TypeID = PRT_OBJ_T_SVG;
-        strcpy(ot->TypeName,"svg");
+        strtcpy(ot->TypeName, "svg", sizeof(ot->TypeName));
         ot->PrefLayoutMgr = NULL;
         prtRegisterType(ot);
 
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_RECT;
-	strcpy(ot->TypeName,"rect");
+	strtcpy(ot->TypeName, "rect", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = NULL;
 	prtRegisterType(ot);
 	
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_TABLE;
-	strcpy(ot->TypeName,"table");
+	strtcpy(ot->TypeName, "table", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = prtLookupLayoutMgr("tabular");
 	prtRegisterType(ot);
 	
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_TABLEROW;
-	strcpy(ot->TypeName,"tablerow");
+	strtcpy(ot->TypeName, "tablerow", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = prtLookupLayoutMgr("tabular");
 	prtRegisterType(ot);
 	
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_TABLECELL;
-	strcpy(ot->TypeName,"tablecell");
+	strtcpy(ot->TypeName, "tablecell", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = prtLookupLayoutMgr("tabular");
 	prtRegisterType(ot);
 	
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_SECTION;
-	strcpy(ot->TypeName,"section");
+	strtcpy(ot->TypeName, "section", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = prtLookupLayoutMgr("columnar");
 	prtRegisterType(ot);
 
 	ot = prtAllocType();
 	ot->TypeID = PRT_OBJ_T_SECTCOL;
-	strcpy(ot->TypeName,"sectcol");
+	strtcpy(ot->TypeName, "sectcol", sizeof(ot->TypeName));
 	ot->PrefLayoutMgr = prtLookupLayoutMgr("columnar");
 	prtRegisterType(ot);
 

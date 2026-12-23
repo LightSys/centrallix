@@ -202,8 +202,8 @@ httxInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Multiline Textarea Driver");
-	strcpy(drv->WidgetName,"textarea");
+	strtcpy(drv->Name, "DHTML Multiline Textarea Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "textarea", sizeof(drv->WidgetName));
 	drv->Render = httxRender;
 
 	/** Add a 'set value' action **/

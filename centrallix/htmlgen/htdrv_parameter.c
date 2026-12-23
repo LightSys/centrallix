@@ -156,8 +156,8 @@ htparamInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"Parameter Driver");
-	strcpy(drv->WidgetName,"parameter");
+	strtcpy(drv->Name, "Parameter Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "parameter", sizeof(drv->WidgetName));
 	drv->Render = htparamRender;
 
 	/** Register. **/

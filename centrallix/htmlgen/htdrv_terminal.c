@@ -183,8 +183,8 @@ httermInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Terminal Widget");
-	strcpy(drv->WidgetName,"terminal");
+	strtcpy(drv->Name, "DHTML Terminal Widget", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "terminal", sizeof(drv->WidgetName));
 	drv->Render = httermRender;
 
 

@@ -9,6 +9,7 @@
 #include "cxlib/xhash.h"
 #include "cxlib/xstring.h"
 #include "cxlib/mtsession.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -88,8 +89,8 @@ hthintInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"Presentation Hints pseudo-widget Driver");
-	strcpy(drv->WidgetName,"hints");
+	strtcpy(drv->Name, "Presentation Hints pseudo-widget Driver", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "hints", sizeof(drv->WidgetName));
 	drv->Render = hthintRender;
 
 	/** Register. **/

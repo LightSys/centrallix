@@ -10,6 +10,7 @@
 #include "multiquery.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 
 
 /************************************************************************/
@@ -638,7 +639,7 @@ mqusInitialize()
 	nmRegister(sizeof(MqusData), "MqusData");
 
 	/** Fill in the structure elements **/
-	strcpy(drv->Name, "MQUS - MultiQuery ON DUPLICATE...UPDATE SET Statement Module");
+	strtcpy(drv->Name, "MQUS - MultiQuery ON DUPLICATE...UPDATE SET Statement Module", sizeof(drv->Name));
 	drv->Precedence = 4800;
 	drv->Flags = 0;
 	drv->Analyze = mqusAnalyze;

@@ -28,6 +28,7 @@
 #include <sys/stat.h>
 #include <poll.h>
 #include "qprintf.h"
+#include "strtcpy.h"
 #include "util.h"
 
 #if HAVE_SIOCOUTQ
@@ -719,7 +720,7 @@ mtInitialize(int flags, void (*start_fn)())
 	/** Create the first thread. **/
 	MTASK.CurrentThread = (pThread)nmMalloc(sizeof(Thread));
 	if (!MTASK.CurrentThread) return NULL;
-	strcpy(MTASK.CurrentThread->Name,"Init");
+	strtcpy(MTASK.CurrentThread->Name, "Init", sizeof(MTASK.CurrentThread->Name));
 	MTASK.CurrentThread->EventCkFn = evThread;
 	MTASK.CurrentThread->CurPrio = 64;
 	MTASK.CurrentThread->BasePrio = 64;
@@ -1577,7 +1578,7 @@ thCreate(void (*start_fn)(), int priority, void* start_param)
 
 	/** Fill in the structure. **/
 	thr->EventCkFn = evThread;
-	strcpy(thr->Name,"<starting>");
+	strtcpy(thr->Name, "<starting>", sizeof(thr->Name));
 	thr->CurPrio = priority?priority:64;
 	thr->BasePrio = thr->CurPrio;
 	thr->CntDown = 0;
@@ -2163,8 +2164,7 @@ int
 thSetName(pThread thr, const char* name)
     {
     if (!thr) thr=MTASK.CurrentThread;
-    strncpy(thr->Name, name, STR_LEN-1);
-    thr->Name[STR_LEN-1] = 0;
+    strtcpy(thr->Name, name, sizeof(thr->Name));
     return 0;
     }
 

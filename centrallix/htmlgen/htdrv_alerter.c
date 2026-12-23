@@ -69,8 +69,8 @@ htalrtInitialize()
 	if (!drv) return -1;
 
 	/** Fill in the structure. **/
-	strcpy(drv->Name,"DHTML Alert Widget");
-	strcpy(drv->WidgetName,"alerter");
+	strtcpy(drv->Name, "DHTML Alert Widget", sizeof(drv->Name));
+	strtcpy(drv->WidgetName, "alerter", sizeof(drv->WidgetName));
 	drv->Render = htalrtRender;
 
 	/** Add actions **/

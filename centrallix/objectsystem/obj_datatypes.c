@@ -17,6 +17,7 @@
 #include "cxlib/xstring.h"
 #include "cxlib/mtsession.h"
 #include "cxlib/util.h"
+#include "cxlib/strtcpy.h"
 #include "cxss/cxss.h"
 
 /************************************************************************/
@@ -399,7 +400,7 @@ obj_internal_FormatDate(pDateTime dt, char* str, char* format, int length)
 		if (append_ampm && (*fmt == ' ' || *fmt == ',' || *fmt == '\0'))
 		    {
 		    append_ampm = 0;
-		    strcpy(tmp,(dt->Part.Hour >= 12)?"PM":"AM");
+		    strtcpy(tmp, (dt->Part.Hour >= 12)?"PM":"AM", sizeof(tmp));
 		    xsConcatenate(&xs, tmp, -1);
 		    }
 		break;
@@ -415,7 +416,7 @@ obj_internal_FormatDate(pDateTime dt, char* str, char* format, int length)
 		if (append_ampm && (*fmt == ' ' || *fmt == ',' || *fmt == '\0'))
 		    {
 		    append_ampm = 0;
-		    strcpy(tmp,(dt->Part.Hour >= 12)?"PM":"AM");
+		    strtcpy(tmp, (dt->Part.Hour >= 12)?"PM":"AM", sizeof(tmp));
 		    xsConcatenate(&xs, tmp, -1);
 		    }
 		break;
@@ -431,7 +432,7 @@ obj_internal_FormatDate(pDateTime dt, char* str, char* format, int length)
 		if (append_ampm && (*fmt == ' ' || *fmt == ',' || *fmt == '\0'))
 		    {
 		    append_ampm = 0;
-		    strcpy(tmp,(dt->Part.Hour >= 12)?"PM":"AM");
+		    strtcpy(tmp, (dt->Part.Hour >= 12)?"PM":"AM", sizeof(tmp));
 		    xsConcatenate(&xs, tmp, -1);
 		    }
 		break;
@@ -463,7 +464,7 @@ obj_internal_FormatDate(pDateTime dt, char* str, char* format, int length)
 	
 	if(strlen(xs.String) < length)
 	    {
-	    strcpy(str,xs.String);
+	    strtcpy(str, xs.String, length);
 	    xsDeInit(&xs);
 	    return 0;
 	    }
@@ -556,7 +557,7 @@ obj_internal_FormatMoney(pMoneyType m, char* str, char* format, int length)
 	    if (strlen(zero_strings[zero_type]) >= length)
 		return -1;
 	    else
-		strcpy(str, zero_strings[zero_type]);
+		strtcpy(str, zero_strings[zero_type], length);
 	    return 0;
 	    }
 
@@ -709,7 +710,7 @@ obj_internal_FormatMoney(pMoneyType m, char* str, char* format, int length)
 
 	if (strlen(xs.String) < length)
 	    {
-	    strcpy(str,xs.String);
+	    strtcpy(str, xs.String, length);
 	    xsDeInit(&xs);
 	    return 0;
 	    }
@@ -1018,9 +1019,9 @@ objDataToStringTmp(int data_type, void* data_ptr, int flags)
 	if (data_ptr == NULL)
 	    {
 	    if (flags & DATA_F_QUOTED)
-		strcpy(sbuf, " NULL ");
+		strtcpy(sbuf, " NULL ", sizeof(sbuf));
 	    else
-		strcpy(sbuf, "NULL");
+		strtcpy(sbuf, "NULL", sizeof(sbuf));
 	    return sbuf;
 	    }
 
@@ -1138,9 +1139,9 @@ objDataToStringTmp(int data_type, void* data_ptr, int flags)
 		    {
 		    /** Otherwise, add decimal point for 'proper form' **/
 		    if (flags & DATA_F_QUOTED)
-			strcpy(ptr,".0 ");
+			strtcpy(ptr, ".0 ", sizeof(sbuf) - (ptr - sbuf));
 		    else
-			strcpy(ptr+1,".0");
+			strtcpy(ptr+1, ".0", sizeof(sbuf) - (ptr + 1 - sbuf));
 		    }
 		ptr = sbuf;
 		break;
@@ -1165,7 +1166,7 @@ objDataToStringTmp(int data_type, void* data_ptr, int flags)
 	        iv = (pIntVec)data_ptr;
 	        if (flags & DATA_F_QUOTED) 
 		    {
-		    strcpy(ptr," (");
+		    strtcpy(ptr, " (", sizeof(sbuf) - (ptr - sbuf));
 		    ptr += 2;
 		    }
 		for(i=0;i<iv->nIntegers;i++)
@@ -1175,7 +1176,7 @@ objDataToStringTmp(int data_type, void* data_ptr, int flags)
 		    }
 	        if (flags & DATA_F_QUOTED) 
 		    {
-		    strcpy(ptr,") ");
+		    strtcpy(ptr, ") ", sizeof(sbuf) - (ptr - sbuf));
 		    ptr += 2;
 		    }
 		ptr = sbuf;
@@ -1185,7 +1186,7 @@ objDataToStringTmp(int data_type, void* data_ptr, int flags)
 	        sv = (pStringVec)data_ptr;
 	        if (flags & DATA_F_QUOTED) 
 		    {
-		    strcpy(ptr, (flags & DATA_F_BRACKETS)?" [":" (");
+		    strtcpy(ptr, (flags & DATA_F_BRACKETS)?" [":" (", sizeof(sbuf) - (ptr - sbuf));
 		    ptr += 2;
 		    }
 		for(i=0;i<sv->nStrings;i++)
@@ -1195,7 +1196,7 @@ objDataToStringTmp(int data_type, void* data_ptr, int flags)
 		    }
 	        if (flags & DATA_F_QUOTED) 
 		    {
-		    strcpy(ptr, (flags & DATA_F_BRACKETS)?"] ":") ");
+		    strtcpy(ptr, (flags & DATA_F_BRACKETS)?"] ":") ", sizeof(sbuf) - (ptr - sbuf));
 		    ptr += 2;
 		    }
 		ptr = sbuf;

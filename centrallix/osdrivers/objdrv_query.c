@@ -15,6 +15,7 @@
 #include "st_param.h"
 #include "param.h"
 #include "cxlib/qprintf.h"
+#include "cxlib/strtcpy.h"
 
 /************************************************************************/
 /* Centrallix Application Server System 				*/
@@ -507,7 +508,7 @@ qyOpen(pObject obj, int mask, pContentType systype, char* usrtype, pObjTrxTree* 
 
 	/** Set object params. **/
 	inf->Node = node;
-	strcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0));
+	strtcpy(inf->Pathname, obj_internal_PathPart(obj->Pathname,0,0), sizeof(inf->Pathname));
 
 	/** Link to the node, increasing its reference count **/
 	inf->Node->OpenCnt++;
@@ -776,7 +777,7 @@ qyQueryFetch(void* qy_v, pObject obj, int mode, pObjTrxTree* oxt)
 	    {
 	    goto error;
 	    }
-	strcpy(inf->Pathname, obj->Pathname->Pathbuf);
+	strtcpy(inf->Pathname, obj->Pathname->Pathbuf, sizeof(inf->Pathname));
 	inf->Node = qy->Data->Node;
 	inf->Mode = mode;
 	inf->Flags |= (qy->Data->Flags & QY_F_VOLATILE);
@@ -1111,7 +1112,7 @@ qyInitialize()
 	QY_INF.dmy_global_variable = 0;
 
 	/** Setup the structure **/
-	strcpy(drv->Name,"QY - Query Driver");
+	strtcpy(drv->Name, "QY - Query Driver", sizeof(drv->Name));
 	drv->Capabilities = 0;
 	xaInit(&(drv->RootContentTypes),16);
 	xaAddItem(&(drv->RootContentTypes),"system/query");
