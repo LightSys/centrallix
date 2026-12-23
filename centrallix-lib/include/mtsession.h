@@ -113,6 +113,8 @@ void mss_i_error(int clr, char* module, char* file, int line, char* message, ...
 #define mssErrorErrno(clear, module, message, ...) \
     mss_i_error(clear, module, __FILE__, __LINE__, message " (%s)", ##__VA_ARGS__, strerror(errno))
 void mssClearError();
+int mssErrorMark();
+void mssClearErrorsTo(int mark);
 int mssPrintError(pFile fd);
 int mssStringError(pXString str);
 int mssUserError(pXString str);

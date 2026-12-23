@@ -85,6 +85,7 @@ int ifc_internal_ObjToJS(pXString str, pObject obj)
     char* name;
     int type;
     XString expr;
+    int err_mark;
 
 	xsConcatenate(str, "{", 1);
 
@@ -95,11 +96,12 @@ int ifc_internal_ObjToJS(pXString str, pObject obj)
 	name = objGetFirstAttr(obj);
 	while (name)
 	    {
+	    err_mark = mssErrorMark();
 	    type = objGetAttrType(obj, name);
 	    if (objGetAttrValue(obj, name, type, &val) < 0)
 		{
 		mssWarn("IFC", "ifc_internal_ObjToJS - couldn't get value for property %s.", name);
-		mssClearError();
+		mssClearErrorsTo(err_mark); /* Fallback: Skip this property. */
 		name = objGetNextAttr(obj);
 		continue;
 		}
