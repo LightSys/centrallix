@@ -201,6 +201,10 @@
 <td class="name">Clear</td>
 <td class="description">Clears the replica of data.</td>
 </tr>
+<tr>
+<td class="name">Copy</td>
+<td class="description">Creates a new object that is a copy of the current record, and makes the new object the current record.  Any parameters supplied set the values of those fields in the new object instead of the copied values; a parameter set to null leaves that field unset, so it takes its default value (or, for a key field, is autonumbered by drivers that support that).  If a form or other client has unsaved changes, it is given the chance to save them first.</td>
+</tr>
 <tr class="notimplimented">
 <td class="name">Create</td>
 <td class="description">Encapsulates data in an array and calls CreateObject.</td>

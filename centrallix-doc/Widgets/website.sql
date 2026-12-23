@@ -678,6 +678,12 @@ insert into topic values(null, @newid, "widget/chart", null,
 				[/tr]
 			
 				[tr]
+					[td]stacked[/td]
+					[td]boolean[/td]
+					[td]Set to true to stack the bars of all series at each x value, instead of drawing them side by side. Default is false.[/td]
+				[/tr]
+			
+				[tr]
 					[td]title[/td]
 					[td]string[/td]
 					[td]The title of the chart. Default is none.[/td]
@@ -5019,6 +5025,11 @@ insert into topic values(null, @newid, "widget/osrc", null,
 				[/tr]
 			
 				[tr]
+					[td]Copy[/td]
+					[td]Creates a new object that is a copy of the current record, and makes the new object the current record.  Any parameters supplied set the values of those fields in the new object instead of the copied values; a parameter set to null leaves that field unset, so it takes its default value (or, for a key field, is autonumbered by drivers that support that).  If a form or other client has unsaved changes, it is given the chance to save them first.[/td]
+				[/tr]
+			
+				[tr]
 					[td]Create[/td]
 					[td]Encapsulates data in an array and calls CreateObject.[/td]
 				[/tr]
@@ -5374,6 +5385,12 @@ insert into topic values(null, @newid, "widget/page", null,
 					[td]width[/td]
 					[td]integer[/td]
 					[td]The width of the page in pixels.[/td]
+				[/tr]
+			
+				[tr]
+					[td]zoom_strength[/td]
+					[td]integer[/td]
+					[td]How much a page grows when the browser window is larger than its width and height, as a percent: 0 (the default) shows more content at the normal size, 100 enlarges the page to fill the window without showing more content, and values between split the extra space between the two.  Pages in a smaller window always shrink to fit, down to 40%, and pages rescale to fit the window when it is resized.[/td]
 				[/tr]
 			
 		[/table]
@@ -6815,6 +6832,12 @@ insert into topic values(null, @newid, "widget/table", null,
 				[/tr]
 			
 				[tr]
+					[td]allow_sorting[/td]
+					[td]yes/no[/td]
+					[td]Whether clicking a column header sorts the table by that column.  Acts as the default for all columns; individual columns may override via their own \"allow_sorting\" property.  Default \"yes\".[/td]
+				[/tr]
+			
+				[tr]
 					[td]background[/td]
 					[td]string[/td]
 					[td]A background image for the table. This \"shows through\" between table cells.[/td]
@@ -6865,7 +6888,7 @@ insert into topic values(null, @newid, "widget/table", null,
 				[tr]
 					[td]followcurrent[/td]
 					[td]yes/no[/td]
-					[td]Set to 'yes' to cause the table's current row to follow the currently selected object in the ObjectSource, and 'no' to disable this behavior.  Default is 'yes'.[/td]
+					[td]Set to 'yes' to cause the table to scroll the ObjectSource's current object into view whenever the current object changes, and 'no' to disable this behavior.  The table does not scroll back to the current object merely because the user scrolled away from it.  Default is 'yes'.[/td]
 				[/tr]
 			
 				[tr]
@@ -6950,6 +6973,12 @@ insert into topic values(null, @newid, "widget/table", null,
 					[td]newrow_bgcolor[/td]
 					[td]string[/td]
 					[td]A color, RGB or named, for the \"new row\" placeholder that is visible when a new object is being created.[/td]
+				[/tr]
+			
+				[tr]
+					[td]newrow_position[/td]
+					[td]string[/td]
+					[td]Where the \"new row\" placeholder appears, and where the new object stays once it is saved (until the data is refreshed): 'start' (before the first loaded row), 'end' (after the last loaded row), or 'auto' (in the visible area: after the selected row, or before the last visible row).  When only part of a large result set is loaded, 'start' and 'end' refer to the loaded rows.  The table scrolls at most once to show the placeholder, and 'auto' does not scroll.  Default is 'end'.[/td]
 				[/tr]
 			
 				[tr]
@@ -7127,6 +7156,12 @@ insert into topic values(null, @newid, "widget/table", null,
 							[td]align[/td]
 							[td]string[/td]
 							[td]The alignment of the column:  \"left\" or \"right\".[/td]
+						[/tr]
+					
+						[tr]
+							[td]allow_sorting[/td]
+							[td]yes/no[/td]
+							[td]Whether clicking this column's header sorts the table by this column.  Defaults to the table's \"allow_sorting\" value (which defaults to \"yes\").[/td]
 						[/tr]
 					
 						[tr]
@@ -7487,6 +7522,11 @@ insert into topic values(null, @newid, "widget/textarea", null,
 				[tr]
 					[td]BeforeKeyPress[/td]
 					[td]This event occurs before the key press event is fired and can stop the key press event.[/td]
+				[/tr]
+			
+				[tr]
+					[td]BeforeDataChange[/td]
+					[td]This event occurs before the data changes and can stop the data change event.[/td]
 				[/tr]
 			
 				[tr]

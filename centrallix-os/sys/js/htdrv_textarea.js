@@ -268,7 +268,6 @@ function tx_do_data_change(from_osrc, from_kbd)
     var nv = cx_hints_checkmodify(this, this.value, this.content, null, true);
     if (nv != this.content)
 	{
-	this.value = nv;
 	this.content = nv;
 	this.txa.value = nv;
 	}
@@ -280,7 +279,8 @@ function tx_do_data_change(from_osrc, from_kbd)
 	}
     this.oldvalue = this.value;
     this.value = nv;
-    cn_activate(this, "DataChange", {Value:this.value, OldValue:this.oldvalue, FromOSRC:from_osrc, FromKeyboard:from_kbd});
+    if (this.value !== this.oldvalue)
+	cn_activate(this, "DataChange", {Value:this.value, OldValue:this.oldvalue, FromOSRC:from_osrc, FromKeyboard:from_kbd});
     }
 
 /** Textarea initializer **/
@@ -348,6 +348,7 @@ function tx_init(param)
     ie.Add("MouseMove");
     ie.Add("GetFocus");
     ie.Add("LoseFocus");
+    ie.Add("BeforeDataChange");
     ie.Add("DataChange");
     ie.Add("DataModify");
     ie.Add("TabPressed");

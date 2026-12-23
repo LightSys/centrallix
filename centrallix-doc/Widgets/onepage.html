@@ -646,6 +646,11 @@ vbox1 "widget/vbox"
 <td class="description">Set to false if you want the y axis to start at the lowest data value. Default is true.</td>
 </tr>
 <tr>
+<td class="name">stacked</td>
+<td class="type">boolean</td>
+<td class="description">Set to true to stack the bars of all series at each x value, instead of drawing them side by side. Default is false.</td>
+</tr>
+<tr>
 <td class="name">title</td>
 <td class="type">string</td>
 <td class="description">The title of the chart. Default is none.</td>
@@ -4223,6 +4228,10 @@ myMenu "widget/menu"
 <td class="name">Clear</td>
 <td class="description">Clears the replica of data.</td>
 </tr>
+<tr>
+<td class="name">Copy</td>
+<td class="description">Creates a new object that is a copy of the current record, and makes the new object the current record.  Any parameters supplied set the values of those fields in the new object instead of the copied values; a parameter set to null leaves that field unset, so it takes its default value (or, for a key field, is autonumbered by drivers that support that).  If a form or other client has unsaved changes, it is given the chance to save them first.</td>
+</tr>
 <tr class="notimplimented">
 <td class="name">Create</td>
 <td class="description">Encapsulates data in an array and calls CreateObject.</td>
@@ -4515,6 +4524,11 @@ osrc1 "widget/osrc"
 <td class="name">width</td>
 <td class="type">integer</td>
 <td class="description">The width of the page in pixels.</td>
+</tr>
+<tr>
+<td class="name">zoom_strength</td>
+<td class="type">integer</td>
+<td class="description">How much a page grows when the browser window is larger than its width and height, as a percent: 0 (the default) shows more content at the normal size, 100 enlarges the page to fill the window without showing more content, and values between split the extra space between the two.  Pages in a smaller window always shrink to fit, down to 40%, and pages rescale to fit the window when it is resized.</td>
 </tr>
 </table>
 <h3 class="actions">Actions:</h3>
@@ -5685,6 +5699,11 @@ myTabControl "widget/tab"
 <td class="description">Whether to permit the user to select rows in the table.  Default "yes".</td>
 </tr>
 <tr>
+<td class="name">allow_sorting</td>
+<td class="type">yes/no</td>
+<td class="description">Whether clicking a column header sorts the table by that column.  Acts as the default for all columns; individual columns may override via their own "allow_sorting" property.  Default "yes".</td>
+</tr>
+<tr>
 <td class="name">background</td>
 <td class="type">string</td>
 <td class="description">A background image for the table. This "shows through" between table cells.</td>
@@ -5727,7 +5746,7 @@ myTabControl "widget/tab"
 <tr>
 <td class="name">followcurrent</td>
 <td class="type">yes/no</td>
-<td class="description">Set to 'yes' to cause the table's current row to follow the currently selected object in the ObjectSource, and 'no' to disable this behavior.  Default is 'yes'.</td>
+<td class="description">Set to 'yes' to cause the table to scroll the ObjectSource's current object into view whenever the current object changes, and 'no' to disable this behavior.  The table does not scroll back to the current object merely because the user scrolled away from it.  Default is 'yes'.</td>
 </tr>
 <tr>
 <td class="name">gridinemptyrows</td>
@@ -5798,6 +5817,11 @@ myTabControl "widget/tab"
 <td class="name">newrow_bgcolor</td>
 <td class="type">string</td>
 <td class="description">A color, RGB or named, for the "new row" placeholder that is visible when a new object is being created.</td>
+</tr>
+<tr>
+<td class="name">newrow_position</td>
+<td class="type">string</td>
+<td class="description">Where the "new row" placeholder appears, and where the new object stays once it is saved (until the data is refreshed): 'start' (before the first loaded row), 'end' (after the last loaded row), or 'auto' (in the visible area: after the selected row, or before the last visible row).  When only part of a large result set is loaded, 'start' and 'end' refer to the loaded rows.  The table scrolls at most once to show the placeholder, and 'auto' does not scroll.  Default is 'end'.</td>
 </tr>
 <tr>
 <td class="name">objectsource</td>
@@ -5947,6 +5971,11 @@ myTabControl "widget/tab"
 <td class="name">align</td>
 <td class="type">string</td>
 <td class="description">The alignment of the column:  "left" or "right".</td>
+</tr>
+<tr>
+<td class="name">allow_sorting</td>
+<td class="type">yes/no</td>
+<td class="description">Whether clicking this column's header sorts the table by this column.  Defaults to the table's "allow_sorting" value (which defaults to "yes").</td>
 </tr>
 <tr>
 <td class="name">caption_fieldname</td>
@@ -6247,6 +6276,10 @@ objcanvas_test "widget/template"
 <tr>
 <td class="name">BeforeKeyPress</td>
 <td class="description">This event occurs before the key press event is fired and can stop the key press event.</td>
+</tr>
+<tr>
+<td class="name">BeforeDataChange</td>
+<td class="description">This event occurs before the data changes and can stop the data change event.</td>
 </tr>
 <tr>
 <td class="name">DataChange</td>
