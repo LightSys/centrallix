@@ -1,0 +1,5 @@
+##NAME UPDATE of a money column with an out-of-range double
+##UNDO /tests/Datatypes.csv
+query update /tests/Datatypes.csv/rows set :f_money = 12.5 where :f_integer = 1
+query update /tests/Datatypes.csv/rows set :f_money = 3000000000.0 where :f_integer = 1
+query select :f_money from /tests/Datatypes.csv/rows where :f_integer = 1
