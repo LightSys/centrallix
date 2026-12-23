@@ -1,0 +1,31 @@
+$Version=2$
+AreaLineHeight "system/report"
+    {
+    title = "Test of Child Area Line Heights";
+
+    document_format="text/plain";
+
+    // All text is double spaced except the single spaced child area's.
+    outer "report/area"
+	{
+	width=80;
+	height=0;
+	lineheight=2;
+	before "report/data" { value = "before 1\nbefore 2\n"; }
+	single "report/area"
+	    {
+	    width=80;
+	    height=0;
+	    lineheight=1;
+	    single_data "report/data" { value = "single 1\nsingle 2\n"; }
+	    }
+	middle "report/data" { value = "middle 1\nmiddle 2\n"; }
+	inherit "report/area"
+	    {
+	    width=80;
+	    height=0;
+	    inherit_data "report/data" { value = "inherit 1\ninherit 2\n"; }
+	    }
+	after "report/data" { value = "after 1\nafter 2\n"; }
+	}
+    }

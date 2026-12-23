@@ -1,0 +1,2 @@
+##NAME Report keeping an area's background color in child areas and after a page break
+print /tests/AreaBGColor.rpt

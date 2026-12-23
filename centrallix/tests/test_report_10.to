@@ -1,0 +1,2 @@
+##NAME Report with a child area inheriting its parent's font size
+print /tests/AreaFontInherit.rpt
