@@ -1,0 +1,2 @@
+##NAME Datafile type from extension when spec has no filetype
+query select :id, :val from /tests/NoFiletype.csv/rows
